@@ -121,7 +121,7 @@ const ContactFormFields = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="mb-2 font-heading text-2xl font-semibold text-foreground">
+        <h2 className="mb-1 font-heading text-2xl font-semibold text-foreground">
           Send Us a Message
         </h2>
         <p className="font-body text-base text-muted-foreground">
