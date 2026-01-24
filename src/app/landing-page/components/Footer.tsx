@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Icon from '@/components/ui/AppIcon';
+import Image from 'next/image';
 
 const Footer = () => {
   const [currentYear, setCurrentYear] = useState<number | null>(null);
@@ -52,13 +53,17 @@ const Footer = () => {
         <div className="grid gap-6 sm:gap-8 md:grid-cols-2 lg:grid-cols-5">
           {/* Brand Section */}
           <div className="lg:col-span-2">
-            <Link href="/landing-page" className="mb-3 flex items-center space-x-2 sm:mb-4 sm:space-x-3">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary sm:h-10 sm:w-10">
-                <Icon name="BuildingOffice2Icon" size={20} className="text-primary-foreground sm:h-6 sm:w-6" variant="solid" />
-              </div>
-              <span className="font-heading text-xl font-semibold text-foreground sm:text-2xl">
-                ThinkSync
-              </span>
+            <Link
+              href="/landing-page"
+              className="flex items-center mb-6 space-x-2 transition-smooth hover:opacity-80 sm:space-x-3"
+            >
+              <Image
+                src={"/thinkSyncLogo.png"}
+                width={100}
+                height={100}
+                alt='ThinkSyncSpace Logo'
+                className='w-[120px]'
+              />
             </Link>
             <p className="mb-4 max-w-sm font-body text-xs text-muted-foreground sm:mb-6 sm:text-sm">
               India's premier co-working space marketplace. Find your perfect workspace solution from hourly passes to corporate plans across 50+ cities.

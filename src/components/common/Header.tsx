@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import Icon from '@/components/ui/AppIcon';
 import MobileMenu from './MobileMenu';
+import Image from 'next/image';
 
 
 interface HeaderProps {
@@ -49,12 +50,13 @@ const Header = ({ className = '' }: HeaderProps) => {
               href="/landing-page"
               className="flex items-center space-x-2 transition-smooth hover:opacity-80 sm:space-x-3"
             >
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary sm:h-10 sm:w-10">
-                <Icon name="BuildingOffice2Icon" size={20} className="text-primary-foreground sm:h-6 sm:w-6" variant="solid" />
-              </div>
-              <span className="font-heading text-xl font-semibold text-foreground sm:text-2xl">
-                ThinkSync
-              </span>
+             <Image 
+              src={"/thinkSyncLogo.png"}
+              width={100}
+              height={100}
+              alt='ThinkSyncSpace Logo'
+              className='w-[120px]'
+             />
             </Link>
 
             {/* Desktop Navigation */}
