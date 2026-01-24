@@ -1,0 +1,240 @@
+@import url('https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Karla:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Primary Colors */
+    --color-primary: #C4622D; /* warm terracotta */
+    --color-primary-foreground: #FFFFFF; /* white */
+    
+    /* Secondary Colors */
+    --color-secondary: #2D5A3D; /* deep forest green */
+    --color-secondary-foreground: #FFFFFF; /* white */
+    
+    /* Accent Colors */
+    --color-accent: #E8B931; /* golden yellow */
+    --color-accent-foreground: #1A1A1A; /* near black */
+    
+    /* Background Colors */
+    --color-background: #FDFCFA; /* warm off-white */
+    --color-foreground: #1A1A1A; /* primary text */
+    
+    /* Surface Colors */
+    --color-card: #F8F6F2; /* subtle warm card */
+    --color-card-foreground: #2A2A2A; /* on-surface text */
+    --color-popover: #F8F6F2; /* subtle warm card */
+    --color-popover-foreground: #2A2A2A; /* on-surface text */
+    
+    /* Muted Colors */
+    --color-muted: #E8E6E2; /* muted background */
+    --color-muted-foreground: #5A5A5A; /* secondary text */
+    
+    /* Border and Input */
+    --color-border: rgba(196, 98, 45, 0.15); /* warm border */
+    --color-input: #F8F6F2; /* input background */
+    --color-ring: #C4622D; /* focus ring - warm terracotta */
+    
+    /* Semantic Colors */
+    --color-success: #2D7D32; /* natural green */
+    --color-success-foreground: #FFFFFF; /* white */
+    
+    --color-warning: #F57C00; /* vibrant orange */
+    --color-warning-foreground: #FFFFFF; /* white */
+    
+    --color-error: #D32F2F; /* clear red */
+    --color-error-foreground: #FFFFFF; /* white */
+    
+    --color-destructive: #D32F2F; /* clear red */
+    --color-destructive-foreground: #FFFFFF; /* white */
+    
+    /* Radius */
+    --radius-sm: 6px;
+    --radius-md: 12px;
+    --radius-lg: 18px;
+    --radius-xl: 24px;
+    
+    /* Shadows */
+    --shadow-sm: 0 2px 4px rgba(196, 98, 45, 0.08);
+    --shadow-md: 0 4px 8px rgba(196, 98, 45, 0.10);
+    --shadow-lg: 0 8px 16px rgba(196, 98, 45, 0.12);
+    --shadow-xl: 0 16px 32px rgba(196, 98, 45, 0.15);
+    --shadow-2xl: 0 32px 64px -16px rgba(196, 98, 45, 0.15);
+  }
+
+  .dark {
+    /* Primary Colors */
+    --color-primary: #D97A4A; /* lighter terracotta for dark mode */
+    --color-primary-foreground: #0F0E0D; /* dark background */
+    
+    /* Secondary Colors */
+    --color-secondary: #3D7A52; /* lighter forest green */
+    --color-secondary-foreground: #0F0E0D; /* dark background */
+    
+    /* Accent Colors */
+    --color-accent: #F0C84D; /* lighter golden yellow */
+    --color-accent-foreground: #0F0E0D; /* dark background */
+    
+    /* Background Colors */
+    --color-background: #0F0E0D; /* deep dark */
+    --color-foreground: #F5F5F0; /* warm white text */
+    
+    /* Surface Colors */
+    --color-card: #1F1D1A; /* elevated dark surface */
+    --color-card-foreground: #F5F5F0; /* warm white text */
+    --color-popover: #1F1D1A; /* elevated dark surface */
+    --color-popover-foreground: #F5F5F0; /* warm white text */
+    
+    /* Muted Colors */
+    --color-muted: #2F2B26; /* muted dark surface */
+    --color-muted-foreground: #A8A8A0; /* muted text */
+    
+    /* Border and Input */
+    --color-border: rgba(232, 185, 49, 0.12); /* warm amber border */
+    --color-input: #1F1D1A; /* input background */
+    --color-ring: #D97A4A; /* focus ring - lighter terracotta */
+    
+    /* Semantic Colors */
+    --color-success: #3D9142; /* lighter green */
+    --color-success-foreground: #0F0E0D; /* dark background */
+    
+    --color-warning: #FF8F1F; /* lighter orange */
+    --color-warning-foreground: #0F0E0D; /* dark background */
+    
+    --color-error: #E84545; /* lighter red */
+    --color-error-foreground: #0F0E0D; /* dark background */
+    
+    --color-destructive: #E84545; /* lighter red */
+    --color-destructive-foreground: #0F0E0D; /* dark background */
+    
+    /* Shadows - glow effects for dark mode */
+    --shadow-sm: 0 2px 4px rgba(232, 185, 49, 0.08);
+    --shadow-md: 0 4px 8px rgba(232, 185, 49, 0.10);
+    --shadow-lg: 0 8px 16px rgba(232, 185, 49, 0.12);
+    --shadow-xl: 0 16px 32px rgba(232, 185, 49, 0.15);
+    --shadow-2xl: 0 32px 64px -16px rgba(232, 185, 49, 0.15);
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-family: 'Source Sans 3', sans-serif;
+    font-size: 16px;
+    line-height: 1.65;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: 'Crimson Pro', serif;
+  }
+
+  h1 {
+    font-size: 3rem;
+    line-height: 1.1;
+    font-weight: 600;
+  }
+
+  h2 {
+    font-size: 2.25rem;
+    line-height: 1.2;
+    font-weight: 600;
+  }
+
+  h3 {
+    font-size: 1.75rem;
+    line-height: 1.25;
+    font-weight: 600;
+  }
+
+  h4 {
+    font-size: 1.375rem;
+    line-height: 1.3;
+    font-weight: 500;
+  }
+
+  h5 {
+    font-size: 1.125rem;
+    line-height: 1.4;
+    font-weight: 500;
+  }
+
+  .caption {
+    font-family: 'Karla', sans-serif;
+    font-size: 0.875rem;
+    line-height: 1.45;
+    letter-spacing: 0.025em;
+  }
+
+  .data-text {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.875rem;
+    font-feature-settings: 'tnum' on, 'lnum' on;
+  }
+
+  @media (max-width: 768px) {
+    body {
+      font-size: 15px;
+    }
+
+    h1 {
+      font-size: 2.25rem;
+    }
+
+    h2 {
+      font-size: 1.875rem;
+    }
+
+    h3 {
+      font-size: 1.5rem;
+    }
+
+    h4 {
+      font-size: 1.25rem;
+    }
+
+    h5 {
+      font-size: 1.0625rem;
+    }
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .transition-smooth {
+    transition: all 250ms cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  }
+
+  .transition-spring {
+    transition: all 250ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .shadow-warm-sm {
+    box-shadow: var(--shadow-sm);
+  }
+
+  .shadow-warm-md {
+    box-shadow: var(--shadow-md);
+  }
+
+  .shadow-warm-lg {
+    box-shadow: var(--shadow-lg);
+  }
+
+  .shadow-warm-xl {
+    box-shadow: var(--shadow-xl);
+  }
+
+  .shadow-warm-2xl {
+    box-shadow: var(--shadow-2xl);
+  }
+}
