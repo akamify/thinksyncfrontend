@@ -8,6 +8,7 @@ import CountdownTimer from './CountdownTimer';
 import PartnerOffers from './PartnerOffers';
 import ReferralProgram from './ReferralProgram';
 import SocialShare from './SocialShare';
+import SortFooter from '@/components/common/SortFooter';
 
 interface Category {
   id: string;
@@ -70,14 +71,14 @@ export default function OffersInteractive({
   return (
     <>
       {/* Featured Banner */}
-      <section className="mb-12">
+      <section className="mb-20 transform-gpu">
         <OfferBanner
           title="New Year Special - Limited Time Only!"
-          description="Get up to 50% off on all monthly memberships. Book your perfect workspace today and start the year productively!"
+          description="Get up to 50% off on all monthly memberships. Book your perfect workspace today."
           discount="50% OFF"
-          validUntil="31/01/2026"
+          validUntil="31 Jan"
           image="https://images.pexels.com/photos/3184418/pexels-photo-3184418.jpeg"
-          alt="Modern co-working space with wooden desks, ergonomic chairs, and large windows showing city skyline during golden hour"
+          alt="Modern co-working space"
           ctaText="Claim Offer"
           ctaLink="/pricing-plans"
         />
@@ -119,11 +120,10 @@ export default function OffersInteractive({
                 <button
                   key={category.id}
                   onClick={() => handleCategoryChange(category.id)}
-                  className={`flex-shrink-0 rounded-full px-4 py-2 font-caption text-sm font-medium transition-smooth ${
-                    activeCategory === category.id
-                      ? 'bg-primary text-primary-foreground'
-                      : 'bg-muted text-foreground'
-                  }`}
+                  className={`flex-shrink-0 rounded-full px-4 py-2 font-caption text-sm font-medium transition-smooth ${activeCategory === category.id
+                    ? 'bg-primary text-primary-foreground'
+                    : 'bg-muted text-foreground'
+                    }`}
                 >
                   {category.label}
                 </button>
@@ -131,22 +131,14 @@ export default function OffersInteractive({
             </div>
           </div>
 
-          {/* Coupon Cards Grid */}
-          <div className="grid gap-6 md:grid-cols-2">
+          {/* Responsive Coupon Grid */}
+          <div className="grid gap-6 sm:grid-cols-1 md:grid-cols-2">
             {filteredCoupons.map((coupon) => (
-              <CouponCard
-                key={coupon.id}
-                code={coupon.code}
-                title={coupon.title}
-                description={coupon.description}
-                discount={coupon.discount}
-                validUntil={coupon.validUntil}
-                terms={coupon.terms}
-                applicableTo={coupon.applicableTo}
-              />
+              <CouponCard key={coupon.id} {...coupon} />
             ))}
           </div>
         </div>
+
       </section>
 
       {/* Partner Offers */}
@@ -170,12 +162,15 @@ export default function OffersInteractive({
       </section>
 
       {/* Social Share */}
-      <section>
+      <section className='mb-4'>
         <SocialShare
           title="Amazing Workspace Offers at ThinkSync"
           description="Discover exclusive deals and discounts on premium co-working spaces"
         />
       </section>
+      <div className='bg-white'>
+      <SortFooter />
+      </div>
     </>
   );
 }

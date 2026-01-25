@@ -1,105 +1,42 @@
-'use client';
-
-import { useState, useEffect } from 'react';
 import Icon from '@/components/ui/AppIcon';
 
-interface Category {
-  id: string;
-  label: string;
-  icon: string;
-  count: number;
-}
-
-interface CategoryFilterProps {
-  categories: Category[];
-  activeCategory: string;
-  onCategoryChange: (categoryId: string) => void;
-}
-
-export default function CategoryFilter({
-  categories,
-  activeCategory,
-  onCategoryChange,
-}: CategoryFilterProps) {
-  const [isHydrated, setIsHydrated] = useState(false);
-
-  useEffect(() => {
-    setIsHydrated(true);
-  }, []);
-
-  if (!isHydrated) {
-    return (
-      <div className="rounded-xl bg-card p-6 shadow-warm-md">
-        <h3 className="mb-4 font-heading text-lg font-semibold text-foreground">
-          Offer Categories
-        </h3>
-        <div className="space-y-2">
-          {categories.map((category) => (
-            <button
-              key={category.id}
-              className={`flex w-full items-center justify-between rounded-lg px-4 py-3 font-body text-sm font-medium transition-smooth ${
-                activeCategory === category.id
-                  ? 'bg-primary text-primary-foreground'
-                  : 'bg-muted text-foreground hover:bg-muted/80'
-              }`}
-            >
-              <div className="flex items-center space-x-3">
-                <Icon
-                  name={category.icon as any}
-                  size={20}
-                  className={activeCategory === category.id ? 'text-primary-foreground' : 'text-muted-foreground'}
-                />
-                <span>{category.label}</span>
-              </div>
-              <span
-                className={`rounded-full px-2 py-0.5 font-caption text-xs ${
-                  activeCategory === category.id
-                    ? 'bg-primary-foreground/20 text-primary-foreground'
-                    : 'bg-primary/10 text-primary'
-                }`}
-              >
-                {category.count}
-              </span>
-            </button>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
+export default function CategoryFilter({ categories, activeCategory, onCategoryChange }: any) {
   return (
-    <div className="rounded-xl bg-card p-6 shadow-warm-md">
-      <h3 className="mb-4 font-heading text-lg font-semibold text-foreground">
-        Offer Categories
-      </h3>
-      <div className="space-y-2">
-        {categories.map((category) => (
+    <div className="flex flex-col gap-4">
+      {/* Mobile: Horizontal Pill List */}
+      <div className="flex gap-2 overflow-x-auto pb-4 no-scrollbar lg:hidden">
+        {categories.map((cat: any) => (
           <button
-            key={category.id}
-            onClick={() => onCategoryChange(category.id)}
-            className={`flex w-full items-center justify-between rounded-lg px-4 py-3 font-body text-sm font-medium transition-smooth hover:scale-[0.98] ${
-              activeCategory === category.id
-                ? 'bg-primary text-primary-foreground shadow-warm-sm'
-                : 'bg-muted text-foreground hover:bg-muted/80'
+            key={cat.id}
+            onClick={() => onCategoryChange(cat.id)}
+            className={`whitespace-nowrap rounded-full px-6 py-2.5 text-xs font-bold transition-all ${
+              activeCategory === cat.id ? 'bg-primary text-white shadow-lg shadow-primary/30' : 'bg-white dark:bg-white/5 text-slate-500 border border-slate-200 dark:border-white/10'
             }`}
           >
-            <div className="flex items-center space-x-3">
-              <Icon
-                name={category.icon as any}
-                size={20}
-                className={activeCategory === category.id ? 'text-primary-foreground' : 'text-muted-foreground'}
-              />
-              <span>{category.label}</span>
+            {cat.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Desktop: Modern Sidebar List */}
+      <div className="hidden lg:flex flex-col gap-2">
+        {categories.map((cat: any) => (
+          <button
+            key={cat.id}
+            onClick={() => onCategoryChange(cat.id)}
+            className={`flex items-center justify-between rounded-2xl px-5 py-4 transition-all duration-300 ${
+              activeCategory === cat.id 
+                ? 'bg-white dark:bg-slate-900 shadow-xl shadow-slate-200/50 dark:shadow-none border border-primary/20 scale-105' 
+                : 'hover:bg-slate-100 dark:hover:bg-white/5 text-slate-500'
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              <Icon name={cat.icon as any} size={20} className={activeCategory === cat.id ? 'text-primary' : 'text-slate-400'} />
+              <span className={`text-sm font-bold ${activeCategory === cat.id ? 'text-slate-900 dark:text-white' : ''}`}>
+                {cat.label}
+              </span>
             </div>
-            <span
-              className={`rounded-full px-2 py-0.5 font-caption text-xs ${
-                activeCategory === category.id
-                  ? 'bg-primary-foreground/20 text-primary-foreground'
-                  : 'bg-primary/10 text-primary'
-              }`}
-            >
-              {category.count}
-            </span>
+            <span className="text-[10px] font-bold opacity-50">{cat.count}</span>
           </button>
         ))}
       </div>

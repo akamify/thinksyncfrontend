@@ -22,142 +22,100 @@ export default function CouponCard({
   terms,
   applicableTo,
 }: CouponCardProps) {
-  const [isHydrated, setIsHydrated] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
   const [showTerms, setShowTerms] = useState(false);
 
-  useEffect(() => {
-    setIsHydrated(true);
-  }, []);
-
   const handleCopy = () => {
-    if (!isHydrated) return;
-    
     navigator.clipboard.writeText(code);
     setIsCopied(true);
     setTimeout(() => setIsCopied(false), 2000);
   };
 
-  if (!isHydrated) {
-    return (
-      <div className="rounded-xl border-2 border-dashed border-primary/30 bg-card p-6 shadow-warm-md">
-        <div className="space-y-4">
-          <div className="flex items-start justify-between">
-            <div className="flex-1 space-y-2">
-              <div className="inline-flex items-center space-x-2 rounded-full bg-primary/10 px-3 py-1">
-                <Icon name="TagIcon" size={16} className="text-primary" variant="solid" />
-                <span className="font-caption text-xs font-medium text-primary">{discount}</span>
-              </div>
-              <h3 className="font-heading text-xl font-semibold text-foreground">{title}</h3>
-              <p className="font-body text-sm text-muted-foreground">{description}</p>
-            </div>
-          </div>
+  return (
+    <div className="group relative isolate flex flex-col overflow-hidden rounded-3xl bg-white p-6 shadow-sm border border-slate-100 dark:bg-slate-900 dark:border-white/5 transition-all duration-500 hover:shadow-sm hover:-translate-y-1">
+      
+      {/* Visual Ticket Notches (Decorative) */}
+      <div className="absolute -left-3 top-1/2 h-6 w-6 -translate-y-1/2 rounded-full bg-slate-50 dark:bg-slate-950 border border-slate-100 dark:border-white/5 hidden md:block" />
+      <div className="absolute -right-3 top-1/2 h-6 w-6 -translate-y-1/2 rounded-full bg-slate-50 dark:bg-slate-950 border border-slate-100 dark:border-white/5 hidden md:block" />
 
-          <div className="flex items-center justify-between rounded-lg bg-muted p-4">
-            <div className="flex items-center space-x-3">
-              <Icon name="TicketIcon" size={24} className="text-primary" variant="solid" />
-              <span className="font-data text-lg font-medium text-foreground">{code}</span>
-            </div>
-            <button
-              className="flex items-center space-x-2 rounded-lg bg-primary px-4 py-2 font-caption text-sm font-medium text-primary-foreground transition-smooth hover:scale-[0.97]"
-              aria-label="Copy coupon code"
-            >
-              <Icon name="ClipboardDocumentIcon" size={18} />
-              <span>Copy</span>
-            </button>
+      {/* Header */}
+      <div className="mb-4 flex items-start justify-between">
+        <div className="flex flex-col gap-2">
+          <div className="inline-flex w-fit items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-primary">
+            <Icon name="TagIcon" size={14} variant="solid" />
+            <span className="text-[10px] font-black uppercase tracking-widest">{discount}</span>
           </div>
-
-          <div className="space-y-2 border-t border-border pt-4">
-            <div className="flex items-center space-x-2 text-muted-foreground">
-              <Icon name="ClockIcon" size={16} />
-              <span className="font-caption text-xs">Valid until {validUntil}</span>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {applicableTo.map((item, index) => (
-                <span
-                  key={index}
-                  className="rounded-full bg-secondary/10 px-3 py-1 font-caption text-xs text-secondary"
-                >
-                  {item}
-                </span>
-              ))}
-            </div>
-          </div>
+          <h3 className="font-heading text-xl font-bold text-slate-900 dark:text-white leading-tight">
+            {title}
+          </h3>
         </div>
       </div>
-    );
-  }
 
-  return (
-    <div className="rounded-xl border-2 border-dashed border-primary/30 bg-card p-6 shadow-warm-md transition-smooth hover:shadow-warm-lg">
-      <div className="space-y-4">
-        <div className="flex items-start justify-between">
-          <div className="flex-1 space-y-2">
-            <div className="inline-flex items-center space-x-2 rounded-full bg-primary/10 px-3 py-1">
-              <Icon name="TagIcon" size={16} className="text-primary" variant="solid" />
-              <span className="font-caption text-xs font-medium text-primary">{discount}</span>
-            </div>
-            <h3 className="font-heading text-xl font-semibold text-foreground">{title}</h3>
-            <p className="font-body text-sm text-muted-foreground">{description}</p>
+      <p className="mb-6 font-body text-sm leading-relaxed text-slate-500 dark:text-slate-400">
+        {description}
+      </p>
+
+      {/* Code Display Area */}
+      <div className="relative mb-6 flex items-center justify-between overflow-hidden rounded-2xl bg-slate-50 p-2 dark:bg-white/5">
+        <div className="flex items-center gap-3 pl-3">
+          <div className="h-8 w-8 flex items-center justify-center rounded-lg bg-white shadow-sm dark:bg-white/10">
+            <Icon name="TicketIcon" size={18} className="text-primary" />
           </div>
+          <span className="font-mono text-sm font-bold tracking-widest text-slate-900 dark:text-white uppercase">
+            {code}
+          </span>
+        </div>
+        
+        <button
+          onClick={handleCopy}
+          className={`relative z-10 flex h-10 items-center gap-2 rounded-xl px-5 transition-all active:scale-95 ${
+            isCopied 
+            ? 'bg-green-500 text-white' 
+            : 'bg-slate-900 text-white dark:bg-primary'
+          }`}
+        >
+          <Icon name={isCopied ? "CheckIcon" : "ClipboardDocumentIcon"} size={16} />
+          <span className="text-xs font-bold">{isCopied ? 'Copied' : 'Copy'}</span>
+        </button>
+      </div>
+
+      {/* Footer Info */}
+      <div className="mt-auto space-y-4">
+        <div className="flex flex-wrap gap-2">
+          {applicableTo.map((item, idx) => (
+            <span key={idx} className="rounded-md bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-500 dark:bg-white/5 dark:text-slate-400">
+              {item}
+            </span>
+          ))}
         </div>
 
-        <div className="flex items-center justify-between rounded-lg bg-muted p-4">
-          <div className="flex items-center space-x-3">
-            <Icon name="TicketIcon" size={24} className="text-primary" variant="solid" />
-            <span className="font-data text-lg font-medium text-foreground">{code}</span>
+        <div className="flex items-center justify-between border-t border-slate-100 pt-4 dark:border-white/5">
+          <div className="flex items-center gap-1.5 text-slate-400">
+            <Icon name="ClockIcon" size={14} />
+            <span className="text-[10px] font-bold uppercase">Expires {validUntil}</span>
           </div>
-          <button
-            onClick={handleCopy}
-            className={`flex items-center space-x-2 rounded-lg px-4 py-2 font-caption text-sm font-medium transition-smooth hover:scale-[0.97] ${
-              isCopied
-                ? 'bg-success text-success-foreground'
-                : 'bg-primary text-primary-foreground'
-            }`}
-            aria-label={isCopied ? 'Code copied' : 'Copy coupon code'}
-          >
-            <Icon name={isCopied ? 'CheckIcon' : 'ClipboardDocumentIcon'} size={18} />
-            <span>{isCopied ? 'Copied!' : 'Copy'}</span>
-          </button>
-        </div>
-
-        <div className="space-y-2 border-t border-border pt-4">
-          <div className="flex items-center space-x-2 text-muted-foreground">
-            <Icon name="ClockIcon" size={16} />
-            <span className="font-caption text-xs">Valid until {validUntil}</span>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {applicableTo.map((item, index) => (
-              <span
-                key={index}
-                className="rounded-full bg-secondary/10 px-3 py-1 font-caption text-xs text-secondary"
-              >
-                {item}
-              </span>
-            ))}
-          </div>
+          
           <button
             onClick={() => setShowTerms(!showTerms)}
-            className="flex items-center space-x-2 pt-2 font-caption text-xs text-primary transition-smooth hover:text-primary/80"
+            className="text-[10px] font-bold uppercase tracking-wider text-primary hover:underline"
           >
-            <span>Terms & Conditions</span>
-            <Icon
-              name="ChevronDownIcon"
-              size={16}
-              className={`transition-smooth ${showTerms ? 'rotate-180' : ''}`}
-            />
+            {showTerms ? 'Hide Terms' : 'View Terms'}
           </button>
-          {showTerms && (
-            <ul className="space-y-1 rounded-lg bg-muted p-3">
-              {terms.map((term, index) => (
-                <li key={index} className="flex items-start space-x-2">
-                  <Icon name="CheckCircleIcon" size={14} className="mt-0.5 text-success" variant="solid" />
-                  <span className="font-caption text-xs text-muted-foreground">{term}</span>
+        </div>
+
+        {/* Animated Terms section */}
+        {showTerms && (
+          <div className="animate-in fade-in slide-in-from-top-2 rounded-xl bg-slate-50 p-4 dark:bg-white/5">
+            <ul className="space-y-2">
+              {terms.map((term, i) => (
+                <li key={i} className="flex items-start gap-2 text-[11px] text-slate-500">
+                  <div className="mt-1 h-1 w-1 shrink-0 rounded-full bg-primary" />
+                  {term}
                 </li>
               ))}
             </ul>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </div>
   );

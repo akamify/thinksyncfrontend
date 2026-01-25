@@ -37,7 +37,7 @@ const Header = ({ className = '' }: HeaderProps) => {
     <>
       <header
         className={`fixed top-0 left-0 right-0 z-[1000] w-full transition-all duration-300 ease-in-out ${isScrolled
-          ? 'bg-card/80 backdrop-blur-md py-2 shadow-lg border-b border-border/40'
+          ? 'bg-card/80 backdrop-blur-lg py-2 shadow-lg border-b border-border/40'
           : 'bg-transparent py-4'
           } ${className}`}
       >

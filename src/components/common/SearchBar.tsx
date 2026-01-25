@@ -22,7 +22,7 @@ const SearchBar = ({ variant = 'hero', className = '', onSearch }: any) => {
   return (
     <form
       onSubmit={handleSearch}
-      className={`w-full overflow-hidden rounded-2xl border border-border/50 bg-card/80 p-2 shadow-2xl backdrop-blur-xl transition-all focus-within:border-primary/30 sm:p-3 ${className}`}
+      className={`w-full overflow-hidden rounded-2xl border border-border/50 bg-card/80 p-2 shadow-sm backdrop-blur-lg transition-all focus-within:border-primary/30 sm:p-3 ${className}`}
     >
       <div className="flex flex-col md:flex-row md:items-center">
         {/* Search Input */}

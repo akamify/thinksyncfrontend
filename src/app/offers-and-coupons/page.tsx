@@ -246,7 +246,7 @@ export default function OffersAndCouponsPage() {
   {
     id: '1',
     partnerName: 'Cafe Coffee Day',
-    partnerLogo: "https://images.unsplash.com/photo-1525630012010-f15cdfb960b0",
+    partnerLogo: "/partnercoupneimg/image1.png",
     partnerLogoAlt: 'Cafe Coffee Day logo with brown coffee cup icon on white background',
     offerTitle: 'Free Coffee with Day Pass',
     description: 'Get a complimentary coffee voucher with every day pass booking',
@@ -256,7 +256,7 @@ export default function OffersAndCouponsPage() {
   {
     id: '2',
     partnerName: 'Uber',
-    partnerLogo: "https://img.rocket.new/generatedImages/rocket_gen_img_1ff44f416-1764728583547.png",
+    partnerLogo: "/partnercoupneimg/image2.png",
     partnerLogoAlt: 'Uber logo with black background and white text',
     offerTitle: '20% Off on Rides',
     description: 'Save on your commute to ThinkSync locations with exclusive Uber discount',
@@ -266,7 +266,7 @@ export default function OffersAndCouponsPage() {
   {
     id: '3',
     partnerName: 'Swiggy',
-    partnerLogo: "https://img.rocket.new/generatedImages/rocket_gen_img_142ccba44-1764663452443.png",
+    partnerLogo: "/partnercoupneimg/image3.png",
     partnerLogoAlt: 'Swiggy food delivery logo with orange background',
     offerTitle: 'Lunch Delivery Discount',
     description: 'Order lunch at your workspace with special member pricing',
@@ -276,7 +276,7 @@ export default function OffersAndCouponsPage() {
   {
     id: '4',
     partnerName: 'HP Store',
-    partnerLogo: "https://img.rocket.new/generatedImages/rocket_gen_img_147b3e405-1769192018949.png",
+    partnerLogo: "/partnercoupneimg/image4.png",
     partnerLogoAlt: 'HP technology store logo with blue and white colors',
     offerTitle: 'Tech Accessories Discount',
     description: 'Upgrade your workspace setup with exclusive discounts on HP products',
@@ -286,7 +286,7 @@ export default function OffersAndCouponsPage() {
   {
     id: '5',
     partnerName: 'Cult.fit',
-    partnerLogo: "https://img.rocket.new/generatedImages/rocket_gen_img_126a86ee8-1769192021499.png",
+    partnerLogo: "/partnercoupneimg/image5.png",
     partnerLogoAlt: 'Cult.fit fitness brand logo with red and black colors',
     offerTitle: 'Fitness Membership Deal',
     description: 'Stay healthy with discounted gym memberships for ThinkSync members',
@@ -296,7 +296,7 @@ export default function OffersAndCouponsPage() {
   {
     id: '6',
     partnerName: 'BookMyShow',
-    partnerLogo: "https://img.rocket.new/generatedImages/rocket_gen_img_17287d337-1766049944152.png",
+    partnerLogo: "/partnercoupneimg/image6.png",
     partnerLogoAlt: 'BookMyShow entertainment logo with red background',
     offerTitle: 'Movie Tickets Discount',
     description: 'Unwind after work with special pricing on movie and event tickets',
