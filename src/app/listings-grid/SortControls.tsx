@@ -50,7 +50,7 @@ const SortControls = ({
         {/* Mobile Filter Button */}
         <button
           onClick={onFilterClick}
-          className="flex items-center space-x-2 rounded-lg border border-border px-4 py-2 font-body text-sm font-medium text-foreground transition-smooth hover:bg-muted md:hidden dark:hover:bg-slate-800"
+          className="flex items-center space-x-2 rounded-lg border border-border px-4 py-2 font-body text-sm font-medium text-foreground transition-smooth hover:bg-muted lg:hidden dark:hover:bg-slate-800"
         >
           <Icon name="FunnelIcon" size={18} />
           <span>Filters</span>

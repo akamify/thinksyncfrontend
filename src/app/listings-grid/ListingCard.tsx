@@ -178,7 +178,7 @@ const ListingCard = ({ listing, viewMode }: ListingCardProps) => {
       <div className="flex flex-1 flex-col p-5">
         <div className="mb-3 flex items-start justify-between">
           <Link href={`/listing/${listing.id}`}>
-            <h3 className="line-clamp-1 text-lg font-bold text-slate-900 transition-colors group-hover:text-primary dark:text-white">
+            <h3 className="line-clamp-2 text-lg font-bold text-slate-900 transition-colors group-hover:text-primary dark:text-white">
               {listing.name}
             </h3>
           </Link>

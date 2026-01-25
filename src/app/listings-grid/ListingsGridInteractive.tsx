@@ -18,198 +18,198 @@ const ListingsGridInteractive = () => {
   }, []);
 
   const mockListings: Listing[] = [
-  {
-    id: '1',
-    name: 'Urban Hub Coworking',
-    location: 'Connaught Place, New Delhi',
-    image: "/OfficesListingImg/image1.png",
-    alt: 'Modern open-plan coworking space with wooden desks, ergonomic chairs, and large windows with natural lighting',
-    hourlyPrice: 150,
-    dailyPrice: 800,
-    monthlyPrice: 12000,
-    rating: 4.8,
-    reviewCount: 234,
-    amenities: ['High-Speed WiFi', 'Air Conditioning', 'Coffee/Tea', 'Printing', 'Meeting Rooms'],
-    spaceType: 'Hot Desk',
-    capacity: 50,
-    availability: 'available'
-  },
-  {
-    id: '2',
-    name: 'Tech Valley Workspace',
-    location: 'Whitefield, Bangalore',
-    image: "/OfficesListingImg/image2.png",
-    alt: 'Contemporary office space with glass partitions, modern furniture, and collaborative work areas with tech professionals',
-    hourlyPrice: 200,
-    dailyPrice: 1200,
-    monthlyPrice: 18000,
-    rating: 4.9,
-    reviewCount: 456,
-    amenities: ['High-Speed WiFi', 'Parking', 'Phone Booths', 'Lockers', 'Kitchen', 'Reception'],
-    spaceType: 'Dedicated Desk',
-    capacity: 100,
-    availability: 'limited'
-  },
-  {
-    id: '3',
-    name: 'Creative Studio Space',
-    location: 'Bandra West, Mumbai',
-    image: "/OfficesListingImg/image3.png",
-    alt: 'Artistic coworking space with exposed brick walls, colorful furniture, and creative professionals working on laptops',
-    hourlyPrice: 180,
-    dailyPrice: 1000,
-    monthlyPrice: 15000,
-    rating: 4.7,
-    reviewCount: 189,
-    amenities: ['High-Speed WiFi', 'Air Conditioning', 'Coffee/Tea', 'Meeting Rooms', 'Event Space'],
-    spaceType: 'Private Office',
-    capacity: 20,
-    availability: 'available'
-  },
-  {
-    id: '4',
-    name: 'Business Center Elite',
-    location: 'Cyber City, Gurgaon',
-    image: "/OfficesListingImg/image4.png",
-    alt: 'Premium business center with executive desks, leather chairs, and professional meeting rooms with city skyline views',
-    hourlyPrice: 250,
-    dailyPrice: 1500,
-    monthlyPrice: 22000,
-    rating: 4.9,
-    reviewCount: 567,
-    amenities: ['High-Speed WiFi', 'Parking', 'Reception', 'Conference Room', 'Printing', 'Lockers'],
-    spaceType: 'Private Office',
-    capacity: 30,
-    availability: 'available'
-  },
-  {
-    id: '5',
-    name: 'Startup Hub Collective',
-    location: 'Koramangala, Bangalore',
-    image: "/OfficesListingImg/image5.png",
-    alt: 'Vibrant startup workspace with standing desks, bean bags, whiteboard walls, and young entrepreneurs collaborating',
-    hourlyPrice: 120,
-    dailyPrice: 700,
-    monthlyPrice: 10000,
-    rating: 4.6,
-    reviewCount: 312,
-    amenities: ['High-Speed WiFi', 'Coffee/Tea', 'Phone Booths', 'Kitchen', 'Event Space'],
-    spaceType: 'Hot Desk',
-    capacity: 80,
-    availability: 'available'
-  },
-  {
-    id: '6',
-    name: 'Executive Suites Premium',
-    location: 'Nariman Point, Mumbai',
-    image: "/OfficesListingImg/image6.png",
-    alt: 'Luxurious executive office suite with mahogany furniture, panoramic windows, and sophisticated business professionals',
-    hourlyPrice: 300,
-    dailyPrice: 2000,
-    monthlyPrice: 30000,
-    rating: 5.0,
-    reviewCount: 89,
-    amenities: ['High-Speed WiFi', 'Parking', 'Reception', 'Meeting Rooms', 'Conference Room', 'Printing'],
-    spaceType: 'Private Office',
-    capacity: 15,
-    availability: 'limited'
-  },
-  {
-    id: '7',
-    name: 'Green Valley Workspace',
-    location: 'Indiranagar, Bangalore',
-    image: "/OfficesListingImg/image7.png",
-    alt: 'Eco-friendly coworking space with indoor plants, natural wood furniture, and sustainable design elements',
-    hourlyPrice: 140,
-    dailyPrice: 850,
-    monthlyPrice: 13000,
-    rating: 4.7,
-    reviewCount: 278,
-    amenities: ['High-Speed WiFi', 'Air Conditioning', 'Coffee/Tea', 'Parking', 'Kitchen'],
-    spaceType: 'Dedicated Desk',
-    capacity: 60,
-    availability: 'available'
-  },
-  {
-    id: '8',
-    name: 'Innovation Lab Space',
-    location: 'Salt Lake, Kolkata',
-    image: "/OfficesListingImg/image8.png",
-    alt: 'Modern innovation lab with high-tech equipment, collaborative zones, and tech startups working on projects',
-    hourlyPrice: 160,
-    dailyPrice: 950,
-    monthlyPrice: 14000,
-    rating: 4.8,
-    reviewCount: 423,
-    amenities: ['High-Speed WiFi', 'Meeting Rooms', 'Phone Booths', 'Lockers', 'Reception', 'Event Space'],
-    spaceType: 'Hot Desk',
-    capacity: 70,
-    availability: 'available'
-  },
-  {
-    id: '9',
-    name: 'Corporate Hub Center',
-    location: 'Banjara Hills, Hyderabad',
-    image: "/OfficesListingImg/image9.png",
-    alt: 'Professional corporate workspace with conference tables, video conferencing facilities, and business executives',
-    hourlyPrice: 220,
-    dailyPrice: 1300,
-    monthlyPrice: 20000,
-    rating: 4.9,
-    reviewCount: 345,
-    amenities: ['High-Speed WiFi', 'Parking', 'Conference Room', 'Printing', 'Reception', 'Kitchen'],
-    spaceType: 'Conference Room',
-    capacity: 40,
-    availability: 'limited'
-  },
-  {
-    id: '10',
-    name: 'Freelancer Haven',
-    location: 'Sector 62, Noida',
-    image: "/OfficesListingImg/image10.png",
-    alt: 'Cozy freelancer workspace with comfortable seating, quiet zones, and independent professionals working on laptops',
-    hourlyPrice: 100,
-    dailyPrice: 600,
-    monthlyPrice: 9000,
-    rating: 4.5,
-    reviewCount: 156,
-    amenities: ['High-Speed WiFi', 'Coffee/Tea', 'Phone Booths', 'Lockers', 'Kitchen'],
-    spaceType: 'Hot Desk',
-    capacity: 40,
-    availability: 'available'
-  },
-  {
-    id: '11',
-    name: 'Design Studio Collective',
-    location: 'Hauz Khas, New Delhi',
-    image: "/OfficesListingImg/image11.png",
-    alt: 'Creative design studio with large monitors, drawing tablets, mood boards, and designers collaborating on projects',
-    hourlyPrice: 170,
-    dailyPrice: 1000,
-    monthlyPrice: 15500,
-    rating: 4.8,
-    reviewCount: 267,
-    amenities: ['High-Speed WiFi', 'Air Conditioning', 'Meeting Rooms', 'Printing', 'Event Space'],
-    spaceType: 'Dedicated Desk',
-    capacity: 35,
-    availability: 'available'
-  },
-  {
-    id: '12',
-    name: 'Tech Park Workspace',
-    location: 'Hinjewadi, Pune',
-    image: "/OfficesListingImg/image12.png",
-    alt: 'Technology park coworking space with modern infrastructure, server rooms, and IT professionals at workstations',
-    hourlyPrice: 190,
-    dailyPrice: 1100,
-    monthlyPrice: 16500,
-    rating: 4.7,
-    reviewCount: 389,
-    amenities: ['High-Speed WiFi', 'Parking', 'Reception', 'Conference Room', 'Phone Booths', 'Lockers'],
-    spaceType: 'Private Office',
-    capacity: 50,
-    availability: 'available'
-  }];
+    {
+      id: '1',
+      name: 'Urban Hub Coworking',
+      location: 'Connaught Place, New Delhi',
+      image: "/OfficesListingImg/image1.png",
+      alt: 'Modern open-plan coworking space with wooden desks, ergonomic chairs, and large windows with natural lighting',
+      hourlyPrice: 150,
+      dailyPrice: 800,
+      monthlyPrice: 12000,
+      rating: 4.8,
+      reviewCount: 234,
+      amenities: ['High-Speed WiFi', 'Air Conditioning', 'Coffee/Tea', 'Printing', 'Meeting Rooms'],
+      spaceType: 'Hot Desk',
+      capacity: 50,
+      availability: 'available'
+    },
+    {
+      id: '2',
+      name: 'Tech Valley Workspace',
+      location: 'Whitefield, Bangalore',
+      image: "/OfficesListingImg/image2.png",
+      alt: 'Contemporary office space with glass partitions, modern furniture, and collaborative work areas with tech professionals',
+      hourlyPrice: 200,
+      dailyPrice: 1200,
+      monthlyPrice: 18000,
+      rating: 4.9,
+      reviewCount: 456,
+      amenities: ['High-Speed WiFi', 'Parking', 'Phone Booths', 'Lockers', 'Kitchen', 'Reception'],
+      spaceType: 'Dedicated Desk',
+      capacity: 100,
+      availability: 'limited'
+    },
+    {
+      id: '3',
+      name: 'Creative Studio Space',
+      location: 'Bandra West, Mumbai',
+      image: "/OfficesListingImg/image3.png",
+      alt: 'Artistic coworking space with exposed brick walls, colorful furniture, and creative professionals working on laptops',
+      hourlyPrice: 180,
+      dailyPrice: 1000,
+      monthlyPrice: 15000,
+      rating: 4.7,
+      reviewCount: 189,
+      amenities: ['High-Speed WiFi', 'Air Conditioning', 'Coffee/Tea', 'Meeting Rooms', 'Event Space'],
+      spaceType: 'Private Office',
+      capacity: 20,
+      availability: 'available'
+    },
+    {
+      id: '4',
+      name: 'Business Center Elite',
+      location: 'Cyber City, Gurgaon',
+      image: "/OfficesListingImg/image4.png",
+      alt: 'Premium business center with executive desks, leather chairs, and professional meeting rooms with city skyline views',
+      hourlyPrice: 250,
+      dailyPrice: 1500,
+      monthlyPrice: 22000,
+      rating: 4.9,
+      reviewCount: 567,
+      amenities: ['High-Speed WiFi', 'Parking', 'Reception', 'Conference Room', 'Printing', 'Lockers'],
+      spaceType: 'Private Office',
+      capacity: 30,
+      availability: 'available'
+    },
+    {
+      id: '5',
+      name: 'Startup Hub Collective',
+      location: 'Koramangala, Bangalore',
+      image: "/OfficesListingImg/image5.png",
+      alt: 'Vibrant startup workspace with standing desks, bean bags, whiteboard walls, and young entrepreneurs collaborating',
+      hourlyPrice: 120,
+      dailyPrice: 700,
+      monthlyPrice: 10000,
+      rating: 4.6,
+      reviewCount: 312,
+      amenities: ['High-Speed WiFi', 'Coffee/Tea', 'Phone Booths', 'Kitchen', 'Event Space'],
+      spaceType: 'Hot Desk',
+      capacity: 80,
+      availability: 'available'
+    },
+    {
+      id: '6',
+      name: 'Executive Suites Premium',
+      location: 'Nariman Point, Mumbai',
+      image: "/OfficesListingImg/image6.png",
+      alt: 'Luxurious executive office suite with mahogany furniture, panoramic windows, and sophisticated business professionals',
+      hourlyPrice: 300,
+      dailyPrice: 2000,
+      monthlyPrice: 30000,
+      rating: 5.0,
+      reviewCount: 89,
+      amenities: ['High-Speed WiFi', 'Parking', 'Reception', 'Meeting Rooms', 'Conference Room', 'Printing'],
+      spaceType: 'Private Office',
+      capacity: 15,
+      availability: 'limited'
+    },
+    {
+      id: '7',
+      name: 'Green Valley Workspace',
+      location: 'Indiranagar, Bangalore',
+      image: "/OfficesListingImg/image7.png",
+      alt: 'Eco-friendly coworking space with indoor plants, natural wood furniture, and sustainable design elements',
+      hourlyPrice: 140,
+      dailyPrice: 850,
+      monthlyPrice: 13000,
+      rating: 4.7,
+      reviewCount: 278,
+      amenities: ['High-Speed WiFi', 'Air Conditioning', 'Coffee/Tea', 'Parking', 'Kitchen'],
+      spaceType: 'Dedicated Desk',
+      capacity: 60,
+      availability: 'available'
+    },
+    {
+      id: '8',
+      name: 'Innovation Lab Space',
+      location: 'Salt Lake, Kolkata',
+      image: "/OfficesListingImg/image8.png",
+      alt: 'Modern innovation lab with high-tech equipment, collaborative zones, and tech startups working on projects',
+      hourlyPrice: 160,
+      dailyPrice: 950,
+      monthlyPrice: 14000,
+      rating: 4.8,
+      reviewCount: 423,
+      amenities: ['High-Speed WiFi', 'Meeting Rooms', 'Phone Booths', 'Lockers', 'Reception', 'Event Space'],
+      spaceType: 'Hot Desk',
+      capacity: 70,
+      availability: 'available'
+    },
+    {
+      id: '9',
+      name: 'Corporate Hub Center',
+      location: 'Banjara Hills, Hyderabad',
+      image: "/OfficesListingImg/image9.png",
+      alt: 'Professional corporate workspace with conference tables, video conferencing facilities, and business executives',
+      hourlyPrice: 220,
+      dailyPrice: 1300,
+      monthlyPrice: 20000,
+      rating: 4.9,
+      reviewCount: 345,
+      amenities: ['High-Speed WiFi', 'Parking', 'Conference Room', 'Printing', 'Reception', 'Kitchen'],
+      spaceType: 'Conference Room',
+      capacity: 40,
+      availability: 'limited'
+    },
+    {
+      id: '10',
+      name: 'Freelancer Haven',
+      location: 'Sector 62, Noida',
+      image: "/OfficesListingImg/image10.png",
+      alt: 'Cozy freelancer workspace with comfortable seating, quiet zones, and independent professionals working on laptops',
+      hourlyPrice: 100,
+      dailyPrice: 600,
+      monthlyPrice: 9000,
+      rating: 4.5,
+      reviewCount: 156,
+      amenities: ['High-Speed WiFi', 'Coffee/Tea', 'Phone Booths', 'Lockers', 'Kitchen'],
+      spaceType: 'Hot Desk',
+      capacity: 40,
+      availability: 'available'
+    },
+    {
+      id: '11',
+      name: 'Design Studio Collective',
+      location: 'Hauz Khas, New Delhi',
+      image: "/OfficesListingImg/image11.png",
+      alt: 'Creative design studio with large monitors, drawing tablets, mood boards, and designers collaborating on projects',
+      hourlyPrice: 170,
+      dailyPrice: 1000,
+      monthlyPrice: 15500,
+      rating: 4.8,
+      reviewCount: 267,
+      amenities: ['High-Speed WiFi', 'Air Conditioning', 'Meeting Rooms', 'Printing', 'Event Space'],
+      spaceType: 'Dedicated Desk',
+      capacity: 35,
+      availability: 'available'
+    },
+    {
+      id: '12',
+      name: 'Tech Park Workspace',
+      location: 'Hinjewadi, Pune',
+      image: "/OfficesListingImg/image12.png",
+      alt: 'Technology park coworking space with modern infrastructure, server rooms, and IT professionals at workstations',
+      hourlyPrice: 190,
+      dailyPrice: 1100,
+      monthlyPrice: 16500,
+      rating: 4.7,
+      reviewCount: 389,
+      amenities: ['High-Speed WiFi', 'Parking', 'Reception', 'Conference Room', 'Phone Booths', 'Lockers'],
+      spaceType: 'Private Office',
+      capacity: 50,
+      availability: 'available'
+    }];
 
   useEffect(() => {
     setFilteredListings(mockListings);
@@ -221,8 +221,8 @@ const ListingsGridInteractive = () => {
     // Price filter
     filtered = filtered.filter(
       (listing) =>
-      listing.hourlyPrice >= filters.priceRange[0] &&
-      listing.hourlyPrice <= filters.priceRange[1]
+        listing.hourlyPrice >= filters.priceRange[0] &&
+        listing.hourlyPrice <= filters.priceRange[1]
     );
 
     // Rating filter
@@ -238,7 +238,7 @@ const ListingsGridInteractive = () => {
     // Amenities filter
     if (filters.amenities.length > 0) {
       filtered = filtered.filter((listing) =>
-      filters.amenities.every((amenity) => listing.amenities.includes(amenity))
+        filters.amenities.every((amenity) => listing.amenities.includes(amenity))
       );
     }
 
@@ -288,7 +288,7 @@ const ListingsGridInteractive = () => {
             <div className="h-16 animate-pulse rounded-xl bg-muted" />
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
               {[1, 2, 3, 4, 5, 6].map((i) =>
-              <div key={i} className="h-96 animate-pulse rounded-xl bg-muted" />
+                <div key={i} className="h-96 animate-pulse rounded-xl bg-muted" />
               )}
             </div>
           </div>
@@ -299,8 +299,8 @@ const ListingsGridInteractive = () => {
 
   return (
     <div className="mx-auto max-w-9xl px-4 py-8 md:px-6 lg:px-8">
-      <div className="grid gap-6 md:grid-cols-[280px,1fr]">
-        {/* Desktop Filter Panel */}
+      <div className="grid gap-6 lg:grid-cols-[280px,1fr]"> 
+       {/* Desktop Filter Panel */}
         <FilterPanel
           onFilterChange={handleFilterChange}
           resultCount={filteredListings.length}
@@ -328,17 +328,17 @@ const ListingsGridInteractive = () => {
 
           {/* Listings Grid/List */}
           {filteredListings.length > 0 ?
-          <div
-            className={
-            viewMode === 'grid' ? 'grid gap-6 md:grid-cols-2 lg:grid-cols-3' : 'space-y-6'
-            }>
+            <div
+              className={
+                viewMode === 'grid' ? 'grid gap-6 md:grid-cols-2 lg:grid-cols-3' : 'space-y-6'
+              }>
 
               {filteredListings.map((listing) =>
-            <ListingCard key={listing.id} listing={listing} viewMode={viewMode} />
-            )}
+                <ListingCard key={listing.id} listing={listing} viewMode={viewMode} />
+              )}
             </div> :
 
-          <div className="flex flex-col items-center justify-center rounded-xl bg-card p-12 text-center shadow-warm-md">
+            <div className="flex flex-col items-center justify-center rounded-xl bg-card p-12 text-center shadow-warm-md">
               <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-muted">
                 <Icon name="MagnifyingGlassIcon" size={32} className="text-muted-foreground" />
               </div>
@@ -349,10 +349,10 @@ const ListingsGridInteractive = () => {
                 Try adjusting your filters to see more results
               </p>
               <button
-              onClick={() => {
-                setFilteredListings(mockListings);
-              }}
-              className="rounded-lg bg-primary px-6 py-2 font-body text-sm font-medium text-primary-foreground shadow-warm-sm transition-smooth hover:scale-[0.97] hover:shadow-warm-md">
+                onClick={() => {
+                  setFilteredListings(mockListings);
+                }}
+                className="rounded-lg bg-primary px-6 py-2 font-body text-sm font-medium text-primary-foreground shadow-warm-sm transition-smooth hover:scale-[0.97] hover:shadow-warm-md">
 
                 Reset Filters
               </button>
