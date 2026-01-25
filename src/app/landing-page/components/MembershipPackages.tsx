@@ -1,4 +1,8 @@
+'use client';
+
+import React from 'react';
 import Link from 'next/link';
+import { motion } from 'framer-motion';
 import Icon from '@/components/ui/AppIcon';
 
 interface Package {
@@ -10,7 +14,7 @@ interface Package {
   duration: string;
   features: string[];
   popular: boolean;
-  color: string;
+  accentColor: string;
 }
 
 const mockPackages: Package[] = [
@@ -21,14 +25,9 @@ const mockPackages: Package[] = [
     description: "Perfect for quick meetings or short work sessions",
     price: 150,
     duration: "per hour",
-    features: [
-      "Access to hot desks",
-      "High-speed WiFi",
-      "Complimentary beverages",
-      "Meeting room access (₹200/hr)"
-    ],
+    features: ["Access to hot desks", "High-speed WiFi", "Complimentary beverages", "Meeting room access (₹200/hr)"],
     popular: false,
-    color: "from-blue-500/10 to-blue-600/10"
+    accentColor: "blue"
   },
   {
     id: 2,
@@ -37,15 +36,9 @@ const mockPackages: Package[] = [
     description: "Full day access to all workspace amenities",
     price: 800,
     duration: "per day",
-    features: [
-      "9 AM to 6 PM access",
-      "Dedicated desk space",
-      "Unlimited tea & coffee",
-      "1 hour meeting room",
-      "Printing credits (50 pages)"
-    ],
+    features: ["9 AM to 6 PM access", "Dedicated desk space", "Unlimited tea & coffee", "1 hour meeting room", "Printing credits (50 pages)"],
     popular: true,
-    color: "from-primary/10 to-accent/10"
+    accentColor: "indigo"
   },
   {
     id: 3,
@@ -54,16 +47,9 @@ const mockPackages: Package[] = [
     description: "Ideal for short-term projects and freelancers",
     price: 4500,
     duration: "per week",
-    features: [
-      "7 days unlimited access",
-      "Reserved desk option",
-      "All-day refreshments",
-      "5 hours meeting room",
-      "Locker facility",
-      "Networking events"
-    ],
+    features: ["7 days unlimited access", "Reserved desk option", "All-day refreshments", "5 hours meeting room", "Locker facility", "Networking events"],
     popular: false,
-    color: "from-green-500/10 to-green-600/10"
+    accentColor: "emerald"
   },
   {
     id: 4,
@@ -72,17 +58,9 @@ const mockPackages: Package[] = [
     description: "Best value for regular co-workers",
     price: 12000,
     duration: "per month",
-    features: [
-      "24/7 access available",
-      "Fixed dedicated desk",
-      "Unlimited refreshments",
-      "20 hours meeting room",
-      "Personal locker",
-      "Mail handling service",
-      "Priority event access"
-    ],
+    features: ["24/7 access available", "Fixed dedicated desk", "Unlimited refreshments", "20 hours meeting room", "Personal locker", "Mail handling service"],
     popular: true,
-    color: "from-secondary/10 to-secondary/20"
+    accentColor: "violet"
   },
   {
     id: 5,
@@ -91,16 +69,9 @@ const mockPackages: Package[] = [
     description: "Flexible credits for on-demand usage",
     price: 5000,
     duration: "10 days/month",
-    features: [
-      "Use any 10 days/month",
-      "Valid for 3 months",
-      "Hot desk access",
-      "WiFi & refreshments",
-      "Meeting room credits",
-      "Multi-location access"
-    ],
+    features: ["Use any 10 days/month", "Valid for 3 months", "Hot desk access", "WiFi & refreshments", "Meeting room credits", "Multi-location access"],
     popular: false,
-    color: "from-purple-500/10 to-purple-600/10"
+    accentColor: "amber"
   },
   {
     id: 6,
@@ -109,131 +80,142 @@ const mockPackages: Package[] = [
     description: "Customized solutions for teams",
     price: 8000,
     duration: "per seat/month",
-    features: [
-      "Minimum 5 seats",
-      "Private cabin options",
-      "Dedicated account manager",
-      "Unlimited meeting rooms",
-      "Custom branding",
-      "Invoicing & reporting",
-      "Team collaboration tools"
-    ],
+    features: ["Minimum 5 seats", "Private cabin options", "Dedicated account manager", "Unlimited meeting rooms", "Invoicing & reporting", "Team collaboration tools"],
     popular: false,
-    color: "from-orange-500/10 to-orange-600/10"
+    accentColor: "rose"
   }
 ];
 
 const MembershipPackages = () => {
   return (
-    <section className="bg-gradient-to-b from-background to-muted/30 px-4 py-12 sm:py-16 md:py-20">
-      <div className="mx-auto max-w-7xl">
+    <section className="relative overflow-hidden bg-slate-50 px-4 py-20 dark:bg-slate-950 sm:py-24">
+      {/* Background Decorative Blobs */}
+      <div className="absolute -left-20 -top-20 h-64 w-64 rounded-full bg-primary/5 blur-3xl" />
+      <div className="absolute -right-20 bottom-0 h-96 w-96 rounded-full bg-secondary/5 blur-3xl" />
+
+      <div className="relative mx-auto max-w-7xl">
         {/* Section Header */}
-        <div className="mb-8 text-center sm:mb-12">
-          <div className="mb-2 inline-flex items-center space-x-2 rounded-full bg-secondary/10 px-3 py-1 sm:mb-3 sm:px-4 sm:py-1.5">
-            <Icon name="TicketIcon" size={14} className="text-secondary sm:h-4 sm:w-4" variant="solid" />
-            <span className="font-caption text-xs font-medium text-secondary sm:text-sm">Flexible Plans</span>
-          </div>
-          <h2 className="mb-3 text-2xl font-bold text-foreground sm:mb-4 sm:text-3xl md:text-4xl">
-            Membership Packages
-          </h2>
-          <p className="mx-auto max-w-2xl px-4 font-body text-base text-muted-foreground sm:text-lg">
-            Choose the perfect plan that fits your work style and budget. All prices include GST.
-          </p>
+        <div className="mb-16 text-center">
+          <motion.div 
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            className="mb-4 inline-flex items-center gap-2 rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-primary shadow-sm ring-1 ring-inset ring-slate-200 dark:bg-slate-900 dark:ring-slate-800"
+          >
+            <Icon name="TicketIcon" size={16} className="text-primary" variant="solid" />
+            <span>Pricing & Memberships</span>
+          </motion.div>
+          
+          <motion.h2 
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ delay: 0.1 }}
+            className="text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-5xl"
+          >
+            Work your way, <span className="text-primary">pay your way.</span>
+          </motion.h2>
+          <motion.p 
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ delay: 0.2 }}
+            className="mx-auto mt-4 max-w-2xl text-lg text-slate-600 dark:text-slate-400"
+          >
+            Whether you need a desk for an hour or a private office for a month, we have a plan designed for your productivity.
+          </motion.p>
         </div>
 
         {/* Packages Grid */}
-        <div className="grid gap-4 sm:gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {mockPackages.map((pkg) => (
-            <div
+        <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">
+          {mockPackages.map((pkg, idx) => (
+            <motion.div
               key={pkg.id}
-              className={`group relative overflow-hidden rounded-xl bg-card shadow-warm-md transition-smooth hover:shadow-warm-xl ${
-                pkg.popular ? 'ring-2 ring-primary' : ''
+              initial={{ opacity: 0, y: 30 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: idx * 0.05 }}
+              whileHover={{ y: -8 }}
+              className={`group relative flex flex-col justify-between rounded-3xl border p-8 transition-all duration-300 ${
+                pkg.popular 
+                ? 'border-primary bg-white shadow-2xl shadow-primary/10 ring-1 ring-primary dark:bg-slate-900' 
+                : 'border-slate-200 bg-white/70 backdrop-blur-md hover:border-primary/50 dark:border-slate-800 dark:bg-slate-900/50'
               }`}
             >
-              {/* Popular Badge */}
               {pkg.popular && (
-                <div className="absolute right-3 top-3 z-10 rounded-full bg-primary px-2.5 py-0.5 sm:right-4 sm:top-4 sm:px-3 sm:py-1">
-                  <span className="font-caption text-xs font-medium text-primary-foreground">Most Popular</span>
+                <div className="absolute -top-4 left-1/2 -translate-x-1/2 rounded-full bg-gradient-to-r from-primary to-indigo-600 px-4 py-1 text-xs font-bold uppercase tracking-wider text-white shadow-lg">
+                  Recommended
                 </div>
               )}
 
-              {/* Gradient Background */}
-              <div className={`absolute inset-0 bg-gradient-to-br ${pkg.color} opacity-50`} />
-
-              <div className="relative p-4 sm:p-6">
-                {/* Icon */}
-                <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 sm:mb-4 sm:h-14 sm:w-14">
-                  <Icon name={pkg.icon as any} size={24} className="text-primary sm:h-7 sm:w-7" variant="solid" />
+              <div>
+                <div className={`mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-${pkg.accentColor}-500/10 text-${pkg.accentColor}-600 dark:text-${pkg.accentColor}-400`}>
+                  <Icon name={pkg.icon as any} size={28} variant="solid" />
                 </div>
 
-                {/* Package Info */}
-                <h3 className="mb-1.5 font-heading text-xl font-semibold text-foreground sm:mb-2 sm:text-2xl">
-                  {pkg.name}
-                </h3>
-                <p className="mb-3 font-body text-xs text-muted-foreground sm:mb-4 sm:text-sm">
-                  {pkg.description}
-                </p>
+                <h3 className="text-2xl font-bold text-slate-900 dark:text-white">{pkg.name}</h3>
+                <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{pkg.description}</p>
 
-                {/* Pricing */}
-                <div className="mb-4 border-b border-border pb-4 sm:mb-6 sm:pb-6">
-                  <div className="flex items-baseline space-x-1.5 sm:space-x-2">
-                    <span className="font-heading text-3xl font-bold text-primary sm:text-4xl">
-                      ₹{pkg.price.toLocaleString('en-IN')}
-                    </span>
-                    <span className="font-caption text-xs text-muted-foreground sm:text-sm">
-                      {pkg.duration}
-                    </span>
-                  </div>
+                <div className="mt-6 flex items-baseline gap-1">
+                  <span className="text-4xl font-black tracking-tight text-slate-900 dark:text-white">
+                    ₹{pkg.price.toLocaleString('en-IN')}
+                  </span>
+                  <span className="text-sm font-medium text-slate-500">{pkg.duration}</span>
                 </div>
 
-                {/* Features */}
-                <ul className="mb-4 space-y-2 sm:mb-6 sm:space-y-3">
-                  {pkg.features.map((feature, index) => (
-                    <li key={index} className="flex items-start space-x-2 sm:space-x-3">
-                      <Icon
-                        name="CheckCircleIcon"
-                        size={16}
-                        className="mt-0.5 flex-shrink-0 text-success sm:h-4.5 sm:w-4.5"
-                        variant="solid"
-                      />
-                      <span className="font-body text-xs text-foreground sm:text-sm">{feature}</span>
+                <div className="my-8 h-px bg-slate-200 dark:bg-slate-800" />
+
+                <ul className="space-y-4">
+                  {pkg.features.map((feature, i) => (
+                    <li key={i} className="flex items-start gap-3 text-sm text-slate-600 dark:text-slate-300">
+                      <Icon name="CheckCircleIcon" size={18} className="mt-0.5 shrink-0 text-emerald-500" variant="solid" />
+                      {feature}
                     </li>
                   ))}
                 </ul>
+              </div>
 
-                {/* CTA Button */}
+              <div className="mt-10">
                 <Link
                   href="/pricing-plans"
-                  className={`flex w-full items-center justify-center space-x-1.5 rounded-lg px-4 py-2.5 font-body text-xs font-medium transition-smooth focus:outline-none focus:ring-3 focus:ring-ring focus:ring-offset-2 sm:space-x-2 sm:px-6 sm:py-3 sm:text-sm ${
+                  className={`flex w-full items-center justify-center gap-2 rounded-xl py-4 text-sm font-bold transition-all ${
                     pkg.popular
-                      ? 'bg-primary text-primary-foreground shadow-warm-md hover:scale-[0.97] hover:shadow-warm-lg'
-                      : 'border border-border bg-background text-foreground hover:bg-muted'
+                    ? 'bg-primary text-white hover:bg-primary/90 shadow-md shadow-primary/20'
+                    : 'bg-slate-100 text-slate-900 hover:bg-slate-200 dark:bg-slate-800 dark:text-white dark:hover:bg-slate-700'
                   }`}
                 >
-                  <span>View Details</span>
-                  <Icon name="ArrowRightIcon" size={14} className="sm:h-4 sm:w-4" />
+                  Choose Plan
+                  <Icon name="ArrowRightIcon" size={16} />
                 </Link>
               </div>
-            </div>
+            </motion.div>
           ))}
         </div>
 
-        {/* Bottom CTA */}
-        <div className="mt-8 rounded-xl bg-card p-6 text-center shadow-warm-md sm:mt-12 sm:p-8">
-          <h3 className="mb-2 font-heading text-xl font-semibold text-foreground sm:mb-3 sm:text-2xl">
-            Need a Custom Plan?
-          </h3>
-          <p className="mb-4 font-body text-sm text-muted-foreground sm:mb-6 sm:text-base">
-            Contact our team to discuss enterprise solutions and volume discounts
-          </p>
-          <Link
-            href="/contact-form"
-            className="inline-flex items-center space-x-2 rounded-lg border-2 border-primary px-5 py-2.5 font-body text-sm font-medium text-primary transition-smooth hover:bg-primary hover:text-primary-foreground focus:outline-none focus:ring-3 focus:ring-ring focus:ring-offset-2 sm:px-6 sm:py-3 sm:text-base"
-          >
-            <Icon name="ChatBubbleLeftRightIcon" size={16} className="sm:h-4.5 sm:w-4.5" />
-            <span>Contact Sales</span>
-          </Link>
-        </div>
+        {/* Support Section */}
+        <motion.div 
+          initial={{ opacity: 0 }}
+          whileInView={{ opacity: 1 }}
+          viewport={{ once: true }}
+          className="mt-16 rounded-3xl bg-slate-900 p-8 text-center text-white dark:bg-slate-800 sm:p-12"
+        >
+          <div className="mx-auto max-w-2xl">
+            <h3 className="text-2xl font-bold sm:text-3xl">Need something custom?</h3>
+            <p className="mt-4 text-slate-400">
+              For teams of 20+ or specific infrastructure requirements, our enterprise experts can build a bespoke plan for you.
+            </p>
+            <div className="mt-8 flex flex-col items-center justify-center gap-4 sm:flex-row">
+              <Link 
+                href="/contact-form"
+                className="group inline-flex items-center gap-2 rounded-full bg-primary px-8 py-3 text-sm font-bold text-white transition-all hover:scale-105"
+              >
+                Talk to Sales
+                <Icon name="ChatBubbleLeftRightIcon" size={18} className="transition-transform group-hover:rotate-12" />
+              </Link>
+              <span className="text-sm text-slate-500">or call us at +91 1800-COWORK</span>
+            </div>
+          </div>
+        </motion.div>
       </div>
     </section>
   );

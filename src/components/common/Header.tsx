@@ -7,7 +7,6 @@ import Icon from '@/components/ui/AppIcon';
 import MobileMenu from './MobileMenu';
 import Image from 'next/image';
 
-
 interface HeaderProps {
   className?: string;
 }
@@ -18,17 +17,15 @@ const Header = ({ className = '' }: HeaderProps) => {
   const pathname = usePathname();
 
   useEffect(() => {
-    const handleScroll = () => {
-      setIsScrolled(window.scrollY > 10);
-    };
-
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
+    const onScroll = () => setIsScrolled(window.scrollY > 10);
+    onScroll();
+    window.addEventListener("scroll", onScroll);
+    return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
   const navigationItems = [
     { label: 'Home', href: '/landing-page', icon: 'HomeIcon' },
-    { label: 'Browse Spaces', href: '/listings-grid', icon: 'BuildingOfficeIcon' },
+    { label: 'Browse', href: '/listings-grid', icon: 'BuildingOfficeIcon' },
     { label: 'Pricing', href: '/pricing-plans', icon: 'CurrencyRupeeIcon' },
     { label: 'Offers', href: '/offers-and-coupons', icon: 'TagIcon' },
     { label: 'Contact', href: '/contact-form', icon: 'EnvelopeIcon' },
@@ -39,84 +36,83 @@ const Header = ({ className = '' }: HeaderProps) => {
   return (
     <>
       <header
-        className={`sticky top-0 z-[1000] w-full bg-card shadow-warm-md transition-smooth ${
-          isScrolled ? 'shadow-warm-lg' : ''
-        } ${className}`}
+        className={`fixed top-0 left-0 right-0 z-[1000] w-full transition-all duration-300 ease-in-out ${isScrolled
+          ? 'bg-card/80 backdrop-blur-md py-2 shadow-lg border-b border-border/40'
+          : 'bg-transparent py-4'
+          } ${className}`}
       >
-        <div className="mx-auto max-w-9xl">
-          <div className="flex h-14 items-center justify-between px-4 sm:h-16 md:px-6 lg:px-8">
-            {/* Logo */}
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between">
+
+            {/* Logo Section */}
             <Link
               href="/landing-page"
-              className="flex items-center space-x-2 transition-smooth hover:opacity-80 sm:space-x-3"
+              className="relative z-10 flex items-center transition-transform duration-200 active:scale-95"
             >
-             <Image 
-              src={"/thinkSyncLogo.png"}
-              width={100}
-              height={100}
-              alt='ThinkSyncSpace Logo'
-              className='w-[120px]'
-             />
+              <Image
+                src="/thinkSyncLogo.png"
+                width={120}
+                height={40}
+                alt="ThinkSyncSpace Logo"
+                className={`transition-all duration-300 ${isScrolled ? 'w-[100px]' : 'w-[120px]'}`}
+                priority
+              />
             </Link>
 
-            {/* Desktop Navigation */}
-            <nav className="hidden items-center space-x-1 md:flex">
+            {/* Desktop Navigation - Pill Style */}
+            <nav className="hidden items-center bg-muted/50 rounded-full px-2 py-1.5 border border-border/20 md:flex">
               {navigationItems.map((item) => (
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`group relative flex items-center space-x-2 rounded-lg px-4 py-2 font-body text-sm font-medium transition-smooth hover:bg-muted ${
-                    isActive(item.href)
-                      ? 'text-primary' :'text-muted-foreground hover:text-foreground'
-                  }`}
+                  className={`relative flex items-center space-x-1.5 rounded-full px-4 py-1.5 text-sm font-medium transition-all duration-200 ${isActive(item.href)
+                    ? 'text-primary-foreground bg-primary shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-background/80'
+                    }`}
                 >
                   <Icon
                     name={item.icon as any}
-                    size={18}
-                    className={`transition-smooth ${
-                      isActive(item.href) ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground'
-                    }`}
+                    size={16}
+                    className={isActive(item.href) ? 'text-current' : 'opacity-70'}
                   />
                   <span>{item.label}</span>
-                  {isActive(item.href) && (
-                    <span className="absolute bottom-0 left-1/2 h-0.5 w-8 -translate-x-1/2 rounded-full bg-primary" />
-                  )}
                 </Link>
               ))}
             </nav>
 
-            {/* Right Section */}
-            <div className="flex items-center space-x-2 sm:space-x-3">
-              {/* Search Icon - Desktop */}
+            {/* Right Section / Actions */}
+            <div className="flex items-center space-x-2 sm:space-x-4">
               <button
-                className="hidden rounded-lg p-2 text-muted-foreground transition-smooth hover:bg-muted hover:text-foreground md:block"
+                className="hidden rounded-full p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground md:flex"
                 aria-label="Search"
               >
-                <Icon name="MagnifyingGlassIcon" size={18} className="sm:h-5 sm:w-5" />
+                <Icon name="MagnifyingGlassIcon" size={20} />
               </button>
 
-              {/* User Account */}
-              <button
-                className="hidden rounded-lg p-2 text-muted-foreground transition-smooth hover:bg-muted hover:text-foreground md:block"
-                aria-label="User account"
+              <Link
+                href="/login"
+                className="hidden items-center space-x-2 rounded-full border border-border px-5 py-2 text-sm font-semibold transition-all hover:bg-muted md:flex"
               >
-                <Icon name="UserCircleIcon" size={22} className="sm:h-6 sm:w-6" />
-              </button>
+                <Icon name="UserCircleIcon" size={18} />
+                <span>Login</span>
+              </Link>
 
-              {/* Mobile Menu Toggle */}
+              {/* Mobile Menu Toggle - Distinctive Style */}
               <button
                 onClick={() => setIsMobileMenuOpen(true)}
-                className="rounded-lg p-2 text-muted-foreground transition-smooth hover:bg-muted hover:text-foreground md:hidden"
+                className="flex items-center justify-center rounded-xl bg-primary p-2 text-primary-foreground shadow-md transition-transform active:scale-90 md:hidden"
                 aria-label="Open menu"
               >
-                <Icon name="Bars3Icon" size={22} className="sm:h-6 sm:w-6" />
+                <Icon name="Bars3Icon" size={24} />
               </button>
             </div>
           </div>
         </div>
       </header>
 
-      {/* Mobile Menu */}
+      {/* Spacer to prevent content jump due to fixed header */}
+      <div className="h-16 md:h-20" />
+
       <MobileMenu
         isOpen={isMobileMenuOpen}
         onClose={() => setIsMobileMenuOpen(false)}

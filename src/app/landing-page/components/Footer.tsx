@@ -2,15 +2,27 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import Icon from '@/components/ui/AppIcon';
 import Image from 'next/image';
+import { motion, AnimatePresence } from 'framer-motion';
+import Icon from '@/components/ui/AppIcon';
 
 const Footer = () => {
-  const [currentYear, setCurrentYear] = useState<number | null>(null);
+  const [currentYear, setCurrentYear] = useState<number>(2026);
+  const [isVisible, setIsVisible] = useState(false);
 
   useEffect(() => {
     setCurrentYear(new Date().getFullYear());
+    const toggleVisibility = () => {
+      if (window.scrollY > 300) setIsVisible(true);
+      else setIsVisible(false);
+    };
+    window.addEventListener('scroll', toggleVisibility);
+    return () => window.removeEventListener('scroll', toggleVisibility);
   }, []);
+
+  const scrollToTop = () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const footerLinks = {
     company: [
@@ -29,10 +41,8 @@ const Footer = () => {
       { label: 'Privacy Policy', href: '/privacy' },
       { label: 'Terms of Service', href: '/terms' },
       { label: 'Cookie Policy', href: '/cookies' },
-      { label: 'Refund Policy', href: '/refunds' },
     ],
     contact: [
-      { label: 'Contact Us', href: '/contact-form' },
       { label: 'Support', href: '/support' },
       { label: 'Locations', href: '/locations' },
       { label: 'List Your Space', href: '/list-space' },
@@ -40,120 +50,118 @@ const Footer = () => {
   };
 
   const socialLinks = [
-    { name: 'Facebook', icon: 'ShareIcon', href: '#' },
-    { name: 'Twitter', icon: 'ChatBubbleLeftIcon', href: '#' },
-    { name: 'Instagram', icon: 'PhotoIcon', href: '#' },
     { name: 'LinkedIn', icon: 'BriefcaseIcon', href: '#' },
+    { name: 'Instagram', icon: 'PhotoIcon', href: '#' },
+    { name: 'Twitter', icon: 'ChatBubbleLeftIcon', href: '#' },
+    { name: 'Facebook', icon: 'ShareIcon', href: '#' },
   ];
 
   return (
-    <footer className="border-t border-border bg-card">
-      <div className="mx-auto max-w-7xl px-4 py-10 sm:py-12 md:py-16">
-        {/* Main Footer Content */}
-        <div className="grid gap-6 sm:gap-8 md:grid-cols-2 lg:grid-cols-5">
-          {/* Brand Section */}
-          <div className="lg:col-span-2">
-            <Link
-              href="/landing-page"
-              className="flex items-center mb-6 space-x-2 transition-smooth hover:opacity-80 sm:space-x-3"
-            >
+    <footer className="relative border-t border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
+      {/* Decorative Radial Glow */}
+      <div className="absolute top-0 left-1/2 -z-10 h-px w-full max-w-4xl -translate-x-1/2 bg-gradient-to-r from-transparent via-primary/50 to-transparent" />
+
+      <div className="mx-auto max-w-7xl px-6 pt-16 pb-8">
+        <div className="grid gap-12 lg:grid-cols-6 lg:gap-8">
+          
+          {/* Brand Identity Section */}
+          <div className="col-span-full lg:col-span-2">
+            <Link href="/" className="inline-block transition-transform hover:scale-95">
               <Image
-                src={"/thinkSyncLogo.png"}
-                width={100}
-                height={100}
-                alt='ThinkSyncSpace Logo'
-                className='w-[120px]'
+                src="/thinkSyncLogo.png"
+                width={140}
+                height={40}
+                alt="ThinkSync Logo"
+                className="h-auto w-32 dark:brightness-200"
               />
             </Link>
-            <p className="mb-4 max-w-sm font-body text-xs text-muted-foreground sm:mb-6 sm:text-sm">
-              India's premier co-working space marketplace. Find your perfect workspace solution from hourly passes to corporate plans across 50+ cities.
+            <p className="mt-6 max-w-xs text-sm leading-relaxed text-slate-500 dark:text-slate-400">
+              Redefining the Indian workspace. Access premium co-working hubs, 
+              private cabins, and meeting rooms with a single click.
             </p>
-            <div className="flex items-center space-x-3 sm:space-x-4">
+            
+            {/* Social Glass Icons */}
+            <div className="mt-8 flex gap-3">
               {socialLinks.map((social) => (
                 <a
                   key={social.name}
                   href={social.href}
-                  className="flex h-9 w-9 items-center justify-center rounded-lg bg-muted text-muted-foreground transition-smooth hover:bg-primary hover:text-primary-foreground sm:h-10 sm:w-10"
+                  className="group relative flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-600 transition-all hover:bg-primary hover:text-white dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-primary dark:hover:text-white"
                   aria-label={social.name}
                 >
-                  <Icon name={social.icon as any} size={16} className="sm:h-4.5 sm:w-4.5" />
+                  <Icon name={social.icon as any} size={18} />
                 </a>
               ))}
             </div>
           </div>
 
-          {/* Company Links */}
-          <div>
-            <h3 className="mb-3 font-heading text-sm font-semibold text-foreground sm:mb-4 sm:text-base">Company</h3>
-            <ul className="space-y-2 sm:space-y-3">
-              {footerLinks.company.map((link) => (
-                <li key={link.href}>
-                  <Link
-                    href={link.href}
-                    className="font-body text-xs text-muted-foreground transition-smooth hover:text-primary sm:text-sm"
-                  >
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* Resources Links */}
-          <div>
-            <h3 className="mb-3 font-heading text-sm font-semibold text-foreground sm:mb-4 sm:text-base">Resources</h3>
-            <ul className="space-y-2 sm:space-y-3">
-              {footerLinks.resources.map((link) => (
-                <li key={link.href}>
-                  <Link
-                    href={link.href}
-                    className="font-body text-xs text-muted-foreground transition-smooth hover:text-primary sm:text-sm"
-                  >
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* Contact Links */}
-          <div>
-            <h3 className="mb-3 font-heading text-sm font-semibold text-foreground sm:mb-4 sm:text-base">Get in Touch</h3>
-            <ul className="space-y-2 sm:space-y-3">
-              {footerLinks.contact.map((link) => (
-                <li key={link.href}>
-                  <Link
-                    href={link.href}
-                    className="font-body text-xs text-muted-foreground transition-smooth hover:text-primary sm:text-sm"
-                  >
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+          {/* Nav Links Grid */}
+          <div className="col-span-full grid grid-cols-2 gap-8 sm:grid-cols-4 lg:col-span-4">
+            {Object.entries(footerLinks).map(([category, links]) => (
+              <div key={category}>
+                <h3 className="text-xs font-black uppercase tracking-[0.2em] text-slate-900 dark:text-slate-200">
+                  {category}
+                </h3>
+                <ul className="mt-6 space-y-4">
+                  {links.map((link) => (
+                    <li key={link.label}>
+                      <Link
+                        href={link.href}
+                        className="group relative inline-block text-sm text-slate-500 transition-colors hover:text-primary dark:text-slate-400 dark:hover:text-white"
+                      >
+                        {link.label}
+                        <span className="absolute -bottom-1 left-0 h-px w-0 bg-primary transition-all duration-300 group-hover:w-full" />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
           </div>
         </div>
 
-        {/* Bottom Bar */}
-        <div className="mt-8 border-t border-border pt-6 sm:mt-12 sm:pt-8">
-          <div className="flex flex-col items-center justify-between gap-3 sm:gap-4 md:flex-row">
-            <p className="font-caption text-xs text-muted-foreground sm:text-sm">
-              © {currentYear || '2026'} ThinkSync Marketplace. All rights reserved.
-            </p>
-            <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6">
-              {footerLinks.legal.map((link) => (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  className="font-caption text-xs text-muted-foreground transition-smooth hover:text-primary sm:text-sm"
-                >
-                  {link.label}
-                </Link>
-              ))}
+        {/* Bottom Utility Bar */}
+        <div className="mt-16 border-t border-slate-100 pt-8 dark:border-slate-900">
+          <div className="flex flex-col items-center justify-between gap-6 md:flex-row">
+            <div className="flex flex-col items-center gap-2 md:items-start">
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-500">
+                © {currentYear} ThinkSync Marketplace. Built for the modern professional.
+              </p>
+              <div className="flex gap-4">
+                <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-400">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  All Systems Operational
+                </span>
+              </div>
+            </div>
+
+            {/* Language/Country Selector Lookalike */}
+            <div className="flex items-center gap-6">
+              <div className="flex items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-300">
+                <Icon name="MapPinIcon" size={14} className="text-primary" />
+                <span>India</span>
+              </div>
+              <div className="h-4 w-px bg-slate-200 dark:bg-slate-800" />
+              <p className="text-xs text-slate-400">English (US)</p>
             </div>
           </div>
         </div>
       </div>
+
+      {/* Back to Top Button */}
+      <AnimatePresence>
+        {isVisible && (
+          <motion.button
+            initial={{ opacity: 0, scale: 0.8 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.8 }}
+            onClick={scrollToTop}
+            className="fixed bottom-8 right-8 z-50 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary text-white shadow-2xl shadow-primary/40 transition-transform hover:-translate-y-1 active:scale-90"
+          >
+            <Icon name="ChevronUpIcon" size={24} />
+          </motion.button>
+        )}
+      </AnimatePresence>
     </footer>
   );
 };
