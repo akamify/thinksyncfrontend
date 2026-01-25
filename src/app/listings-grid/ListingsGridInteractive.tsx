@@ -6,7 +6,6 @@ import ListingCard, { type Listing } from './ListingCard';
 import Icon from '@/components/ui/AppIcon';
 import SortControls, { type SortOption } from './SortControls';
 
-
 const ListingsGridInteractive = () => {
   const [isHydrated, setIsHydrated] = useState(false);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
@@ -211,7 +210,6 @@ const ListingsGridInteractive = () => {
     capacity: 50,
     availability: 'available'
   }];
-
 
   useEffect(() => {
     setFilteredListings(mockListings);

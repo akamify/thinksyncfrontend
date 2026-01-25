@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import AppImage from '@/components/ui/AppImage';
+import { motion } from 'framer-motion';
 import Icon from '@/components/ui/AppIcon';
 
 export interface Listing {
@@ -30,247 +30,195 @@ interface ListingCardProps {
 const ListingCard = ({ listing, viewMode }: ListingCardProps) => {
   const [isFavorite, setIsFavorite] = useState(false);
 
-  const getAvailabilityColor = (availability: string) => {
-    switch (availability) {
-      case 'available':
-        return 'bg-success/10 text-success';
-      case 'limited':
-        return 'bg-warning/10 text-warning';
-      case 'full':
-        return 'bg-error/10 text-error';
-      default:
-        return 'bg-muted text-muted-foreground';
-    }
-  };
-
-  const getAvailabilityText = (availability: string) => {
-    switch (availability) {
-      case 'available':
-        return 'Available';
-      case 'limited':
-        return 'Limited Slots';
-      case 'full':
-        return 'Fully Booked';
-      default:
-        return 'Unknown';
-    }
+  // Status Badge Logic
+  const getStatusBadge = (availability: string) => {
+    const config = {
+      available: { color: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300', text: 'Available Now' },
+      limited: { color: 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300', text: 'Selling Fast' },
+      full: { color: 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300', text: 'Fully Booked' },
+    };
+    // @ts-ignore
+    const status = config[availability] || config.available;
+    
+    return (
+      <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${status.color}`}>
+        {status.text}
+      </span>
+    );
   };
 
   if (viewMode === 'list') {
     return (
-      <div className="group flex flex-col overflow-hidden rounded-xl bg-card shadow-warm-md transition-smooth hover:shadow-warm-lg lg:flex-row">
+      <motion.div 
+        layout
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="group relative flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-all hover:shadow-xl dark:border-slate-800 dark:bg-slate-900 md:flex-row"
+      >
         {/* Image Section */}
-        <div className="relative h-48 w-full overflow-hidden sm:h-56 lg:h-auto lg:w-80">
-          <AppImage
+        <div className="relative h-48 w-full shrink-0 overflow-hidden md:h-auto md:w-72 lg:w-80">
+          <img
             src={listing.image}
             alt={listing.alt}
-            className="h-full w-full object-cover transition-smooth group-hover:scale-105"
+            className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"
           />
           <button
-            onClick={() => setIsFavorite(!isFavorite)}
-            className="absolute right-3 top-3 rounded-full bg-card/90 p-2 backdrop-blur-sm transition-smooth hover:scale-110"
+            onClick={(e) => { e.preventDefault(); setIsFavorite(!isFavorite); }}
+            className="absolute left-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-slate-400 backdrop-blur-sm transition-transform hover:scale-110 active:scale-95 dark:bg-slate-950/80"
           >
-            <Icon
-              name="HeartIcon"
-              size={20}
-              variant={isFavorite ? 'solid' : 'outline'}
-              className={isFavorite ? 'text-error' : 'text-muted-foreground'}
+            <Icon 
+              name="HeartIcon" 
+              size={16} 
+              variant={isFavorite ? 'solid' : 'outline'} 
+              className={isFavorite ? 'text-rose-500' : 'text-slate-500'} 
             />
           </button>
-          <div
-            className={`absolute bottom-3 left-3 rounded-full px-3 py-1 font-caption text-xs font-medium ${getAvailabilityColor(
-              listing.availability
-            )}`}
-          >
-            {getAvailabilityText(listing.availability)}
-          </div>
         </div>
 
         {/* Content Section */}
-        <div className="flex flex-1 flex-col justify-between p-6">
-          <div className="space-y-3">
-            {/* Header */}
-            <div className="flex items-start justify-between">
-              <div className="flex-1">
-                <Link href="/listing-details">
-                  <h3 className="font-heading text-xl font-semibold text-foreground transition-smooth hover:text-primary">
-                    {listing.name}
-                  </h3>
+        <div className="flex flex-1 flex-col p-5 md:p-6">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              {getStatusBadge(listing.availability)}
+              <h3 className="mt-2 text-xl font-bold text-slate-900 dark:text-white">
+                <Link href={`/listing/${listing.id}`} className="transition-colors hover:text-primary">
+                  {listing.name}
                 </Link>
-                <div className="mt-1 flex items-center space-x-2 text-muted-foreground">
-                  <Icon name="MapPinIcon" size={16} />
-                  <span className="font-body text-sm">{listing.location}</span>
-                </div>
-              </div>
-              <div className="flex items-center space-x-1">
-                <Icon name="StarIcon" size={16} variant="solid" className="text-accent" />
-                <span className="font-data text-sm font-medium text-foreground">
-                  {listing.rating}
-                </span>
-                <span className="font-caption text-xs text-muted-foreground">
-                  ({listing.reviewCount})
-                </span>
+              </h3>
+              <div className="mt-1 flex items-center gap-1.5 text-sm font-medium text-slate-500 dark:text-slate-400">
+                <Icon name="MapPinIcon" size={14} className="text-slate-400" />
+                {listing.location}
               </div>
             </div>
-
-            {/* Space Type & Capacity */}
-            <div className="flex items-center space-x-4">
-              <div className="flex items-center space-x-2">
-                <Icon name="BuildingOfficeIcon" size={16} className="text-muted-foreground" />
-                <span className="font-caption text-sm text-foreground">{listing.spaceType}</span>
+            
+            <div className="flex flex-col items-end">
+              <div className="flex items-center gap-1">
+                <Icon name="StarIcon" size={14} variant="solid" className="text-amber-400" />
+                <span className="text-sm font-bold text-slate-900 dark:text-white">{listing.rating}</span>
+                <span className="text-xs text-slate-400">({listing.reviewCount})</span>
               </div>
-              <div className="flex items-center space-x-2">
-                <Icon name="UserGroupIcon" size={16} className="text-muted-foreground" />
-                <span className="font-caption text-sm text-foreground">
-                  Up to {listing.capacity} people
-                </span>
-              </div>
-            </div>
-
-            {/* Amenities */}
-            <div className="flex flex-wrap gap-2">
-              {listing.amenities.slice(0, 5).map((amenity) => (
-                <span
-                  key={amenity}
-                  className="rounded-full bg-muted px-3 py-1 font-caption text-xs text-foreground"
-                >
-                  {amenity}
-                </span>
-              ))}
-              {listing.amenities.length > 5 && (
-                <span className="rounded-full bg-primary/10 px-3 py-1 font-caption text-xs text-primary">
-                  +{listing.amenities.length - 5} more
-                </span>
-              )}
             </div>
           </div>
 
-          {/* Pricing & Actions */}
-          <div className="mt-4 flex flex-col items-start justify-between gap-3 border-t border-border pt-4 sm:flex-row sm:items-end">
-            <div className="space-y-1">
-              <div className="flex items-baseline space-x-2">
-                <span className="font-heading text-xl font-semibold text-primary sm:text-2xl">
-                  ₹{listing.hourlyPrice.toLocaleString('en-IN')}
-                </span>
-                <span className="font-caption text-xs text-muted-foreground sm:text-sm">/hour</span>
-              </div>
-              <div className="flex items-center space-x-3 font-caption text-xs text-muted-foreground">
-                <span>₹{listing.dailyPrice.toLocaleString('en-IN')}/day</span>
-                <span>•</span>
-                <span>₹{listing.monthlyPrice.toLocaleString('en-IN')}/month</span>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {listing.amenities.slice(0, 4).map((amenity) => (
+              <span key={amenity} className="rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                {amenity}
+              </span>
+            ))}
+          </div>
+
+          <div className="mt-auto flex items-end justify-between border-t border-slate-100 pt-5 dark:border-slate-800">
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wider text-slate-400">Starting from</p>
+              <div className="flex items-baseline gap-1">
+                <span className="text-2xl font-black text-primary">₹{listing.hourlyPrice}</span>
+                <span className="text-sm font-medium text-slate-500">/ hour</span>
               </div>
             </div>
-            <div className="flex w-full items-center space-x-2 sm:w-auto">
-              <Link href="/listing-details" className="flex-1 sm:flex-none">
-                <button className="w-full rounded-lg border border-border bg-card px-3 py-2 font-body text-xs font-medium text-foreground transition-smooth hover:bg-muted sm:px-4 sm:text-sm">
-                  View Details
-                </button>
+
+            <div className="flex gap-3">
+              <Link href={`/listing/${listing.id}`} className="hidden rounded-xl border border-slate-200 px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 sm:block">
+                Details
               </Link>
-              <button className="flex-1 rounded-lg bg-primary px-3 py-2 font-body text-xs font-medium text-primary-foreground shadow-warm-sm transition-smooth hover:scale-[0.97] hover:shadow-warm-md sm:flex-none sm:px-4 sm:text-sm">
+              <button className="rounded-xl bg-primary px-5 py-2 text-sm font-bold text-white shadow-lg shadow-primary/25 transition-transform hover:translate-y-[-2px] hover:shadow-xl active:translate-y-[1px]">
                 Book Now
               </button>
             </div>
           </div>
         </div>
-      </div>
+      </motion.div>
     );
   }
 
   // Grid View
   return (
-    <div className="group overflow-hidden rounded-xl bg-card shadow-warm-md transition-smooth hover:shadow-warm-lg">
-      {/* Image */}
-      <div className="relative h-44 overflow-hidden sm:h-48">
-        <AppImage
+    <motion.div 
+      layout
+      initial={{ opacity: 0, scale: 0.95 }}
+      animate={{ opacity: 1, scale: 1 }}
+      className="group relative flex flex-col overflow-hidden rounded-[1.5rem] bg-white ring-1 ring-slate-200 transition-all hover:shadow-2xl hover:ring-slate-300 dark:bg-slate-900 dark:ring-slate-800 dark:hover:ring-slate-700"
+    >
+      {/* Image Container */}
+      <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-100">
+        <img
           src={listing.image}
           alt={listing.alt}
-          className="h-full w-full object-cover transition-smooth group-hover:scale-105"
+          loading="lazy"
+          className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-110"
         />
+        
+        <div className="absolute inset-0 bg-gradient-to-t from-slate-900/60 via-transparent to-transparent opacity-60" />
+
+        <div className="absolute left-4 top-4 flex gap-2">
+          {getStatusBadge(listing.availability)}
+        </div>
+
         <button
-          onClick={() => setIsFavorite(!isFavorite)}
-          className="absolute right-3 top-3 rounded-full bg-card/90 p-2 backdrop-blur-sm transition-smooth hover:scale-110"
+          onClick={(e) => { e.preventDefault(); setIsFavorite(!isFavorite); }}
+          className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-slate-400 backdrop-blur-md transition-all hover:scale-110 active:scale-95 hover:bg-white dark:bg-slate-900/80"
         >
-          <Icon
-            name="HeartIcon"
-            size={20}
-            variant={isFavorite ? 'solid' : 'outline'}
-            className={isFavorite ? 'text-error' : 'text-muted-foreground'}
+          <Icon 
+            name="HeartIcon" 
+            size={16} 
+            variant={isFavorite ? 'solid' : 'outline'} 
+            className={`transition-colors ${isFavorite ? 'text-rose-500' : 'text-slate-600 dark:text-slate-300'}`} 
           />
         </button>
-        <div
-          className={`absolute bottom-3 left-3 rounded-full px-3 py-1 font-caption text-xs font-medium ${getAvailabilityColor(
-            listing.availability
-          )}`}
-        >
-          {getAvailabilityText(listing.availability)}
+
+        <div className="absolute bottom-4 left-4 right-4 text-white">
+          <div className="flex items-center gap-1.5 text-xs font-medium text-white/90">
+            <Icon name="MapPinIcon" size={12} />
+            <span className="truncate">{listing.location}</span>
+          </div>
         </div>
       </div>
 
-      {/* Content */}
-      <div className="p-3 sm:p-4">
-        <div className="mb-3 space-y-2">
-          <div className="flex items-start justify-between">
-            <Link href="/listing-details">
-              <h3 className="font-heading text-lg font-semibold text-foreground transition-smooth hover:text-primary">
-                {listing.name}
-              </h3>
-            </Link>
-            <div className="flex items-center space-x-1">
-              <Icon name="StarIcon" size={14} variant="solid" className="text-accent" />
-              <span className="font-data text-xs font-medium text-foreground">
-                {listing.rating}
-              </span>
-            </div>
-          </div>
-          <div className="flex items-center space-x-2 text-muted-foreground">
-            <Icon name="MapPinIcon" size={14} />
-            <span className="font-body text-sm">{listing.location}</span>
+      {/* Card Body */}
+      <div className="flex flex-1 flex-col p-5">
+        <div className="mb-3 flex items-start justify-between">
+          <Link href={`/listing/${listing.id}`}>
+            <h3 className="line-clamp-1 text-lg font-bold text-slate-900 transition-colors group-hover:text-primary dark:text-white">
+              {listing.name}
+            </h3>
+          </Link>
+          <div className="flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
+            <Icon name="StarIcon" size={10} variant="solid" />
+            {listing.rating}
           </div>
         </div>
 
-        {/* Amenities */}
-        <div className="mb-3 flex flex-wrap gap-1.5">
+        {/* Amenities Icons Row */}
+        <div className="mb-6 flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
           {listing.amenities.slice(0, 3).map((amenity) => (
-            <span
-              key={amenity}
-              className="rounded-full bg-muted px-2.5 py-1 font-caption text-xs text-foreground"
-            >
+            <span key={amenity} className="whitespace-nowrap rounded-lg bg-slate-50 px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wide text-slate-600 ring-1 ring-slate-100 dark:bg-slate-800 dark:text-slate-400 dark:ring-slate-700">
               {amenity}
             </span>
           ))}
           {listing.amenities.length > 3 && (
-            <span className="rounded-full bg-primary/10 px-2.5 py-1 font-caption text-xs text-primary">
+            <span className="flex items-center justify-center rounded-lg bg-slate-50 px-2 text-[10px] font-bold text-slate-400 ring-1 ring-slate-100 dark:bg-slate-800 dark:ring-slate-700">
               +{listing.amenities.length - 3}
             </span>
           )}
         </div>
 
-        {/* Pricing */}
-        <div className="mb-3 space-y-1 border-t border-border pt-3">
-          <div className="flex items-baseline space-x-2">
-            <span className="font-heading text-lg font-semibold text-primary sm:text-xl">
-              ₹{listing.hourlyPrice.toLocaleString('en-IN')}
-            </span>
-            <span className="font-caption text-xs text-muted-foreground">/hr</span>
+        {/* Footer */}
+        <div className="mt-auto flex items-center justify-between border-t border-slate-100 pt-4 dark:border-slate-800">
+          <div className="flex flex-col">
+            <span className="text-[10px] font-bold uppercase text-slate-400">Start from</span>
+            <div className="flex items-baseline gap-0.5">
+              <span className="text-xl font-black text-slate-900 dark:text-white">₹{listing.hourlyPrice}</span>
+              <span className="text-xs font-medium text-slate-400">/hr</span>
+            </div>
           </div>
-          <div className="font-caption text-xs text-muted-foreground">
-            ₹{listing.dailyPrice.toLocaleString('en-IN')}/day
-          </div>
-        </div>
-
-        {/* Actions */}
-        <div className="flex items-center space-x-2">
-          <Link href="/listing-details" className="flex-1">
-            <button className="w-full rounded-lg border border-border bg-card px-3 py-2 font-body text-xs font-medium text-foreground transition-smooth hover:bg-muted sm:text-sm">
-              Details
-            </button>
-          </Link>
-          <button className="flex-1 rounded-lg bg-primary px-3 py-2 font-body text-xs font-medium text-primary-foreground shadow-warm-sm transition-smooth hover:scale-[0.97] hover:shadow-warm-md sm:text-sm">
+          
+          <button className="group/btn flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white transition-all hover:bg-primary active:scale-95 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200">
             Book
+            <Icon name="ArrowRightIcon" size={12} className="transition-transform group-hover/btn:translate-x-1" />
           </button>
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 };
 

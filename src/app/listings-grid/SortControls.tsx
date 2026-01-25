@@ -28,14 +28,14 @@ const SortControls = ({
   ];
 
   return (
-    <div className="flex flex-col space-y-3 rounded-xl bg-card p-4 shadow-warm-md md:flex-row md:items-center md:justify-between md:space-y-0">
+    <div className="flex flex-col space-y-3 rounded-xl bg-white p-4 shadow-warm-md dark:bg-slate-900 md:flex-row md:items-center md:justify-between md:space-y-0">
       {/* Sort Dropdown */}
       <div className="flex items-center space-x-3">
         <Icon name="AdjustmentsHorizontalIcon" size={20} className="text-muted-foreground" />
         <select
           value={currentSort}
           onChange={(e) => onSortChange(e.target.value as SortOption)}
-          className="flex-1 rounded-lg border border-border bg-input px-4 py-2 font-body text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary md:flex-initial"
+          className="flex-1 rounded-lg border border-border bg-slate-50 px-4 py-2 font-body text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary dark:bg-slate-800 md:flex-initial"
         >
           {sortOptions.map((option) => (
             <option key={option.value} value={option.value}>
@@ -50,14 +50,14 @@ const SortControls = ({
         {/* Mobile Filter Button */}
         <button
           onClick={onFilterClick}
-          className="flex items-center space-x-2 rounded-lg border border-border bg-card px-4 py-2 font-body text-sm font-medium text-foreground transition-smooth hover:bg-muted md:hidden"
+          className="flex items-center space-x-2 rounded-lg border border-border px-4 py-2 font-body text-sm font-medium text-foreground transition-smooth hover:bg-muted md:hidden dark:hover:bg-slate-800"
         >
           <Icon name="FunnelIcon" size={18} />
           <span>Filters</span>
         </button>
 
         {/* View Mode Toggle */}
-        <div className="flex items-center space-x-1 rounded-lg border border-border bg-input p-1">
+        <div className="flex items-center space-x-1 rounded-lg border border-border bg-slate-50 p-1 dark:bg-slate-800">
           <button
             onClick={() => onViewModeChange('grid')}
             className={`rounded-md p-2 transition-smooth ${
