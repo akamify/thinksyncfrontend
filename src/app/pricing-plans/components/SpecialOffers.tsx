@@ -27,7 +27,6 @@ const SpecialOffers = ({ offers }: SpecialOffersProps) => {
 
   const handleCopyCode = (code: string) => {
     if (!isHydrated) return;
-    
     navigator.clipboard.writeText(code);
     setCopiedCode(code);
     setTimeout(() => setCopiedCode(null), 2000);
@@ -35,103 +34,110 @@ const SpecialOffers = ({ offers }: SpecialOffersProps) => {
 
   if (!isHydrated) {
     return (
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid gap-8 md:grid-cols-2">
         {[1, 2].map((i) => (
-          <div key={i} className="h-64 animate-pulse rounded-xl bg-muted/50" />
+          <div key={i} className="h-72 animate-pulse rounded-[2rem] bg-slate-100" />
         ))}
       </div>
     );
   }
 
   return (
-    <div>
-      <div className="mb-8 text-center">
-        <div className="mb-4 inline-flex items-center space-x-2 rounded-full bg-accent/10 px-4 py-2">
-          <Icon name="SparklesIcon" size={20} variant="solid" className="text-accent" />
-          <span className="font-caption text-sm font-medium text-accent-foreground">
-            Limited Time Offers
-          </span>
+    <div className="py-12">
+      {/* Section Header */}
+      <div className="mb-12 text-left">
+        <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-indigo-50 px-4 py-1.5 text-[11px] font-black uppercase tracking-[0.2em] text-indigo-600">
+          <Icon name="TagIcon" size={14} variant="solid" />
+          Exclusive Perks
         </div>
-        <h2 className="mb-4 font-heading text-3xl font-semibold text-foreground lg:text-4xl">
-          Special Promotional Pricing
+        <h2 className="text-3xl font-black tracking-tight text-slate-900 lg:text-4xl">
+          Limited Time Offers
         </h2>
-        <p className="mx-auto max-w-2xl font-body text-base text-muted-foreground lg:text-lg">
-          Take advantage of our exclusive offers and save on your workspace bookings
-        </p>
       </div>
 
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid gap-8 md:grid-cols-2">
         {offers.map((offer) => (
           <div
             key={offer.id}
-            className="relative overflow-hidden rounded-xl bg-gradient-to-br from-accent/10 via-card to-primary/10 p-6 shadow-warm-md transition-smooth hover:shadow-warm-lg lg:p-8"
+            className="group relative flex flex-col overflow-hidden rounded-[2rem] border border-slate-100 bg-white shadow-[0_20px_50px_rgba(0,0,0,0.03)] transition-all duration-500 hover:shadow-[0_40px_80px_rgba(0,0,0,0.06)] hover:-translate-y-1"
           >
-            {/* Discount Badge */}
-            <div className="absolute right-4 top-4">
-              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-accent shadow-warm-md">
-                <span className="font-heading text-lg font-bold text-accent-foreground">
-                  {offer.discount}
-                </span>
-              </div>
-            </div>
+            {/* Left Decorative Edge (Ticket Effect) */}
+            <div className="absolute -left-3 top-1/2 h-6 w-6 -translate-y-1/2 rounded-full bg-slate-50 border-r border-slate-100" />
+            {/* Right Decorative Edge (Ticket Effect) */}
+            <div className="absolute -right-3 top-1/2 h-6 w-6 -translate-y-1/2 rounded-full bg-slate-50 border-l border-slate-100" />
 
-            {/* Content */}
-            <div className="mb-6 pr-20">
-              <h3 className="mb-2 font-heading text-xl font-semibold text-foreground lg:text-2xl">
-                {offer.title}
-              </h3>
-              <p className="font-body text-sm text-muted-foreground lg:text-base">
+            <div className="flex h-full flex-col p-8 lg:p-10">
+              {/* Top Row: Title & Discount */}
+              <div className="mb-6 flex items-start justify-between gap-4">
+                <div className="flex-1">
+                  <h3 className="text-2xl font-black tracking-tight text-slate-900">
+                    {offer.title}
+                  </h3>
+                  <div className="mt-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-indigo-600">
+                    <Icon name="CalendarIcon" size={14} />
+                    Expires: {offer.validUntil}
+                  </div>
+                </div>
+                <div className="flex flex-col items-end">
+                  <span className="text-3xl font-black text-indigo-600">
+                    {offer.discount}
+                  </span>
+                </div>
+              </div>
+
+              {/* Description */}
+              <p className="mb-8 text-sm font-medium leading-relaxed text-slate-500">
                 {offer.description}
               </p>
-            </div>
 
-            {/* Validity */}
-            <div className="mb-4 flex items-center space-x-2 rounded-lg bg-card/50 px-4 py-2">
-              <Icon name="ClockIcon" size={16} className="text-muted-foreground" />
-              <span className="font-caption text-xs text-muted-foreground">
-                Valid until: {offer.validUntil}
-              </span>
-            </div>
-
-            {/* Coupon Code */}
-            <div className="mb-4 flex items-center space-x-3 rounded-lg border-2 border-dashed border-primary/30 bg-card p-4">
-              <div className="flex-1">
-                <p className="mb-1 font-caption text-xs text-muted-foreground">
-                  Coupon Code
-                </p>
-                <p className="font-mono text-lg font-bold text-primary">{offer.code}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => handleCopyCode(offer.code)}
-                className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-primary-foreground transition-smooth hover:scale-95 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
-                aria-label="Copy coupon code"
-              >
-                <Icon
-                  name={copiedCode === offer.code ? 'CheckIcon' : 'ClipboardDocumentIcon'}
-                  size={18}
-                />
-              </button>
-            </div>
-
-            {/* Terms */}
-            <div className="space-y-2">
-              <p className="font-caption text-xs font-medium text-muted-foreground">
-                Terms & Conditions:
-              </p>
-              <ul className="space-y-1">
-                {offer.terms.map((term, index) => (
-                  <li key={index} className="flex items-start space-x-2">
+              {/* Promo Code Box - "The Slick Part" */}
+              <div className="relative mb-8 overflow-hidden rounded-2xl bg-slate-50 p-1">
+                <div className="flex items-center justify-between gap-4 rounded-[calc(1rem-4px)] border-2 border-dashed border-slate-200 bg-white px-5 py-4">
+                  <div className="flex flex-col">
+                    <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                      Promo Code
+                    </span>
+                    <span className="font-mono text-xl font-black tracking-wider text-slate-900">
+                      {offer.code}
+                    </span>
+                  </div>
+                  
+                  <button
+                    onClick={() => handleCopyCode(offer.code)}
+                    className={`relative flex h-12 items-center justify-center gap-2 rounded-xl px-6 font-bold transition-all active:scale-95 ${
+                      copiedCode === offer.code
+                        ? 'bg-emerald-500 text-white'
+                        : 'bg-slate-900 text-white hover:bg-black'
+                    }`}
+                  >
                     <Icon
-                      name="CheckCircleIcon"
-                      size={14}
-                      variant="solid"
-                      className="mt-0.5 text-success"
+                      name={copiedCode === offer.code ? 'CheckIcon' : 'ClipboardDocumentIcon'}
+                      size={18}
+                      className={copiedCode === offer.code ? 'animate-bounce' : ''}
                     />
-                    <span className="font-body text-xs text-muted-foreground">{term}</span>
-                  </li>
-                ))}
-              </ul>
+                    <span className="text-sm">
+                      {copiedCode === offer.code ? 'COPIED' : 'COPY'}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Terms Accordion style (Subtle) */}
+              <div className="mt-auto border-t border-slate-50 pt-6">
+                <p className="mb-3 text-[10px] font-black uppercase tracking-widest text-slate-400">
+                  Offer Terms & Conditions
+                </p>
+                <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {offer.terms.map((term, index) => (
+                    <li key={index} className="flex items-start gap-2 text-[11px] font-medium text-slate-500">
+                      <div className="mt-0.5 text-indigo-500">
+                        <Icon name="CheckIcon" size={12} variant="solid" />
+                      </div>
+                      {term}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </div>
           </div>
         ))}

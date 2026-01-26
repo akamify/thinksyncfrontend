@@ -43,36 +43,13 @@ const ContactFormFields = () => {
 
   const validateForm = (): boolean => {
     const newErrors: FormErrors = {};
-
-    if (!formData.name.trim()) {
-      newErrors.name = 'Name is required';
-    } else if (formData.name.trim().length < 2) {
-      newErrors.name = 'Name must be at least 2 characters';
-    }
-
+    if (!formData.name.trim()) newErrors.name = 'Name is required';
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!formData.email.trim()) {
-      newErrors.email = 'Email is required';
-    } else if (!emailRegex.test(formData.email)) {
-      newErrors.email = 'Please enter a valid email address';
-    }
-
+    if (!formData.email.trim() || !emailRegex.test(formData.email)) newErrors.email = 'Valid email required';
     const phoneRegex = /^[6-9]\d{9}$/;
-    if (!formData.phone.trim()) {
-      newErrors.phone = 'Phone number is required';
-    } else if (!phoneRegex.test(formData.phone.replace(/\s/g, ''))) {
-      newErrors.phone = 'Please enter a valid 10-digit Indian mobile number';
-    }
-
-    if (!formData.inquiryType) {
-      newErrors.inquiryType = 'Please select an inquiry type';
-    }
-
-    if (!formData.message.trim()) {
-      newErrors.message = 'Message is required';
-    } else if (formData.message.trim().length < 10) {
-      newErrors.message = 'Message must be at least 10 characters';
-    }
+    if (!formData.phone.trim() || !phoneRegex.test(formData.phone.replace(/\s/g, ''))) newErrors.phone = '10-digit mobile number required';
+    if (!formData.inquiryType) newErrors.inquiryType = 'Please select a type';
+    if (formData.message.trim().length < 10) newErrors.message = 'Message must be at least 10 characters';
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -80,238 +57,172 @@ const ContactFormFields = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-
-    if (!validateForm()) {
-      return;
-    }
-
+    if (!validateForm()) return;
     setIsSubmitting(true);
-
-    // Simulate API call
     await new Promise(resolve => setTimeout(resolve, 2000));
-
     setIsSubmitting(false);
     setSubmitSuccess(true);
-    setFormData({
-      name: '',
-      email: '',
-      phone: '',
-      inquiryType: '',
-      message: ''
-    });
-
-    // Reset success message after 5 seconds
-    setTimeout(() => {
-      setSubmitSuccess(false);
-    }, 5000);
+    setFormData({ name: '', email: '', phone: '', inquiryType: '', message: '' });
+    setTimeout(() => setSubmitSuccess(false), 5000);
   };
 
-  const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
-  ) => {
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
-    
-    // Clear error when user starts typing
-    if (errors[name as keyof FormErrors]) {
-      setErrors(prev => ({ ...prev, [name]: undefined }));
-    }
+    if (errors[name as keyof FormErrors]) setErrors(prev => ({ ...prev, [name]: undefined }));
   };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="mb-1 font-heading text-2xl font-semibold text-foreground">
-          Send Us a Message
+    <div className="relative overflow-hidden rounded-[2.5rem] border border-white/40 bg-gray-100 p-8 shadow-sm backdrop-blur-xl md:p-12">
+      
+      {/* --- Header --- */}
+      <div className="mb-10 text-center lg:text-left">
+        <h2 className="text-3xl font-black tracking-tight text-slate-900 md:text-4xl">
+          Send Us a <span className="text-indigo-600">Message</span>
         </h2>
-        <p className="font-body text-base text-muted-foreground">
-          Fill out the form below and we'll get back to you within 24 hours.
+        <p className="mt-3 text-base text-slate-500">
+          Our team usually responds within <span className="font-bold text-slate-900 underline decoration-indigo-200 underline-offset-4">24 hours</span>.
         </p>
       </div>
 
+      {/* --- Success Alert --- */}
       {submitSuccess && (
-        <div className="flex items-start space-x-3 rounded-lg bg-success/10 p-4">
-          <Icon name="CheckCircleIcon" size={24} className="text-success" variant="solid" />
+        <div className="mb-8 flex items-center gap-4 rounded-2xl bg-emerald-50 p-5 ring-1 ring-emerald-200 animate-in fade-in slide-in-from-top-4">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white shadow-lg shadow-emerald-200">
+            <Icon name="CheckIcon" size={20} variant="solid" />
+          </div>
           <div>
-            <p className="font-body text-sm font-medium text-success">
-              Message sent successfully!
-            </p>
-            <p className="mt-1 font-caption text-xs text-success/80">
-              We'll respond to your inquiry within 24 hours.
-            </p>
+            <p className="font-bold text-emerald-900">Message Delivered!</p>
+            <p className="text-sm text-emerald-700">Check your inbox for a confirmation shortly.</p>
           </div>
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-5">
-        {/* Name Field */}
-        <div>
-          <label
-            htmlFor="name"
-            className="mb-2 block font-caption text-sm font-medium text-foreground"
-          >
-            Full Name <span className="text-error">*</span>
-          </label>
-          <div className="relative">
-            <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4">
-              <Icon name="UserIcon" size={20} className="text-muted-foreground" />
+      <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-6 md:grid-cols-2">
+        
+        {/* Name */}
+        <div className="md:col-span-1">
+          <label className="mb-2 block text-xs font-black uppercase tracking-widest text-slate-400">Full Name</label>
+          <div className="group relative">
+            <div className="absolute inset-y-0 left-0 flex items-center pl-4 text-slate-400 transition-colors group-focus-within:text-indigo-600">
+              <Icon name="UserIcon" size={18} />
             </div>
             <input
-              type="text"
-              id="name"
               name="name"
               value={formData.name}
               onChange={handleChange}
-              className={`w-full rounded-lg border bg-input py-3 pl-12 pr-4 font-body text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring ${
-                errors.name ? 'border-error' : 'border-border'
+              placeholder="John Doe"
+              className={`w-full rounded-xl border bg-white/50 py-3.5 pl-12 pr-4 text-sm font-bold text-slate-900 outline-none transition-all focus:ring-4 ${
+                errors.name ? 'border-red-200 ring-red-50' : 'border-slate-100 ring-indigo-50 group-hover:border-slate-200'
               }`}
-              placeholder="Enter your full name"
             />
           </div>
-          {errors.name && (
-            <p className="mt-1 font-caption text-xs text-error">{errors.name}</p>
-          )}
+          {errors.name && <p className="mt-1.5 text-[10px] font-bold uppercase text-red-500">{errors.name}</p>}
         </div>
 
-        {/* Email Field */}
-        <div>
-          <label
-            htmlFor="email"
-            className="mb-2 block font-caption text-sm font-medium text-foreground"
-          >
-            Email Address <span className="text-error">*</span>
-          </label>
-          <div className="relative">
-            <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4">
-              <Icon name="EnvelopeIcon" size={20} className="text-muted-foreground" />
+        {/* Email */}
+        <div className="md:col-span-1">
+          <label className="mb-2 block text-xs font-black uppercase tracking-widest text-slate-400">Email Address</label>
+          <div className="group relative">
+            <div className="absolute inset-y-0 left-0 flex items-center pl-4 text-slate-400 transition-colors group-focus-within:text-indigo-600">
+              <Icon name="EnvelopeIcon" size={18} />
             </div>
             <input
               type="email"
-              id="email"
               name="email"
               value={formData.email}
               onChange={handleChange}
-              className={`w-full rounded-lg border bg-input py-3 pl-12 pr-4 font-body text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring ${
-                errors.email ? 'border-error' : 'border-border'
+              placeholder="name@company.com"
+              className={`w-full rounded-xl border bg-white/50 py-3.5 pl-12 pr-4 text-sm font-bold text-slate-900 outline-none transition-all focus:ring-4 ${
+                errors.email ? 'border-red-200 ring-red-50' : 'border-slate-100 ring-indigo-50 group-hover:border-slate-200'
               }`}
-              placeholder="your.email@example.com"
             />
           </div>
-          {errors.email && (
-            <p className="mt-1 font-caption text-xs text-error">{errors.email}</p>
-          )}
+          {errors.email && <p className="mt-1.5 text-[10px] font-bold uppercase text-red-500">{errors.email}</p>}
         </div>
 
-        {/* Phone Field */}
-        <div>
-          <label
-            htmlFor="phone"
-            className="mb-2 block font-caption text-sm font-medium text-foreground"
-          >
-            Phone Number <span className="text-error">*</span>
-          </label>
-          <div className="relative">
-            <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4">
-              <Icon name="PhoneIcon" size={20} className="text-muted-foreground" />
+        {/* Phone */}
+        <div className="md:col-span-1">
+          <label className="mb-2 block text-xs font-black uppercase tracking-widest text-slate-400">Phone</label>
+          <div className="group relative">
+            <div className="absolute inset-y-0 left-0 flex items-center pl-4 text-slate-400 transition-colors group-focus-within:text-indigo-600">
+              <Icon name="PhoneIcon" size={18} />
             </div>
             <input
-              type="tel"
-              id="phone"
               name="phone"
               value={formData.phone}
               onChange={handleChange}
-              className={`w-full rounded-lg border bg-input py-3 pl-12 pr-4 font-body text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring ${
-                errors.phone ? 'border-error' : 'border-border'
+              placeholder="91 00000 00000"
+              className={`w-full rounded-xl border bg-white/50 py-3.5 pl-12 pr-4 text-sm font-bold text-slate-900 outline-none transition-all focus:ring-4 ${
+                errors.phone ? 'border-red-200 ring-red-50' : 'border-slate-100 ring-indigo-50 group-hover:border-slate-200'
               }`}
-              placeholder="98765 43210"
             />
           </div>
-          {errors.phone && (
-            <p className="mt-1 font-caption text-xs text-error">{errors.phone}</p>
-          )}
         </div>
 
         {/* Inquiry Type */}
-        <div>
-          <label
-            htmlFor="inquiryType"
-            className="mb-2 block font-caption text-sm font-medium text-foreground"
-          >
-            Inquiry Type <span className="text-error">*</span>
-          </label>
-          <div className="relative">
-            <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4">
-              <Icon name="ChatBubbleLeftRightIcon" size={20} className="text-muted-foreground" />
+        <div className="md:col-span-1">
+          <label className="mb-2 block text-xs font-black uppercase tracking-widest text-slate-400">Inquiry Type</label>
+          <div className="group relative">
+            <div className="absolute inset-y-0 left-0 flex items-center pl-4 text-slate-400 transition-colors group-focus-within:text-indigo-600">
+              <Icon name="QueueListIcon" size={18} />
             </div>
             <select
-              id="inquiryType"
               name="inquiryType"
               value={formData.inquiryType}
               onChange={handleChange}
-              className={`w-full appearance-none rounded-lg border bg-input py-3 pl-12 pr-10 font-body text-base text-foreground focus:outline-none focus:ring-2 focus:ring-ring ${
-                errors.inquiryType ? 'border-error' : 'border-border'
+              className={`w-full appearance-none rounded-xl border bg-white/50 py-3.5 pl-12 pr-10 text-sm font-bold text-slate-900 outline-none transition-all focus:ring-4 ${
+                errors.inquiryType ? 'border-red-200 ring-red-50' : 'border-slate-100 ring-indigo-50 group-hover:border-slate-200'
               }`}
             >
-              {inquiryTypes.map((type) => (
-                <option key={type.value} value={type.value}>
-                  {type.label}
-                </option>
-              ))}
+              {inquiryTypes.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
             </select>
-            <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-4">
-              <Icon name="ChevronDownIcon" size={20} className="text-muted-foreground" />
+            <div className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-slate-400">
+              <Icon name="ChevronDownIcon" size={16} />
             </div>
           </div>
-          {errors.inquiryType && (
-            <p className="mt-1 font-caption text-xs text-error">{errors.inquiryType}</p>
-          )}
         </div>
 
-        {/* Message Field */}
-        <div>
-          <label
-            htmlFor="message"
-            className="mb-2 block font-caption text-sm font-medium text-foreground"
-          >
-            Message <span className="text-error">*</span>
-          </label>
+        {/* Message */}
+        <div className="md:col-span-2">
+          <label className="mb-2 block text-xs font-black uppercase tracking-widest text-slate-400">Message</label>
           <textarea
-            id="message"
             name="message"
+            rows={5}
             value={formData.message}
             onChange={handleChange}
-            rows={6}
-            className={`w-full resize-none rounded-lg border bg-input px-4 py-3 font-body text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring ${
-              errors.message ? 'border-error' : 'border-border'
+            placeholder="Tell us about your requirements..."
+            className={`w-full resize-none rounded-2xl border bg-white/50 p-4 text-sm font-bold text-slate-900 outline-none transition-all focus:ring-4 ${
+              errors.message ? 'border-red-200 ring-red-50' : 'border-slate-100 ring-indigo-50 group-hover:border-slate-200'
             }`}
-            placeholder="Tell us more about your inquiry..."
           />
-          {errors.message && (
-            <p className="mt-1 font-caption text-xs text-error">{errors.message}</p>
-          )}
-          <p className="mt-1 font-caption text-xs text-muted-foreground">
-            {formData.message.length} / 500 characters
-          </p>
+          <div className="mt-2 flex items-center justify-between">
+            {errors.message && <p className="text-[10px] font-bold uppercase text-red-500">{errors.message}</p>}
+            <p className="ml-auto text-[10px] font-black tracking-widest text-slate-300 uppercase">
+              {formData.message.length} / 500
+            </p>
+          </div>
         </div>
 
-        {/* Submit Button */}
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="flex w-full items-center justify-center space-x-2 rounded-lg bg-primary px-6 py-3 font-body text-base font-medium text-primary-foreground shadow-warm-md transition-smooth hover:scale-[0.98] hover:shadow-warm-lg focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {isSubmitting ? (
-            <>
+        {/* Submit */}
+        <div className="md:col-span-2">
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="group relative flex w-full items-center justify-center gap-3 overflow-hidden rounded-2xl bg-slate-900 py-4 font-black uppercase tracking-widest text-white transition-all hover:bg-indigo-600 disabled:opacity-50"
+          >
+            {isSubmitting ? (
               <Icon name="ArrowPathIcon" size={20} className="animate-spin" />
-              <span>Sending...</span>
-            </>
-          ) : (
-            <>
-              <Icon name="PaperAirplaneIcon" size={20} />
-              <span>Send Message</span>
-            </>
-          )}
-        </button>
+            ) : (
+              <>
+                <span>Launch Message</span>
+                <Icon name="PaperAirplaneIcon" size={18} className="transition-transform group-hover:translate-x-1 group-hover:-translate-y-1" />
+              </>
+            )}
+            {/* Gloss Reflection Effect */}
+            <div className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/10 to-transparent transition-transform duration-1000 group-hover:translate-x-full" />
+          </button>
+        </div>
       </form>
     </div>
   );

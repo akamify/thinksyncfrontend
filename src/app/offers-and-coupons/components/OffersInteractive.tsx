@@ -92,9 +92,6 @@ export default function OffersInteractive({
         />
       </section>
 
-
-
-
       {/* Coupons Section */}
       <section className="mb-12">
         <div className="mb-8">
@@ -118,7 +115,7 @@ export default function OffersInteractive({
 
           {/* Category Filter - Mobile (Horizontal Scroll) */}
           <div className="lg:hidden">
-            <div className="flex space-x-2  overflow-x-auto pb-4">
+            <div className="flex space-x-2 overflow-x-auto pb-4">
               {categories.map((category) => (
                 <button
                   key={category.id}
@@ -143,10 +140,6 @@ export default function OffersInteractive({
         </div>
 
       </section>
-
-
-
-
 
       {/* Partner Offers */}
       <section className="mb-12">

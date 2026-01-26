@@ -1,3 +1,5 @@
+'use client';
+
 import Icon from '@/components/ui/AppIcon';
 
 interface ContactInfoItem {
@@ -16,13 +18,12 @@ const contactInfoData: ContactInfoItem[] = [
     title: 'Visit Our Office',
     details: [
       'ThinkSync Headquarters',
-      '3rd Floor, Cyber Hub',
-      'DLF Cyber City, Gurgaon',
+      '3rd Floor, Cyber Hub, Gurgaon',
       'Haryana 122002, India'
     ],
     action: {
-      label: 'Get Directions',
-      href: 'https://maps.google.com/?q=28.4950,77.0890'
+      label: 'Open in Maps',
+      href: 'https://maps.google.com'
     }
   },
   {
@@ -30,8 +31,7 @@ const contactInfoData: ContactInfoItem[] = [
     title: 'Call Us',
     details: [
       'Sales: +91 98765 43210',
-      'Support: +91 98765 43211',
-      'Corporate: +91 98765 43212'
+      'Support: +91 98765 43211'
     ],
     action: {
       label: 'Call Now',
@@ -43,7 +43,6 @@ const contactInfoData: ContactInfoItem[] = [
     title: 'Email Us',
     details: [
       'General: hello@thinksync.in',
-      'Support: support@thinksync.in',
       'Sales: sales@thinksync.in'
     ],
     action: {
@@ -55,63 +54,58 @@ const contactInfoData: ContactInfoItem[] = [
     icon: 'ClockIcon',
     title: 'Business Hours',
     details: [
-      'Monday - Friday: 9:00 AM - 7:00 PM',
-      'Saturday: 10:00 AM - 5:00 PM',
-      'Sunday: Closed',
-      'Response Time: Within 24 hours'
+      'Mon - Fri: 9:00 AM - 7:00 PM',
+      'Response: Within 24 hours'
     ]
   }
 ];
 
 const ContactInfo = () => {
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="mb-2 font-heading text-2xl font-semibold text-foreground">
-          Get in Touch
+    <div className="space-y-8 shadow-sm px-4 py-4 bg-gray-100 rounded-[2.5rem]">
+      {/* --- Section Title --- */}
+      <div className="text-center lg:text-left">
+        <h2 className="text-3xl font-black tracking-tight text-slate-900">
+          Get in <span className="text-indigo-600">Touch</span>
         </h2>
-        <p className="font-body text-base text-muted-foreground">
-          We're here to help you find the perfect workspace solution. Reach out through any of these channels.
+        <p className="mt-2 text-sm font-bold uppercase tracking-widest text-slate-400">
+          We're here to sync your goals
         </p>
       </div>
 
-      <div className="space-y-4">
+      {/* --- Contact Tiles Grid --- */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 ">
         {contactInfoData.map((item, index) => (
           <div
             key={index}
-            className="rounded-xl border border-border bg-card p-6 shadow-warm-sm transition-smooth hover:shadow-warm-md"
+            className="group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-white/40 bg-white/40 p-6 shadow-sm backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:bg-white/60 hover:ring-1 hover:ring-indigo-100"
           >
-            <div className="flex items-start space-x-4">
-              <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-lg bg-primary/10">
-                <Icon
-                  name={item.icon as any}
-                  size={24}
-                  className="text-primary"
-                />
+            <div className="flex items-start gap-4">
+              {/* Icon Container */}
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-lg shadow-indigo-100 transition-transform group-hover:scale-110">
+                <Icon name={item.icon as any} size={22} variant="solid" />
               </div>
-              <div className="flex-1 space-y-2">
-                <h3 className="font-heading text-lg font-semibold text-foreground">
+
+              <div className="flex-1">
+                <h3 className="text-base font-black text-slate-900">
                   {item.title}
                 </h3>
-                <div className="space-y-1">
+                <div className="mt-1 space-y-0.5">
                   {item.details.map((detail, idx) => (
-                    <p
-                      key={idx}
-                      className="font-body text-sm text-muted-foreground"
-                    >
+                    <p key={idx} className="text-sm font-medium text-slate-500">
                       {detail}
                     </p>
                   ))}
                 </div>
+
                 {item.action && (
                   <a
                     href={item.action.href}
                     target={item.action.href.startsWith('http') ? '_blank' : undefined}
-                    rel={item.action.href.startsWith('http') ? 'noopener noreferrer' : undefined}
-                    className="mt-3 inline-flex items-center space-x-2 font-caption text-sm font-medium text-primary transition-smooth hover:text-primary/80"
+                    className="mt-4 inline-flex items-center gap-2 text-xs font-black uppercase tracking-widest text-indigo-600 transition-colors hover:text-indigo-800"
                   >
-                    <span>{item.action.label}</span>
-                    <Icon name="ArrowRightIcon" size={16} />
+                    {item.action.label}
+                    <Icon name="ArrowRightIcon" size={14} strokeWidth={3} />
                   </a>
                 )}
               </div>
@@ -120,31 +114,27 @@ const ContactInfo = () => {
         ))}
       </div>
 
-      {/* Social Media Links */}
-      <div className="rounded-xl border border-border bg-card p-6">
-        <h3 className="mb-4 font-heading text-lg font-semibold text-foreground">
-          Connect With Us
+      {/* --- Modern Social Media Card --- */}
+      <div className="rounded-[2.5rem] bg-slate-900 p-8 shadow-2xl">
+        <h3 className="text-xs font-black uppercase tracking-[0.2em] text-indigo-400">
+          Follow the Sync
         </h3>
-        <div className="flex flex-wrap gap-3">
+        <p className="mt-1 text-lg font-bold text-white">Let's stay connected</p>
+        
+        <div className="mt-6 flex flex-wrap gap-3">
           {[
-            { name: 'Facebook', icon: 'ShareIcon', href: '#' },
-            { name: 'Twitter', icon: 'ChatBubbleLeftIcon', href: '#' },
-            { name: 'LinkedIn', icon: 'BriefcaseIcon', href: '#' },
-            { name: 'Instagram', icon: 'CameraIcon', href: '#' }
+            { name: 'Instagram', icon: 'CameraIcon', color: 'hover:bg-pink-500' },
+            { name: 'Twitter', icon: 'ChatBubbleLeftIcon', color: 'hover:bg-sky-400' },
+            { name: 'LinkedIn', icon: 'BriefcaseIcon', color: 'hover:bg-blue-600' },
+            { name: 'Facebook', icon: 'ShareIcon', color: 'hover:bg-blue-800' }
           ].map((social) => (
             <a
               key={social.name}
-              href={social.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-background transition-smooth hover:border-primary hover:bg-primary/10"
+              href="#"
+              className={`group flex h-12 w-12 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-white transition-all duration-300 ${social.color} hover:border-transparent hover:shadow-lg hover:-translate-y-1`}
               aria-label={social.name}
             >
-              <Icon
-                name={social.icon as any}
-                size={20}
-                className="text-muted-foreground transition-smooth hover:text-primary"
-              />
+              <Icon name={social.icon as any} size={20} variant="solid" />
             </a>
           ))}
         </div>

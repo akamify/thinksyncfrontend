@@ -515,19 +515,35 @@ const PricingPlansInteractive = () => {
   return (
     <div className="space-y-16 lg:space-y-24">
       {/* Pricing Plans Grid */}
-      <section>
-        <div className="mb-12 text-center">
-          <h1 className="mb-4 font-heading text-4xl font-semibold text-foreground lg:text-5xl">
-            Choose Your Perfect Plan
-          </h1>
-          <p className="mx-auto max-w-2xl font-body text-base text-muted-foreground lg:text-lg">
-            Flexible workspace solutions designed for individuals, teams, and enterprises. All prices include GST.
-          </p>
-        </div>
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {pricingPlans.map((plan) => (
-            <PricingCard key={plan.id} plan={plan} />
-          ))}
+      <section className="bg-background py-20">
+        <div className="mx-auto max-w-7xl">
+          <div className="mb-16 text-center">
+            <h2 className="mb-4 text-sm font-bold uppercase tracking-[0.3em] text-primary">
+              Pricing & Memberships
+            </h2>
+            <h1 className="text-4xl font-black tracking-tight text-foreground sm:text-6xl">
+              Ready to upgrade your <br className="hidden sm:block" />
+              <span className="bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent">
+                workflow?
+              </span>
+            </h1>
+            <p className="mx-auto mt-6 max-w-2xl text-lg text-muted-foreground/80">
+              Choose a plan that fits your pace. No hidden fees—just premium space.
+            </p>
+          </div>
+
+          {/* Responsive Grid - Adjusted for better visual flow */}
+          <div className="grid grid-cols-1 gap-8 md:grid-cols-2 xl:grid-cols-3">
+            {pricingPlans.map((plan) => (
+              <PricingCard key={plan.id} plan={plan} />
+            ))}
+          </div>
+
+          <div className="mt-12 text-center">
+            <p className="text-sm text-muted-foreground">
+              Need a custom enterprise solution? <a href="#" className="font-bold text-primary underline-offset-4 hover:underline">Talk to us.</a>
+            </p>
+          </div>
         </div>
       </section>
 
