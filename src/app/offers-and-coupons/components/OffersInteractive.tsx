@@ -113,24 +113,26 @@ export default function OffersInteractive({
             />
           </div>
 
-          {/* Category Filter - Mobile (Horizontal Scroll) */}
-          <div className="lg:hidden">
-            <div className="flex space-x-2 overflow-x-auto pb-4">
-              {categories.map((category) => (
-                <button
-                  key={category.id}
-                  onClick={() => handleCategoryChange(category.id)}
-                  className={`flex-shrink-0 rounded-full px-4 py-2 font-caption text-sm font-medium transition-smooth ${activeCategory === category.id
-                    ? 'bg-primary text-primary-foreground'
-                    : 'bg-muted text-foreground'
-                    }`}
-                >
-                  {category.label}
-                </button>
-              ))}
+          {/* Category Filter - Small: Dropdown (sm and down) */}
+          <div className="md:hidden mb-4">
+            <label htmlFor="category-select" className="sr-only">
+              Filter by category
+            </label>
+            <div className="relative">
+              <select
+                id="category-select"
+                value={activeCategory}
+                onChange={(e) => handleCategoryChange(e.target.value)}
+                className="block w-full rounded-lg border bg-background px-3 py-2 text-sm shadow-sm focus:border-primary focus:ring-primary"
+              >
+                {categories.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.label} {category.count ? `(${category.count})` : ''}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
-
           {/* Responsive Coupon Grid */}
           <div className="grid gap-6 sm:grid-cols-1 md:grid-cols-2">
             {filteredCoupons.map((coupon) => (
@@ -169,7 +171,7 @@ export default function OffersInteractive({
         />
       </section>
       <div className='bg-white'>
-      <SortFooter />
+        <SortFooter />
       </div>
     </>
   );

@@ -1,7 +1,6 @@
 'use client';
 
 import React from 'react';
-import Icon from '@/components/ui/AppIcon';
 
 const ContactHero = () => {
   return (
