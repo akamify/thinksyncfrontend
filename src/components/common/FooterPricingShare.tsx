@@ -121,7 +121,7 @@ const Footer = () => {
         <div className="mt-4 flex flex-col items-center justify-between border-t border-slate-100 pt-8 gap-6 md:flex-row">
           <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">
             &copy; {currentYear} PARTNERSPLACE VENTURES PRIVATE LIMITED
-          </p>
+          </p>   
           
           <nav className="flex flex-wrap justify-center gap-x-8 gap-y-4">
             {legalLinks.map((link) => (
