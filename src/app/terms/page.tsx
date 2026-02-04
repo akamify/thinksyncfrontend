@@ -2,7 +2,7 @@ import Header from "@/components/common/Header";
 import SortFooter from "@/components/common/SortFooter";
 import React from "react";
 
-const companyName = "THINKSYNC";
+const companyName = " PARTNERSPLACE VENTURES PRIVATE LIMITED";
 const domain = "thinksyncspace.com";
 
 const TermsOfService = () => {
