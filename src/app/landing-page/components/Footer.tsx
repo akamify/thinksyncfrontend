@@ -125,7 +125,7 @@ const Footer = () => {
           <div className="flex flex-col items-center justify-between gap-6 md:flex-row">
             <div className="flex flex-col items-center gap-2 md:items-start">
               <p className="text-xs font-medium text-slate-500 dark:text-slate-500">
-                © {currentYear} ThinkSync Marketplace. Built for the modern professional.
+                © {currentYear} PARTNERSPLACE VENTURES PRIVATE LIMITED. Built for the modern professional.
               </p>
               <div className="flex gap-4">
                 <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-400">
