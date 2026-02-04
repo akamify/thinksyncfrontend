@@ -133,6 +133,8 @@ export default function OffersInteractive({
               </select>
             </div>
           </div>
+
+          
           {/* Responsive Coupon Grid */}
           <div className="grid gap-6 sm:grid-cols-1 md:grid-cols-2">
             {filteredCoupons.map((coupon) => (

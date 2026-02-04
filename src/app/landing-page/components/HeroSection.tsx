@@ -55,7 +55,7 @@ const HeroSection = ({ onSearch }: HeroSectionProps) => {
           {/* 4. Glassmorphic Search Container */}
           <div className="relative w-full max-w-4xl px-2 sm:px-0">
             <div className="absolute -inset-1 rounded-[2rem] bg-gradient-to-r from-primary/20 to-secondary/20 blur-xl transition-opacity group-hover:opacity-100" />
-            <div className="relative rounded-3xl border border-white/20 bg-card/60 p-2 lg:shadow-2xl backdrop-blur-md sm:p-3">
+            <div className="relative rounded-3xl border border-white/20 bg-card/60 p-2 lg:shadow-md backdrop-blur-md sm:p-3">
               <SearchBar variant="hero" onSearch={onSearch} />
             </div>
           </div>

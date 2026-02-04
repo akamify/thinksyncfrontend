@@ -26,7 +26,7 @@ const SortFooter = () => {
             <div className=" py-6 px-4 border-t border-border  ">
                 <div className="flex flex-col items-center justify-between gap-3 sm:gap-4 md:flex-row">
                     <p className="font-caption text-xs text-muted-foreground sm:text-sm">
-                        © {currentYear || '2026'} ThinkSync Marketplace. All rights reserved.
+                        © {currentYear || '2026'} PARTNERSPLACE VENTURES PRIVATE LIMITED All rights reserved.
                     </p>
                     <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6">
                         {footerLinks.legal.map((link) => (

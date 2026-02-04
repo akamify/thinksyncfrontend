@@ -124,6 +124,12 @@ overflow-x: hidden;
     --shadow-2xl: 0 32px 64px -16px rgba(232, 185, 49, 0.15);
   }
 
+  @layer base {
+  body {
+    @apply overflow-x-hidden;
+  }
+}
+
   * {
     @apply border-border;
   }
