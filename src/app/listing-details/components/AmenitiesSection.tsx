@@ -17,7 +17,7 @@ const AmenitiesSection = ({ amenities }: AmenitiesSectionProps) => {
   return (
     <div className="space-y-6">
       <h2 className="font-heading text-2xl font-semibold text-foreground">
-        Amenities & Features
+        Amenities & Features [Include]
       </h2>
 
       <div className="space-y-6">

@@ -1,46 +1,66 @@
 'use client';
 
+import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import Icon from '@/components/ui/AppIcon';
 
-interface BreadcrumbItem {
-  label: string;
-  href: string;
-}
+/**
+ * Breadcrumb.jsx
+ *
+ * ✔ Works with manual items
+ * ✔ Works auto with route
+ * ✔ Works with slug routes (/space/my-slug)
+ * ✔ No TS errors
+ */
 
-interface BreadcrumbProps {
-  items?: BreadcrumbItem[];
-  className?: string;
-}
-
-const Breadcrumb = ({ items, className = '' }: BreadcrumbProps) => {
+const Breadcrumb = ({ items, className = '' }) => {
   const pathname = usePathname();
 
-  const generateBreadcrumbs = (): BreadcrumbItem[] => {
-    if (items) return items;
+  /* ----------------------------- */
+  /* AUTO GENERATE
+  /* ----------------------------- */
+  const generateBreadcrumbs = () => {
+    if (items?.length) return items;
+
+    if (!pathname) return [];
 
     const pathSegments = pathname.split('/').filter(Boolean);
-    const breadcrumbs: BreadcrumbItem[] = [
-      { label: 'Home', href: '/landing-page' }
+
+    const breadcrumbs = [
+      { label: 'Home', href: '/' }
     ];
 
-    const routeLabels: Record<string, string> = {
+    const routeLabels = {
       'landing-page': 'Home',
       'listings-grid': 'Browse Spaces',
       'listing-details': 'Space Details',
       'pricing-plans': 'Pricing',
       'offers-and-coupons': 'Offers',
       'contact-form': 'Contact',
+      'spaces': 'Browse Spaces',
+      'space': 'Space Details',
     };
 
     let currentPath = '';
-    pathSegments.forEach((segment) => {
+
+    pathSegments.forEach((segment, index) => {
       currentPath += `/${segment}`;
-      const label = routeLabels[segment] || segment.split('-').map(word => 
-        word.charAt(0).toUpperCase() + word.slice(1)
-      ).join(' ');
-      
+
+      // slug detect (last segment + not known route)
+      const isSlug =
+        index === pathSegments.length - 1 &&
+        !routeLabels[segment];
+
+      const label = isSlug
+        ? decodeURIComponent(segment)
+          .replace(/-/g, ' ')
+          .replace(/\b\w/g, (l) => l.toUpperCase())
+        : routeLabels[segment] ||
+        segment
+          .replace(/-/g, ' ')
+          .replace(/\b\w/g, (l) => l.toUpperCase());
+
       breadcrumbs.push({
         label,
         href: currentPath,
@@ -52,7 +72,11 @@ const Breadcrumb = ({ items, className = '' }: BreadcrumbProps) => {
 
   const breadcrumbItems = generateBreadcrumbs();
 
-  if (breadcrumbItems.length <= 1) return null;
+  if (!breadcrumbItems || breadcrumbItems.length <= 1) return null;
+
+  /* ----------------------------- */
+  /* UI (UNCHANGED)
+  /* ----------------------------- */
 
   return (
     <nav
@@ -65,7 +89,7 @@ const Breadcrumb = ({ items, className = '' }: BreadcrumbProps) => {
           const isFirst = index === 0;
 
           return (
-            <li key={item.href} className="flex items-center space-x-2">
+            <li key={`${item.href}-${index}`} className="flex items-center space-x-2">
               {!isFirst && (
                 <Icon
                   name="ChevronRightIcon"
@@ -73,6 +97,7 @@ const Breadcrumb = ({ items, className = '' }: BreadcrumbProps) => {
                   className="text-muted-foreground"
                 />
               )}
+
               {isLast ? (
                 <span className="font-caption text-sm font-medium text-foreground">
                   {item.label}

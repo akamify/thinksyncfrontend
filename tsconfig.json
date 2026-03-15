@@ -35,7 +35,7 @@
     "next-env.d.ts",
     "types/**/*.d.ts",
     ".next/next-build/types/**/*.ts"
-  ],
+, "src/app/layout.jsx", "src/app/landing-page/components/FeaturedListings.tsx", "src/app/landing-page/page.jsx", "src/app/listing-details/components/ListingDetailsInteractive.tsx", "src/app/listing-details/components/ImageGallery.tsx", "src/components/common/Breadcrumb.jsx", "src/components/common/Header.jsx", "src/components/common/MobileMenu.jsx"  ],
   "exclude": [
     "node_modules"
   ]

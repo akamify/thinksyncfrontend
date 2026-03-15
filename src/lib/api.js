@@ -1,0 +1,147 @@
+import api from './centralapi';
+
+// REGISTER ADMIN OTP
+export const registerAdminOtp = async (username, identifier) => {
+  const res = await api.post('/signup', { username, identifier });
+  return res.data;
+};
+
+// SEND OTP
+export const sendOtp = async (payload) => {
+  const body = typeof payload === 'string' ? { identifier: payload } : payload;
+  const res = await api.post('/send-otp', body);
+  return res.data; // return data directly
+};
+
+// VERIFY OTP
+export const verifyAdminOtp = async (identifier, otp, intent = 'admin') => {
+  const res = await api.post('/verify-otp', {
+    identifier,
+    otp,
+    intent,
+  });
+  return res.data;
+};
+
+export const verifyUserOtp = async (identifier, otp) => {
+  const res = await api.post('/verify-otp', {
+    identifier,
+    otp,
+  });
+  return res.data;  
+};
+
+export const sendProfileOtp = async (identifier) => {
+  const res = await api.post('/users/verify/send-otp', { identifier });
+  return res.data;
+};
+
+export const confirmProfileOtp = async (identifier, otp) => {
+  const res = await api.post('/users/verify/confirm-otp', {
+    identifier,
+    otp,
+  });
+  return res.data;
+};
+
+export const updateUserProfile = async (payload) => {
+  const res = await api.put("/users/profile", payload);
+  return res;
+};
+
+export const changePassword = async (currentPassword, newPassword) => {
+  const res = await api.put("/users/profile/password", { currentPassword, newPassword });
+  return res.data;
+};
+
+
+
+// TOKEN HELPERS (same)
+export const setAccessToken = (token) => {
+  if (token) localStorage.setItem('accessToken', token);
+  else localStorage.removeItem('accessToken');
+};
+
+// GET PROFILE
+export const getAdminProfile = async () => {
+  const res = await api.get('/profile');
+  return res.data.profile || res.data;
+};
+
+export const getUserProfile = async () => {
+  try {
+    const res = await api.get('/users/user-profile');
+
+    return res.data?.data || null;
+  } catch (err) {
+    console.error('getUserProfile error:', err);
+    throw err;
+  }
+};
+
+export const getKycConfigAndStatus = async () => {
+  const res = await api.get('/kyc/admin/status');
+  console.log('res', res);
+
+  return res.data;
+};
+
+export const verifyPan = async (pan, name) => {
+  const res = await api.post('/verification/pan', { pan, name });
+  return res.data;
+};
+
+export const verifyGst = async (gstin) => {
+  const res = await api.post('/verification/gst', { gstin });
+  return res.data;
+};
+
+export const verifyCin = async (cin) => {
+  const res = await api.post('/verification/cin', { cin });
+  return res.data;
+};
+
+export const verifyAadhaarOcr = async (file) => {
+  const formData = new FormData();
+  formData.append('file', file);
+  const res = await api.post('/verification/aadhaar/ocr', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return res.data;
+};
+
+export const verifyBank = async (account, ifsc) => {
+  const bank_account = account;
+  const res = await api.post('/verification/bank/sync', { bank_account, ifsc });
+  return res.data;
+};
+
+export const getPresignUrl = async (filename, contentType, type) => {
+  const res = await api.post('/kyc/presign', { filename, contentType, type });
+  return res.data.data;
+};
+
+export const uploadToS3 = async (uploadUrl, file) => {
+  await fetch(uploadUrl, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': file.type,
+    },
+    body: file,
+  });
+};
+export const saveKycImage = async (key, type) => {
+  const res = await api.post('/kyc/save', { key, type });
+  return res.data;
+};
+
+export const verifyCompanyPan = async (pan, name) => {
+  const res = await api.post('/verification/company-pan', { pan, name }); // Assuming same endpoint
+  return res.data;
+};
+
+// ACCESS TOKEM
+export const getAccessToken = () => localStorage.getItem('accessToken');
+
+// CLEAR ACCESS TOKEN
+export const clearAccessToken = () => localStorage.removeItem('accessToken');
