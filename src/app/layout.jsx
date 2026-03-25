@@ -1,8 +1,8 @@
 import "../styles/index.css";
 import Providers from "./providers";
-import CartDrawerWrapper from "./space/components/CartDrawerWrapper"; // ✅ add
+import CartDrawerWrapper from "./space/components/CartDrawerWrapper";
 import { AuthProvider } from "@/context/AuthContext";
-
+import Script from "next/script"; // ✅ Import this
 
 export const viewport = {
   width: "device-width",
@@ -18,7 +18,6 @@ export const metadata = {
 };
 
 export default function RootLayout({ children }) {
-
   return (
     <html lang="en">
       <body>
@@ -26,6 +25,12 @@ export default function RootLayout({ children }) {
           <AuthProvider>{children}</AuthProvider>
           <CartDrawerWrapper />
         </Providers>
+
+        <Script
+          id="razorpay-checkout-js"
+          src="https://checkout.razorpay.com/v1/checkout.js"
+          strategy="afterInteractive" 
+        />
       </body>
     </html>
   );

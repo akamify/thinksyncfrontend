@@ -25,17 +25,27 @@ export default function PersonalVerification({
   const handleVerifyPan = async () => {
     setLoading((prev) => ({ ...prev, pan: true }));
     setError((prev) => ({ ...prev, pan: "" }));
+
     try {
-      const { verified, message } = await verifyPan(pan, panName);
-      if (verified) onStatusUpdate();
-      else
+      const res = await verifyPan(pan, panName);
+
+      if (res.verified) {
+        onStatusUpdate();
+      } else {
         setError((prev) => ({
           ...prev,
-          pan: message || "Verification failed",
+          pan: res.message || "Verification failed",
         }));
+      }
+
     } catch (err) {
-      setError((prev) => ({ ...prev, pan: err.message }));
+      // ✅ MAIN FIX
+      setError((prev) => ({
+        ...prev,
+        pan: err?.response?.data?.message || err.message,
+      }));
     }
+
     setLoading((prev) => ({ ...prev, pan: false }));
   };
 
@@ -61,10 +71,10 @@ export default function PersonalVerification({
 
   const isPanVerified = kycData.pan?.status === "verified";
   console.log("IsPanVerified", isPanVerified);
-  
+
   const isAadhaarVerified = kycData.aadhaar?.status === "verified";
   console.log("IsAadharVerified", isAadhaarVerified);
-  
+
   const isComplete = isPanVerified && isAadhaarVerified;
 
   return (

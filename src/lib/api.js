@@ -28,7 +28,7 @@ export const verifyUserOtp = async (identifier, otp) => {
     identifier,
     otp,
   });
-  return res.data;  
+  return res.data;
 };
 
 export const sendProfileOtp = async (identifier) => {
@@ -45,16 +45,14 @@ export const confirmProfileOtp = async (identifier, otp) => {
 };
 
 export const updateUserProfile = async (payload) => {
-  const res = await api.put("/users/profile", payload);
+  const res = await api.put('/users/profile', payload);
   return res;
 };
 
 export const changePassword = async (currentPassword, newPassword) => {
-  const res = await api.put("/users/profile/password", { currentPassword, newPassword });
+  const res = await api.put('/users/profile/password', { currentPassword, newPassword });
   return res.data;
 };
-
-
 
 // TOKEN HELPERS (same)
 export const setAccessToken = (token) => {
@@ -77,6 +75,11 @@ export const getUserProfile = async () => {
     console.error('getUserProfile error:', err);
     throw err;
   }
+};
+
+export const verifyRazorpayPayment = async (payload) => {
+  const res = await api.post('/payout/razorpay/verify', payload);
+  return res.data;
 };
 
 export const getKycConfigAndStatus = async () => {
@@ -130,6 +133,7 @@ export const uploadToS3 = async (uploadUrl, file) => {
     body: file,
   });
 };
+
 export const saveKycImage = async (key, type) => {
   const res = await api.post('/kyc/save', { key, type });
   return res.data;
@@ -139,6 +143,22 @@ export const verifyCompanyPan = async (pan, name) => {
   const res = await api.post('/verification/company-pan', { pan, name }); // Assuming same endpoint
   return res.data;
 };
+
+export const validateOffer = async (payload) => {
+  const res = await api.post("/offers/validate", payload);
+  return res.data;
+};
+
+export const getSpaceBookings = async (spaceId) => {
+  const res = await api.get(`/payout/space/${spaceId}/bookings`);
+  return res.data;
+};
+
+// optional helper, but checkout page se call mat karna
+// export const redeemOffer = async (payload) => {
+//   const res = await api.post("/offers/redeem", payload);
+//   return res.data;
+// };
 
 // ACCESS TOKEM
 export const getAccessToken = () => localStorage.getItem('accessToken');

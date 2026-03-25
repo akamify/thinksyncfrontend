@@ -1,153 +1,163 @@
-// src/components/listing/LocationMap.jsx
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import Icon from "../../../components/ui/AppIcon";
 import { useSpaceStore } from "../../../store/useSpaceStore";
 
 const safeJoinAddress = (addr) => {
   if (!addr) return "";
-  const parts = [];
-  if (addr.street) parts.push(addr.street);
-  if (addr.city) parts.push(addr.city);
-  if (addr.state) parts.push(addr.state);
-  if (addr.pincode) parts.push(addr.pincode);
-  if (addr.country) parts.push(addr.country);
+  const parts = [addr.street, addr.city, addr.state, addr.pincode, addr.country];
   return parts.filter(Boolean).join(", ");
 };
 
 const LocationMap = ({ address: propAddress, latitude: propLatitude, longitude: propLongitude, directions: propDirections }) => {
-  // fall back to store selectedSpace if props not passed
+  const [copied, setCopied] = useState(false);
   const selectedSpace = useSpaceStore((s) => s.selectedSpace);
 
-  // derive address string if not provided via props
+  // Derive Data
   const addressFromStore = selectedSpace?.address ? safeJoinAddress(selectedSpace.address) : "";
   const address = propAddress || addressFromStore || "";
-
-  // coords in API response are usually [lon, lat]
+  
   const coords = selectedSpace?.address?.location?.coordinates;
-  const storeLatitude = Array.isArray(coords) && coords.length >= 2 ? Number(coords[1]) : null;
-  const storeLongitude = Array.isArray(coords) && coords.length >= 2 ? Number(coords[0]) : null;
+  const storeLat = Array.isArray(coords) && coords.length >= 2 ? Number(coords[1]) : null;
+  const storeLng = Array.isArray(coords) && coords.length >= 2 ? Number(coords[0]) : null;
 
-  const latitude = typeof propLatitude === "number" && !Number.isNaN(propLatitude) ? propLatitude : (typeof storeLatitude === "number" ? storeLatitude : null);
-  const longitude = typeof propLongitude === "number" && !Number.isNaN(propLongitude) ? propLongitude : (typeof storeLongitude === "number" ? storeLongitude : null);
-
+  const lat = typeof propLatitude === "number" ? propLatitude : storeLat;
+  const lng = typeof propLongitude === "number" ? propLongitude : storeLng;
   const directions = propDirections || selectedSpace?.transport?.nearestMetro || "";
 
-  // build google maps query: prefer coords, otherwise use address string
+  // Map URL Logic
   const mapQuery = useMemo(() => {
-    if (latitude != null && longitude != null) {
-      // coordinates available -> use lat,lng
-      return `${latitude},${longitude}`;
-    }
-    if (address) {
-      // fallback to address text search
-      return encodeURIComponent(address);
-    }
-    return null;
-  }, [latitude, longitude, address]);
+    if (lat != null && lng != null) return `${lat},${lng}`;
+    return address ? encodeURIComponent(address) : null;
+  }, [lat, lng, address]);
 
-  const iframeSrc = mapQuery ? `https://www.google.com/maps?q=${mapQuery}&z=15&output=embed` : null;
-  const directionsHref = mapQuery ? `https://www.google.com/maps?q=${mapQuery}&z=15` : "https://www.google.com/maps";
+  const iframeSrc = mapQuery 
+    ? `https://maps.google.com/maps?q=${mapQuery}&t=&z=15&ie=UTF8&iwloc=&output=embed` 
+    : null;
+    
+  const directionsHref = mapQuery ? `https://maps.google.com/maps?q=${mapQuery}` : "https://maps.google.com/";
+
+  const handleCopy = () => {
+    if (!address) return;
+    navigator.clipboard.writeText(address);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
 
   return (
-    <div className="space-y-6">
-      <h2 className="font-heading text-2xl font-semibold text-foreground">
-        Location & Directions
-      </h2>
+    <div className="w-full space-y-6">
+      {/* Header */}
+      <div className="flex flex-col gap-1">
+        <h2 className="text-3xl font-bold tracking-tight text-foreground font-heading">
+          Location
+        </h2>
+        <p className="text-base text-muted-foreground">
+          Find us in the heart of the city.
+        </p>
+      </div>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr,400px]">
-        {/* Map */}
-        <div className="overflow-hidden rounded-xl border border-border shadow-warm-md">
-          <div className="aspect-[16/10] w-full">
-            {iframeSrc ? (
-              <iframe
-                width="100%"
-                height="100%"
-                loading="lazy"
-                title={address || "Location map"}
-                referrerPolicy="no-referrer-when-downgrade"
-                src={iframeSrc}
-                className="border-0"
-              />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center bg-muted p-6 text-center">
-                <div>
-                  <p className="mb-2 text-sm font-medium text-foreground">Location not available</p>
-                  <p className="text-xs text-muted-foreground">No coordinates or address found for this listing.</p>
-                </div>
-              </div>
-            )}
-          </div>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_360px] xl:gap-8">
+        
+        {/* Left Column: Interactive Map */}
+        <div className="relative overflow-hidden rounded-[2rem] border border-border shadow-sm min-h-[350px] sm:min-h-[450px] lg:h-full group">
+          {iframeSrc ? (
+            <iframe
+              width="100%"
+              height="100%"
+              loading="lazy"
+              title="Location Map"
+              src={iframeSrc}
+              className="absolute inset-0 border-0 transition-opacity duration-300"
+            />
+          ) : (
+            <div className="flex h-full min-h-[400px] flex-col items-center justify-center bg-muted/30 p-8 text-center">
+              <Icon name="MapIcon" size={48} className="mb-4 text-muted-foreground/30" />
+              <p className="font-medium text-muted-foreground">Map view unavailable</p>
+            </div>
+          )}
+          
+          {/* Floating Action: Copy Address */}
+          <button 
+            onClick={handleCopy}
+            className="absolute bottom-5 right-5 z-10 flex items-center gap-2 rounded-full bg-background/95 backdrop-blur-md px-5 py-2.5 text-sm font-semibold text-foreground shadow-lg border border-border transition-all hover:bg-background hover:scale-105 active:scale-95"
+          >
+            <Icon name={copied ? "CheckIcon" : "CopyIcon"} size={16} className={copied ? "text-green-500" : "text-muted-foreground"} />
+            {copied ? "Copied!" : "Copy Address"}
+          </button>
         </div>
 
-        {/* Location Details */}
-        <div className="space-y-4">
-          <div className="rounded-xl border border-border bg-card p-6 shadow-warm-sm">
-            <div className="mb-4 flex items-start space-x-3">
-              <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-primary/10">
-                <Icon name="MapPinIcon" size={20} className="text-primary" />
+        {/* Right Column: Details & Landmarks */}
+        <div className="flex flex-col gap-6">
+          
+          {/* Main Info Card */}
+          <div className="flex flex-col rounded-[2rem] bg-secondary/30 p-6 shadow-sm border border-border/50">
+            <div className="space-y-6 flex-1">
+              
+              {/* Address */}
+              <div className="flex items-start gap-4">
+                <div className="mt-1 flex text-primary">
+                  <Icon name="MapPinIcon" size={22} className="stroke-[1.5]" />
+                </div>
+                <div>
+                  <h3 className="text-base font-semibold text-foreground">Address</h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                    {address || "Address not provided."}
+                  </p>
+                </div>
               </div>
-              <div className="flex-1">
-                <h3 className="mb-2 font-body text-base font-medium text-foreground">
-                  Address
-                </h3>
-                <p className="font-body text-sm leading-relaxed text-muted-foreground">
-                  {address || "Address not provided."}
-                </p>
+
+              {/* Getting Here */}
+              <div className="flex items-start gap-4">
+                <div className="mt-1 flex text-muted-foreground">
+                  <Icon name="HelpCircleIcon" size={22} className="stroke-[1.5]" />
+                </div>
+                <div>
+                  <h3 className="text-base font-semibold text-foreground">Getting Here</h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                    {directions || "Nearest transit info not available."}
+                  </p>
+                </div>
               </div>
             </div>
 
-            <div className="mb-4 flex items-start space-x-3">
-              <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-primary/10">
-                <Icon name="MapIcon" size={20} className="text-primary" />
-              </div>
-              <div className="flex-1">
-                <h3 className="mb-2 font-body text-base font-medium text-foreground">
-                  How to Reach
-                </h3>
-                <p className="font-body text-sm leading-relaxed text-muted-foreground">
-                  {directions || "Directions not available."}
-                </p>
-              </div>
-            </div>
-
+            {/* Open in Map Button */}
             <a
               href={directionsHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex w-full items-center justify-center space-x-2 rounded-lg bg-primary px-6 py-3 font-body text-base font-medium text-primary-foreground shadow-warm-md transition-smooth hover:scale-[0.98] hover:shadow-warm-lg focus:outline-none focus:ring-3 focus:ring-ring focus:ring-offset-2 active:scale-95"
+              className="mt-8 flex w-full items-center justify-center gap-2 rounded-2xl bg-primary px-6 py-4 font-semibold text-primary-foreground transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/25 active:translate-y-0"
             >
-              <Icon name="MapIcon" size={20} />
-              <span>Get Directions</span>
+              <span>Open in Google Maps</span>
+              <Icon name="ExternalLinkIcon" size={16} className="opacity-80" />
             </a>
           </div>
 
-          {/* Nearby Landmarks */}
-          <div className="rounded-xl border border-border bg-card p-6 shadow-warm-sm">
-            <h3 className="mb-4 font-body text-base font-medium text-foreground">
+          {/* Landmarks Outline Card */}
+          <div className="rounded-[2rem] border border-border/60 bg-transparent p-6">
+            <h3 className="mb-5 text-[11px] font-bold uppercase tracking-[0.15em] text-muted-foreground">
               Nearby Landmarks
             </h3>
-            <ul className="space-y-3">
+            
+            <div className="flex flex-col gap-4">
               {[
-                'Metro Station - 500m',
-                'Bus Stop - 200m',
-                'Shopping Mall - 1.2km',
-                'Restaurant Area - 300m',
-              ].map((landmark, index) => (
-                <li key={index} className="flex items-center space-x-2">
-                  <Icon
-                    name="MapPinIcon"
-                    size={16}
-                    className="flex-shrink-0 text-primary"
-                  />
-                  <span className="font-body text-sm text-muted-foreground">
-                    {landmark}
-                  </span>
-                </li>
+                { label: 'Metro Station', dist: '500m', icon: 'TrainIcon' },
+                { label: 'Bus Stop', dist: '200m', icon: 'BusIcon' },
+                { label: 'Shopping Mall', dist: '1.2km', icon: 'ShoppingBagIcon' },
+              ].map((item, i) => (
+                <div key={i} className="group flex items-center justify-between transition-colors">
+                  <div className="flex items-center gap-3">
+                    <div className="text-muted-foreground/60 transition-colors group-hover:text-primary">
+                      <Icon name="CheckCircleIcon" size={16} className="stroke-[1.5]" />
+                    </div>
+                    <span className="text-sm font-medium text-foreground/80">{item.label}</span>
+                  </div>
+                  <span className="text-xs font-bold text-foreground">{item.dist}</span>
+                </div>
               ))}
-            </ul>
+            </div>
           </div>
+          
         </div>
       </div>
     </div>

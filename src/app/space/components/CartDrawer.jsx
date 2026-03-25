@@ -24,17 +24,23 @@ export default function CartDrawer({ open = false, onClose = () => {} }) {
   const formatINR = (n) =>
     '₹' + (Number.isFinite(Number(n)) ? Number(n).toLocaleString('en-IN') : '0');
 
-  // addons total (items in cart are addons/resources/food etc)
   const addonsTotal = (cart || []).reduce(
     (s, it) => s + Number(it.unitPrice || 0) * (it.qty || 1),
     0
   );
 
   // ----- base / plan logic -----
-  let planTotal = 0; // plan price (without addons)
+  let planPriceOnly = 0; // pre-GST plan price * qty
   let planGst = 0;
-  let planPriceOnly = 0; // plan price without gst
-  let addonsGst = Math.round(addonsTotal * 0.18); // GST on addons (always 18%)
+  if (baseItem?.source === 'plan') {
+    const qty = Math.max(1, Number(baseItem.qty || 1));
+    // canonical: baseItem.unitPrice MUST be pre-GST unit price
+    planPriceOnly = Number(baseItem.unitPrice || 0) * qty;
+    planGst = Math.round(planPriceOnly * 0.18);
+  }
+
+  let planTotal = 0; // plan price (without addons)
+  const addonsGst = Math.round(addonsTotal * 0.18);
 
   if (baseItem?.source === 'plan') {
     // Prefer explicit meta fields (price, gst)
@@ -46,37 +52,28 @@ export default function CartDrawer({ open = false, onClose = () => {} }) {
       planGst = Number(meta.gst || 0) * qty; // meta.gst expected to be absolute amount PER unit
       planTotal = planPriceOnly + planGst;
     } else if (typeof meta.total === 'number' && !Number.isNaN(meta.total)) {
-      // if meta.total provided (maybe total including GST)
       planTotal = Number(meta.total || 0) * qty;
-      // try to derive planGst if provided separately
       planGst = Number(meta.gst || 0) * qty;
       planPriceOnly = planTotal - planGst;
     } else {
-      // fallback: if baseItem.unitPrice is set and likely includes GST (common in some flows)
       planTotal = Number(baseItem.unitPrice || 0) * qty;
       planGst = Number(meta.gst || 0) * qty; // may be zero
       planPriceOnly = Math.max(0, planTotal - planGst);
     }
   }
 
-  // ----- space logic -----
   let spaceBase = 0; // pre-GST base amount for "space" booking
   let spaceGst = 0;
   if (baseItem?.source === 'space') {
     const qty = Math.max(1, Number(baseItem.qty || 1));
     spaceBase = Number(baseItem.unitPrice || 0) * qty; // unitPrice is pre-GST for space
-    // GST for space + addons
+    // GST for space + addons (we tax combined amount)
     spaceGst = Math.round((spaceBase + addonsTotal) * 0.18);
   }
 
-  // ----- final aggregations -----
-  // Subtotal shown = (planTotal OR spaceBase) + addonsTotal
-  const subtotal = baseItem?.source === 'plan' ? planTotal + addonsTotal : spaceBase + addonsTotal;
+  const subtotal =
+    baseItem?.source === 'plan' ? planPriceOnly + addonsTotal : spaceBase + addonsTotal;
 
-  // GST to display:
-  // - if plan selected: planGst (already included in planTotal) + addonsGst (addons taxed separately)
-  // - if space selected: spaceGst (GST on space+addons)
-  // - if no base item: addonsGst (GST on addons)
   let displayedGst = 0;
   if (baseItem?.source === 'plan') {
     displayedGst = (planGst || 0) + addonsGst;
@@ -86,13 +83,9 @@ export default function CartDrawer({ open = false, onClose = () => {} }) {
     displayedGst = addonsGst;
   }
 
-  // Total to pay:
-  // - if plan: planTotal + addonsTotal + addonsGst (note: planTotal already includes planGst)
-  // - if space: spaceBase + addonsTotal + spaceGst
-  // - no base: addonsTotal + addonsGst
   const total =
     baseItem?.source === 'plan'
-      ? (planTotal || 0) + addonsTotal + addonsGst
+      ? (planPriceOnly || 0) + addonsTotal + addonsGst + planGst
       : (spaceBase || 0) + addonsTotal + (baseItem?.source === 'space' ? spaceGst : addonsGst);
 
   // remove handler
@@ -114,12 +107,9 @@ export default function CartDrawer({ open = false, onClose = () => {} }) {
       {/* backdrop */}
 
       {/* drawer */}
-      <aside
-        className="fixed right-0 top-16 h-[calc(100vh-64px)] z-50 w-[400px] max-w-full bg-card shadow-xl p-4 overflow-auto"
-      >
+      <aside className="fixed right-0 top-16 h-[calc(100vh-64px)] z-50 w-[400px] max-w-full bg-card shadow-xl p-4 overflow-auto">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-semibold">Your Cart</h3>
-        
 
           <div className="flex items-center gap-2">
             <button

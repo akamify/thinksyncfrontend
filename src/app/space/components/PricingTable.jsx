@@ -121,14 +121,6 @@ export default function PricingTable(props) {
                 </div>
 
                 <div className="mt-2 space-y-1">
-                  {/* <p className="font-caption text-sm text-muted-foreground">
-                    GST ({plan.gstPercent}%): ₹{plan.gst.toLocaleString("en-IN")}
-                  </p> */}
-
-                  {/* <p className="font-body text-base font-medium text-foreground">
-                    Total: ₹{plan.total.toLocaleString("en-IN")}
-                  </p> */}
-
                   {plan.type && (
                     <p className="text-sm text-muted-foreground capitalize">
                       {plan.type}
@@ -159,8 +151,9 @@ export default function PricingTable(props) {
                     id: plan.id,
                     source: "plan",
                     name: plan.label,
-                    // store the GST-included total so cart doesn't re-calc GST again
-                    unitPrice: plan.total,
+                    // FIXED: store PRE-GST price (matches space + checkout logic)
+                    // GST now calculated only once on grand total in drawer & checkout
+                    unitPrice: plan.price,
                     qty: 1,
                     meta: { ...plan, id: plan.id },
                   })

@@ -20,6 +20,6 @@ export const fetchSpaceDetails = async (slug) => {
 
 /* ✅ BOOKING (FINAL ADD) */
 export const createBooking = async (payload) => {
-  const { data } = await API.post("/api/booking", payload);
+  const { data } = await API.post("/api/payout/booking", payload);
   return data;
 };
