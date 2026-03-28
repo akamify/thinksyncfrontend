@@ -85,20 +85,20 @@ export default function AmenitiesSection({ amenities: incomingAmenities }) {
 
   // map raw API amenity types/keys to UI category labels and icon names used in your theme
   const typeToCategoryLabel = {
-    technology: "Technology",
     workspace: "Workspace Features",
+    technology: "Technology",
     food: "Food & Beverage",
     service: "Additional Services",
     other: "Additional Services",
   };
 
   const keyToIconMap = {
-    "high-speed_wifi": "WifiIcon",
-    "printing__scanning": "PrinterIcon",
-    "video_conferencing": "VideoCameraIcon",
     "meeting_rooms": "UserGroupIcon",
     "private_cabins": "BuildingOfficeIcon",
     "air_conditioning": "CloudIcon",
+    "high-speed_wifi": "WifiIcon",
+    "printing__scanning": "PrinterIcon",
+    "video_conferencing": "VideoCameraIcon",
     "coffee__tea": "CakeIcon",
     "cafeteria": "BuildingStorefrontIcon",
     "parking_space": "TruckIcon",

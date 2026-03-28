@@ -1,465 +1,591 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import Icon from "../../../components/ui/AppIcon";
-import { useSpaceStore } from "../../../store/useSpaceStore";
-import { getSpaceBookings } from "@/lib/api";
-import {
-  buildCapacityMaps,
-  getLocalDateKey,
-  parseDayLocal,
-  getBookingRange,
-} from "@/lib/bookingCapacity";
+import { getSpaceBookings } from "../../../lib/api";
 
-/* Helpers */
-const monthNames = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December"
-];
+const DURATION_TYPES = ["Hourly", "Daily", "Weekly", "Monthly"];
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-const formatHourLabel = (hour) => {
-  const suffix = hour >= 12 ? "PM" : "AM";
-  const display = hour % 12 === 0 ? 12 : hour % 12;
-  return `${display}:00 ${suffix}`;
-};
+function pad(n) {
+  return String(n).padStart(2, "0");
+}
 
-const AvailabilityCalendar = ({ className = "", bookings: propBookings } = {}) => {
-  const selectedSpace = useSpaceStore((s) => s.selectedSpace);
+function toDateKey(date) {
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
 
-  const [isHydrated, setIsHydrated] = useState(false);
-  const [currentDate, setCurrentDate] = useState(null);
-  const [selectedDate, setSelectedDate] = useState(null);
-  const [selectedHour, setSelectedHour] = useState(null);
-  const [bookings, setBookings] = useState(null);
-  const [loadingBookings, setLoadingBookings] = useState(false);
-  const [tab, setTab] = useState("availability");
+function startOfMonth(date) {
+  return new Date(date.getFullYear(), date.getMonth(), 1);
+}
 
-  useEffect(() => {
-    setIsHydrated(true);
-    setCurrentDate(new Date());
-  }, []);
+function endOfMonth(date) {
+  return new Date(date.getFullYear(), date.getMonth() + 1, 0);
+}
 
-  useEffect(() => {
-    if (Array.isArray(propBookings)) {
-      setBookings(propBookings);
-      return;
-    }
+function addMonths(date, amount) {
+  return new Date(date.getFullYear(), date.getMonth() + amount, 1);
+}
 
-    if (selectedSpace) {
-      if (Array.isArray(selectedSpace.bookings) && selectedSpace.bookings.length) {
-        setBookings(selectedSpace.bookings);
-        return;
-      }
-    }
+function startOfWeek(date) {
+  const d = new Date(date);
+  const day = d.getDay();
+  d.setDate(d.getDate() - day);
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
 
-    const spaceId = selectedSpace?._id || selectedSpace?.id;
+function addDays(date, amount) {
+  const d = new Date(date);
+  d.setDate(d.getDate() + amount);
+  return d;
+}
 
-    if (!spaceId) {
-      setBookings(null);
-      return;
-    }
+function startOfDay(date) {
+  const d = new Date(date);
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
 
-    setLoadingBookings(true);
+function endOfDay(date) {
+  const d = new Date(date);
+  d.setHours(23, 59, 59, 999);
+  return d;
+}
 
-    getSpaceBookings(spaceId)
-      .then((json) => {
-        console.log("🔥 BOOKINGS API:", json);
-        const data = json?.bookings || [];
-        setBookings(Array.isArray(data) ? data : []);
-      })
-      .catch((err) => {
-        console.error("❌ BOOKINGS FETCH ERROR:", err);
-        setBookings(null);
-      })
-      .finally(() => setLoadingBookings(false));
-  }, [propBookings, selectedSpace]);
+function isSameDay(a, b) {
+  return (
+    a &&
+    b &&
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  );
+}
 
-  const capacity = selectedSpace?.capacity?.max || 1;
+function isSameMonth(a, b) {
+  return a && b && a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth();
+}
 
-  const bookingStats = useMemo(() => {
-    const safeBookings = Array.isArray(bookings) ? bookings : [];
-    return buildCapacityMaps(safeBookings, capacity);
-  }, [bookings, capacity]);
+function overlaps(startA, endA, startB, endB) {
+  return startA <= endB && endA >= startB;
+}
 
-  const bookingDayMap = bookingStats.dayUnitsMap;
+function formatCurrency(amount, currency = "INR") {
+  try {
+    return new Intl.NumberFormat("en-IN", {
+      style: "currency",
+      currency,
+      maximumFractionDigits: 0,
+    }).format(amount);
+  } catch {
+    return `₹${Math.round(amount)}`;
+  }
+}
 
-  const selectedDayBookings = useMemo(() => {
-    if (!selectedDate || !Array.isArray(bookings)) return [];
+function formatTime(date) {
+  return new Intl.DateTimeFormat("en-IN", {
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(date);
+}
 
-    const dayStart = new Date(
-      selectedDate.getFullYear(),
-      selectedDate.getMonth(),
-      selectedDate.getDate(),
-      0,
-      0,
-      0,
-      0
-    );
-    const dayEnd = new Date(
-      selectedDate.getFullYear(),
-      selectedDate.getMonth(),
-      selectedDate.getDate(),
-      23,
-      59,
-      59,
-      999
-    );
+function formatLongDate(date) {
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  }).format(date);
+}
 
-    return bookings.filter((b) => {
-      const status = String(b?.status || "").toLowerCase();
-      const paymentStatus = String(b?.payment?.status || "").toLowerCase();
-      if (!((status === "confirmed" || status === "completed") && (paymentStatus === "paid" || paymentStatus === ""))) {
-        return false;
-      }
+function formatMonthYear(date) {
+  return new Intl.DateTimeFormat("en-IN", {
+    month: "long",
+    year: "numeric",
+  }).format(date);
+}
 
-      const { start, end } = getBookingRange(b);
-      if (!start || !end) return false;
+function buildMonthGrid(date) {
+  const firstDay = startOfMonth(date);
+  const lastDay = endOfMonth(date);
+  const gridStart = startOfWeek(firstDay);
+  const gridEnd = addDays(startOfWeek(lastDay), 6);
 
-      return start < dayEnd && end > dayStart;
+  const cells = [];
+  let current = new Date(gridStart);
+  while (current <= gridEnd) {
+    cells.push(new Date(current));
+    current = addDays(current, 1);
+  }
+  return cells;
+}
+
+function buildHourlySlots(date, openingHour = 9, closingHour = 21) {
+  const slots = [];
+  const day = startOfDay(date);
+
+  for (let hour = openingHour; hour < closingHour; hour += 1) {
+    const start = new Date(day);
+    start.setHours(hour, 0, 0, 0);
+
+    const end = new Date(day);
+    end.setHours(hour + 1, 0, 0, 0);
+
+    slots.push({
+      id: `${toDateKey(date)}-${hour}`,
+      start,
+      end,
+      label: `${formatTime(start)} - ${formatTime(end)}`,
     });
-  }, [bookings, selectedDate]);
+  }
 
-  const hourSlots = useMemo(() => {
-    if (!selectedDate) return [];
+  return slots;
+}
 
-    const slots = [];
+function normalizeBookings(bookings = []) {
+  return bookings
+    .map((booking) => {
+      const start = new Date(booking.startDateTime);
+      const end = new Date(booking.endDateTime);
+      return {
+        ...booking,
+        start,
+        end,
+        quantity: Number(booking.quantity || 1),
+        status: booking.status || "confirmed",
+        paymentStatus: booking?.payment?.status || booking?.paymentStatus || "paid",
+      };
+    })
+    .filter(
+      (booking) =>
+        !Number.isNaN(booking.start.getTime()) &&
+        !Number.isNaN(booking.end.getTime())
+    );
+}
 
-    for (let hour = 9; hour < 18; hour++) {
-      const status = bookingStats.getHourStatus(selectedDate, hour);
-      const bookedUnits = bookingStats.getHourBookedUnits(selectedDate, hour);
+function getBookingUnitsForDay(day, bookings) {
+  const dayStart = startOfDay(day);
+  const dayEnd = endOfDay(day);
+  return bookings.filter((b) => overlaps(b.start, b.end, dayStart, dayEnd));
+}
 
-      slots.push({
-        hour,
-        label: formatHourLabel(hour),
-        status,
-        bookedUnits,
-      });
+function getBookingUnitsForSlot(slot, bookings) {
+  return bookings.filter((b) => overlaps(b.start, b.end, slot.start, slot.end));
+}
+
+function getUnitPrice(durationType, pricing, basePrice) {
+  const key = durationType.toLowerCase();
+  if (pricing && typeof pricing[key] === "number") return pricing[key];
+  if (key === "hourly") return Math.max(1, Math.round((basePrice || 0) / 8));
+  if (key === "weekly") return Math.round((basePrice || 0) * 6);
+  if (key === "monthly") return Math.round((basePrice || 0) * 24);
+  return basePrice || 0;
+}
+
+function isPastDate(date) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const d = new Date(date);
+  d.setHours(0, 0, 0, 0);
+
+  return d < today;
+}
+
+function isPastTimeSlot(slot) {
+  const now = new Date();
+  return slot.end <= now;
+}
+
+export default function AvailabilityCalender({
+  spaceId,
+  resourceId,
+  capacity = 10,
+  currency = "INR",
+  basePrice = 500,
+  pricing,
+  openingHour = 9,
+  closingHour = 21,
+  defaultDurationType = "Daily",
+  defaultDurationCount = 1,
+  defaultQuantity = 1,
+  onSelectionChange,
+  className = "",
+}) {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [bookings, setBookings] = useState([]);
+  const [currentMonth, setCurrentMonth] = useState(() => startOfMonth(new Date()));
+  const [selectedDate, setSelectedDate] = useState(() => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    return d;
+  });
+  const [durationType, setDurationType] = useState(defaultDurationType);
+  const [durationCount, setDurationCount] = useState(defaultDurationCount);
+  const [quantity, setQuantity] = useState(defaultQuantity);
+  const [selectedSlotId, setSelectedSlotId] = useState(null);
+
+  useEffect(() => {
+    let mounted = true;
+
+    async function fetchBookings() {
+      if (!spaceId) return;
+      setLoading(true);
+      setError("");
+      try {
+        const res = await getSpaceBookings(spaceId);
+        const list = normalizeBookings(res?.bookings || []);
+        if (mounted) setBookings(list);
+      } catch (err) {
+        if (mounted) setError(err?.message || "Failed to load bookings");
+      } finally {
+        if (mounted) setLoading(false);
+      }
     }
 
-    return slots;
-  }, [bookingStats, selectedDate]);
+    fetchBookings();
+    return () => {
+      mounted = false;
+    };
+  }, [spaceId, resourceId]);
 
-  const mockAvailability = useMemo(
-    () => ({
-      1: "booked", 2: "available", 3: "available", 4: "partial", 5: "available",
-      6: "available", 7: "booked", 8: "available", 9: "available", 10: "partial",
-      11: "available", 12: "available", 13: "booked", 14: "booked", 15: "available",
-      16: "available", 17: "partial", 18: "available", 19: "available", 20: "booked",
-      21: "available", 22: "available", 23: "available", 24: "partial", 25: "available",
-      26: "available", 27: "booked", 28: "available", 29: "available", 30: "available",
-      31: "available",
-    }),
-    []
+  useEffect(() => {
+    if (selectedDate && !isSameMonth(selectedDate, currentMonth)) {
+      setCurrentMonth(startOfMonth(selectedDate));
+    }
+  }, [selectedDate, currentMonth]);
+
+  const monthCells = useMemo(() => buildMonthGrid(currentMonth), [currentMonth]);
+
+  const selectedDayBookings = useMemo(
+    () => getBookingUnitsForDay(selectedDate, bookings),
+    [selectedDate, bookings]
   );
 
-  if (!isHydrated || !currentDate) {
-    return (
-      <div className={`space-y-6 ${className}`}>
-        <h2 className="font-heading text-2xl font-semibold text-foreground">
-          Availability Calendar
-        </h2>
-        <div className="animate-pulse rounded-xl border border-border bg-card p-6">
-          <div className="h-64 rounded-lg bg-muted" />
-        </div>
-      </div>
-    );
+  const hourlySlots = useMemo(
+    () => (durationType === "Hourly" ? buildHourlySlots(selectedDate, openingHour, closingHour) : []),
+    [selectedDate, durationType, openingHour, closingHour]
+  );
+
+  const selectedSlot = useMemo(
+    () => hourlySlots.find((slot) => slot.id === selectedSlotId) || null,
+    [hourlySlots, selectedSlotId]
+  );
+
+  const unitPrice = useMemo(
+    () => getUnitPrice(durationType, pricing, basePrice),
+    [durationType, pricing, basePrice]
+  );
+
+  const subtotal = Math.max(0, unitPrice * durationCount * quantity);
+  const gstPercent = 18;
+  const gstAmount = Math.round(subtotal * (gstPercent / 100));
+  const total = subtotal + gstAmount;
+
+  const dayStatusMap = useMemo(() => {
+    const map = new Map();
+    monthCells.forEach((day) => {
+      const dayBookings = getBookingUnitsForDay(day, bookings);
+      const bookedQuantity = dayBookings.reduce((sum, b) => sum + (b.quantity || 1), 0);
+      let status = "available";
+      if (bookedQuantity >= capacity) status = "full";
+      else if (bookedQuantity > 0) status = "partial";
+      map.set(toDateKey(day), {
+        status,
+        bookedQuantity,
+        remaining: Math.max(0, capacity - bookedQuantity),
+      });
+    });
+    return map;
+  }, [monthCells, bookings, capacity]);
+
+  useEffect(() => {
+    if (typeof onSelectionChange !== "function") return;
+
+    const selectedDayStatus =
+      dayStatusMap.get(toDateKey(selectedDate)) || {
+        status: "available",
+        remaining: capacity,
+        bookedQuantity: 0,
+      };
+
+    onSelectionChange({
+      selectedDate,
+      durationType,
+      durationCount,
+      quantity,
+      selectedSlot,
+      unitPrice,
+      subtotal,
+      gstAmount,
+      total,
+      availableCount: selectedDayStatus.remaining,
+      bookingCount: selectedDayBookings.length,
+      spaceId,
+      resourceId: resourceId || null,
+    });
+  }, [
+    onSelectionChange,
+    selectedDate,
+    durationType,
+    durationCount,
+    quantity,
+    selectedSlot,
+    unitPrice,
+    subtotal,
+    gstAmount,
+    total,
+    dayStatusMap,
+    selectedDayBookings.length,
+    capacity,
+    spaceId,
+    resourceId,
+  ]);
+
+  function handlePrevMonth() {
+    setCurrentMonth((prev) => addMonths(prev, -1));
   }
 
-  const daysInMonth = new Date(
-    currentDate.getFullYear(),
-    currentDate.getMonth() + 1,
-    0
-  ).getDate();
-
-  const firstDayOfMonth = new Date(
-    currentDate.getFullYear(),
-    currentDate.getMonth(),
-    1
-  ).getDay();
-
-  const getStatusForDay = (dayNumber) => {
-    const dateObj = new Date(
-      currentDate.getFullYear(),
-      currentDate.getMonth(),
-      dayNumber
-    );
-
-    if (bookingDayMap && bookingDayMap.size > 0) {
-      return bookingStats.getDayStatus(dateObj);
-    }
-
-    return mockAvailability[dayNumber] || "available";
-  };
-
-  const handlePreviousMonth = () => {
-    setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1));
-    setSelectedDate(null);
-    setSelectedHour(null);
-  };
-
-  const handleNextMonth = () => {
-    setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1));
-    setSelectedDate(null);
-    setSelectedHour(null);
-  };
-
-  const handleDateClick = (day) => {
-    const status = getStatusForDay(day);
-    if (status === "booked") return;
-    setSelectedDate(new Date(currentDate.getFullYear(), currentDate.getMonth(), day));
-    setSelectedHour(null);
-  };
-
-  const getStatusColor = (status) => {
-    switch (status) {
-      case "available":
-        return "bg-success/20 text-success hover:bg-success/30";
-      case "booked":
-        return "bg-error/20 text-error cursor-not-allowed";
-      case "partial":
-        return "bg-warning/20 text-warning hover:bg-warning/30";
-      default:
-        return "bg-muted text-muted-foreground";
-    }
-  };
-
-  const days = [];
-  for (let i = 0; i < firstDayOfMonth; i++) {
-    days.push(<div key={`empty-${i}`} className="aspect-square" />);
+  function handleNextMonth() {
+    setCurrentMonth((prev) => addMonths(prev, 1));
   }
 
-  for (let day = 1; day <= daysInMonth; day++) {
-    const status = getStatusForDay(day);
-    const isSelected =
-      selectedDate &&
-      selectedDate.getDate() === day &&
-      selectedDate.getMonth() === currentDate.getMonth() &&
-      selectedDate.getFullYear() === currentDate.getFullYear();
-
-    const dateObj = new Date(currentDate.getFullYear(), currentDate.getMonth(), day);
-    const bookedUnits = bookingStats.getDayBookedUnits(dateObj);
-
-    days.push(
-      <button
-        key={day}
-        onClick={() => status !== "booked" && handleDateClick(day)}
-        disabled={status === "booked"}
-        className={`aspect-square rounded-lg font-body text-sm font-medium transition-smooth ${getStatusColor(
-          status
-        )} ${isSelected ? "ring-2 ring-primary ring-offset-2" : ""}`}
-        title={`${bookedUnits}/${capacity} booked`}
-      >
-        <div className="flex h-full w-full flex-col items-center justify-center gap-1">
-          <span>{day}</span>
-          {bookedUnits > 0 && (
-            <span className="text-[10px] opacity-80">
-              {bookedUnits}/{capacity}
-            </span>
-          )}
-        </div>
-      </button>
-    );
+  function handleDayClick(day) {
+    if (isPastDate(day)) return;
+    setSelectedDate(day);
+    setSelectedSlotId(null);
   }
 
-  const bookingsList = Array.isArray(bookings) && bookings.length ? bookings : [];
+  function handleDurationType(type) {
+    setDurationType(type);
+    setSelectedSlotId(null);
+  }
+
+  const selectedDayStatus = dayStatusMap.get(toDateKey(selectedDate)) || {
+    status: "available",
+    bookedQuantity: 0,
+    remaining: capacity,
+  };
 
   return (
-    <div className={`space-y-6 ${className}`}>
-      <h2 className="font-heading text-2xl font-semibold text-foreground">
-        Availability Calendar
-      </h2>
-
-      <div className="mb-4 flex items-center justify-between">
-        <div className="inline-flex space-x-2">
-          <button
-            onClick={() => setTab("availability")}
-            className={`rounded-lg px-3 py-2 text-sm font-medium transition ${
-              tab === "availability"
-                ? "border border-primary bg-primary/10 text-primary"
-                : "border border-border bg-background text-foreground"
-            }`}
-          >
-            Availability
-          </button>
-          <button
-            onClick={() => setTab("bookings")}
-            className={`rounded-lg px-3 py-2 text-sm font-medium transition ${
-              tab === "bookings"
-                ? "border border-primary bg-primary/10 text-primary"
-                : "border border-border bg-background text-foreground"
-            }`}
-          >
-            Bookings {loadingBookings ? "…" : bookingsList.length ? `(${bookingsList.length})` : ""}
-          </button>
+    <section className={`rounded-[28px] border border-orange-100 bg-[#fcfaf7] p-5 shadow-sm ${className}`}>
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div>
+          <div className="text-3xl font-semibold tracking-tight text-slate-900">
+            {formatMonthYear(currentMonth)}
+          </div>
+          <div className="mt-1 text-sm text-slate-500">Real-time occupancy for this space / resource</div>
         </div>
 
-        <div className="flex items-center space-x-2">
+        <div className="flex items-center gap-3">
           <button
-            onClick={handlePreviousMonth}
-            className="flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition-smooth hover:bg-muted hover:text-foreground"
+            type="button"
+            onClick={handlePrevMonth}
+            className="grid h-11 w-11 place-items-center rounded-full border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50"
             aria-label="Previous month"
           >
-            <Icon name="ChevronLeftIcon" size={20} />
+            ‹
           </button>
           <button
+            type="button"
+            onClick={() => setCurrentMonth(startOfMonth(new Date()))}
+            className="rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+          >
+            Today
+          </button>
+          <button
+            type="button"
             onClick={handleNextMonth}
-            className="flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition-smooth hover:bg-muted hover:text-foreground"
+            className="grid h-11 w-11 place-items-center rounded-full border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50"
             aria-label="Next month"
           >
-            <Icon name="ChevronRightIcon" size={20} />
+            ›
           </button>
         </div>
       </div>
 
-      <div className="rounded-xl border border-border bg-card p-6 shadow-warm-md">
-        <div className="mb-6 flex items-center justify-between">
-          <h3 className="font-heading text-xl font-semibold text-foreground">
-            {monthNames[currentDate.getMonth()]} {currentDate.getFullYear()}
-          </h3>
-          <div className="text-sm text-muted-foreground">
-            Capacity: {capacity}
-          </div>
-        </div>
-
-        <div className="mb-2 grid grid-cols-7 gap-2">
-          {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
-            <div
-              key={d}
-              className="text-center font-caption text-xs font-medium text-muted-foreground"
+      <div className="mt-5 flex flex-wrap gap-2">
+        {DURATION_TYPES.map((type) => {
+          const active = durationType === type;
+          return (
+            <button
+              key={type}
+              type="button"
+              onClick={() => handleDurationType(type)}
+              className={`rounded-full px-5 py-2.5 text-sm font-medium transition ${
+                active
+                  ? "border border-orange-400 bg-white text-orange-600 shadow-sm"
+                  : "border border-orange-100 bg-white text-slate-700 hover:border-orange-200"
+              }`}
             >
-              {d}
-            </div>
-          ))}
+              {type}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="mt-6 grid grid-cols-7 gap-2 text-center text-xs font-medium text-slate-500">
+        {WEEKDAYS.map((day) => (
+          <div key={day} className="py-2">
+            {day}
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-2 grid grid-cols-7 gap-2">
+        {monthCells.map((day) => {
+          const key = toDateKey(day);
+          const meta = dayStatusMap.get(key) || {
+            status: "available",
+            bookedQuantity: 0,
+            remaining: capacity,
+          };
+          const isSelected = isSameDay(day, selectedDate);
+          const inMonth = isSameMonth(day, currentMonth);
+          const past = isPastDate(day);
+
+          const statusClass =
+            meta.status === "full"
+              ? "border-red-200 bg-red-50 text-red-700"
+              : meta.status === "partial"
+                ? "border-amber-200 bg-amber-50 text-amber-700"
+                : "border-emerald-200 bg-emerald-50 text-emerald-700";
+
+          return (
+            <button
+              key={key}
+              type="button"
+              disabled={past}
+              onClick={() => handleDayClick(day)}
+              className={`min-h-[96px] rounded-2xl border p-3 text-left transition ${
+                past
+                  ? "cursor-not-allowed border-slate-100 bg-slate-100 opacity-35"
+                  : "hover:scale-[0.99] hover:shadow-sm"
+              } ${
+                isSelected
+                  ? "border-orange-400 bg-white shadow-sm ring-2 ring-orange-200"
+                  : "border-transparent bg-white"
+              } ${!inMonth ? "opacity-35" : "opacity-100"}`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className={`text-sm font-semibold ${isSelected ? "text-orange-600" : "text-slate-900"}`}>
+                  {day.getDate()}
+                </div>
+                {past ? (
+                  <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                    Past
+                  </span>
+                ) : meta.status !== "available" ? (
+                  <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${statusClass}`}>
+                    {meta.status}
+                  </span>
+                ) : null}
+              </div>
+
+              <div className="mt-5 text-[11px] text-slate-500">
+                {past
+                  ? "Booking closed"
+                  : meta.status === "full"
+                    ? "No slots left"
+                    : meta.status === "partial"
+                      ? `${meta.remaining} left / ${capacity}`
+                      : `${capacity} available`}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="mt-5 flex flex-wrap items-center gap-4 text-xs text-slate-500">
+        <div className="flex items-center gap-2">
+          <span className="h-3 w-3 rounded-full bg-emerald-500" /> Available
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="h-3 w-3 rounded-full bg-amber-500" /> Partially booked
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="h-3 w-3 rounded-full bg-red-500" /> Fully booked
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="h-3 w-3 rounded-full bg-slate-400" /> Past date
+        </div>
+      </div>
+
+      <div className="mt-5 rounded-2xl border border-orange-100 bg-white p-4">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="text-sm font-semibold text-slate-900">Selected date</div>
+            <div className="mt-1 text-sm text-slate-600">{formatLongDate(selectedDate)}</div>
+          </div>
+          <div className="text-sm text-slate-600">
+            {selectedDayStatus.status === "full"
+              ? "Fully booked"
+              : selectedDayStatus.status === "partial"
+                ? `${selectedDayStatus.remaining} of ${capacity} left`
+                : `All ${capacity} slots open`}
+          </div>
         </div>
 
-        <div className="grid grid-cols-7 gap-2">{days}</div>
+        {loading ? <div className="mt-4 text-sm text-slate-500">Loading bookings…</div> : null}
+        {error ? <div className="mt-4 text-sm text-red-600">{error}</div> : null}
 
-        <div className="mt-6 flex flex-wrap items-center gap-4 border-t border-border pt-4">
-          <div className="flex items-center space-x-2">
-            <div className="h-4 w-4 rounded bg-success/20"></div>
-            <span className="font-caption text-sm text-muted-foreground">Available</span>
-          </div>
-          <div className="flex items-center space-x-2">
-            <div className="h-4 w-4 rounded bg-warning/20"></div>
-            <span className="font-caption text-sm text-muted-foreground">Partially Booked</span>
-          </div>
-          <div className="flex items-center space-x-2">
-            <div className="h-4 w-4 rounded bg-error/20"></div>
-            <span className="font-caption text-sm text-muted-foreground">Fully Booked</span>
-          </div>
-        </div>
-
-        {selectedDate && (
-          <div className="mt-6 rounded-xl border border-border bg-background p-4">
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <div>
-                <h4 className="font-medium text-foreground">
-                  Slots for {selectedDate.toDateString()}
-                </h4>
-                <p className="text-sm text-muted-foreground">
-                  9:00 AM to 6:00 PM
-                </p>
-              </div>
-              <button
-                className="rounded-lg border border-border px-3 py-2 text-sm text-foreground hover:bg-muted"
-                onClick={() => {
-                  setSelectedDate(null);
-                  setSelectedHour(null);
-                }}
-              >
-                Clear
-              </button>
-            </div>
-
-            {selectedDayBookings.length > 0 && (
-              <div className="mb-4 text-sm text-muted-foreground">
-                {selectedDayBookings.length} booking(s) affect this day.
-              </div>
-            )}
-
-            <div className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-4">
-              {hourSlots.map((slot) => {
-                const isActive = selectedHour === slot.hour;
-                const isBooked = slot.status === "booked";
+        {durationType === "Hourly" ? (
+          <div className="mt-4">
+            <div className="mb-3 text-sm font-medium text-slate-900">Choose a slot</div>
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {hourlySlots.map((slot) => {
+                const slotBookings = getBookingUnitsForSlot(slot, bookings);
+                const bookedQty = slotBookings.reduce((sum, b) => sum + (b.quantity || 1), 0);
+                const remaining = Math.max(0, capacity - bookedQty);
+                const full = remaining <= 0;
+                const active = selectedSlotId === slot.id;
+                const past = isSameDay(slot.start, new Date()) ? isPastTimeSlot(slot) : false;
 
                 return (
                   <button
-                    key={slot.hour}
-                    disabled={isBooked}
-                    onClick={() => !isBooked && setSelectedHour(slot.hour)}
-                    className={`rounded-lg border px-3 py-2 text-left text-sm font-medium transition ${
-                      isBooked
-                        ? "cursor-not-allowed border-error/30 bg-error/10 text-error"
-                        : isActive
-                        ? "border-primary bg-primary/10 text-primary"
-                        : "border-border bg-card text-foreground hover:bg-muted"
+                    key={slot.id}
+                    type="button"
+                    disabled={full || past}
+                    onClick={() => {
+                      if (full || past) return;
+                      setSelectedSlotId(slot.id);
+                    }}
+                    className={`rounded-2xl border px-4 py-3 text-left transition ${
+                      active
+                        ? "border-orange-400 bg-orange-50 shadow-sm"
+                        : full || past
+                          ? "cursor-not-allowed border-red-100 bg-red-50 opacity-60"
+                          : "border-slate-200 bg-white hover:border-orange-200 hover:bg-orange-50"
                     }`}
                   >
-                    <div>{slot.label}</div>
-                    <div className="text-xs opacity-80">
-                      {isBooked ? `Booked (${slot.bookedUnits})` : "Available"}
+                    <div className="text-sm font-semibold text-slate-900">{slot.label}</div>
+                    <div className="mt-1 text-xs text-slate-500">
+                      {past ? "Past slot" : full ? "Fully booked" : `${remaining} available`}
                     </div>
                   </button>
                 );
               })}
             </div>
-
-            <div className="mt-4 text-sm text-muted-foreground">
-              {selectedHour !== null
-                ? `Selected slot: ${formatHourLabel(selectedHour)}`
-                : "Select an available hour slot."}
-            </div>
           </div>
-        )}
+        ) : null}
 
-        {tab === "bookings" && (
-          <div className="mt-6">
-            <h4 className="mb-3 font-medium">Incoming Bookings</h4>
-            {loadingBookings ? (
-              <div className="text-sm text-muted-foreground">Loading bookings…</div>
-            ) : bookingsList.length === 0 ? (
-              <div className="text-sm text-muted-foreground">No bookings found for this space.</div>
-            ) : (
-              <ul className="space-y-3">
-                {bookingsList.map((b, idx) => {
-                  const { start, end } = getBookingRange(b);
-                  const s = start ? new Date(start) : null;
-                  const e = end ? new Date(end) : null;
-                  const label =
-                    s && e
-                      ? `${s.toDateString()} → ${e.toDateString()}`
-                      : s
-                      ? s.toDateString()
-                      : "—";
-
-                  const status = (b.status || b.bookingStatus || b.state || "booked").toString();
-                  const units = b.quantity?.units || 1;
-
-                  return (
-                    <li
-                      key={b._id ?? b.id ?? idx}
-                      className="flex items-start justify-between rounded-lg border border-border bg-background p-3"
-                    >
-                      <div>
-                        <div className="font-body text-sm font-medium text-foreground">
-                          {b.title ?? b.name ?? `Booking #${idx + 1}`}
-                        </div>
-                        <div className="mt-1 text-xs text-muted-foreground">{label}</div>
-                        <div className="mt-1 text-xs text-muted-foreground">
-                          Units: {units}
-                        </div>
-                      </div>
-                      <div className="text-sm font-medium text-foreground">{status}</div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="rounded-2xl border border-slate-200 p-4">
+            <div className="text-sm text-slate-500">Existing bookings on this day</div>
+            <div className="mt-2 text-xl font-semibold text-slate-900">{selectedDayBookings.length}</div>
           </div>
-        )}
+          <div className="rounded-2xl border border-slate-200 p-4">
+            <div className="text-sm text-slate-500">Remaining capacity</div>
+            <div className="mt-2 text-xl font-semibold text-slate-900">{selectedDayStatus.remaining}</div>
+          </div>
+        </div>
+
+        {selectedSlot ? (
+          <div className="mt-4 rounded-2xl border border-orange-100 bg-orange-50 p-4 text-sm text-slate-700">
+            <span className="font-semibold text-slate-900">Selected slot:</span> {selectedSlot.label}
+          </div>
+        ) : null}
       </div>
-    </div>
+    </section>
   );
-};
-
-export default AvailabilityCalendar;
+}

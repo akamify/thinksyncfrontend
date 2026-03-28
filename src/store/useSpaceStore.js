@@ -1,60 +1,74 @@
-// src/store/useSpaceStore.js
 import { create } from 'zustand';
+import { persist, createJSONStorage } from 'zustand/middleware';
 import { produce } from 'immer';
 
+export const useSpaceStore = create(
+  persist(
+    (set, get) => ({
+      drawerOpen: false,
+      openDrawer: () => set({ drawerOpen: true }),
+      closeDrawer: () => set({ drawerOpen: false }),
 
-export const useSpaceStore = create((set, get) => ({
+      selectedSpace: null,
+      setSelectedSpace: (space) => set({ selectedSpace: space }),
 
-  // 🔥 drawer state
-  drawerOpen: false,
-  openDrawer: () => set({ drawerOpen: true }),
-  closeDrawer: () => set({ drawerOpen: false }),
+      baseItem: null,
+      setBaseItem: (item) => set({ baseItem: item }),
+      clearBaseItem: () => set({ baseItem: null }),
 
-  selectedSpace: null,
-  setSelectedSpace: (space) => set({ selectedSpace: space }),
+      selectedBooking: null,
+      setSelectedBooking: (booking) => set({ selectedBooking: booking }),
+      clearSelectedBooking: () => set({ selectedBooking: null }),
 
-  baseItem: null,
-  setBaseItem: (item) => set({ baseItem: item }),
-  clearBaseItem: () => set({ baseItem: null }),
+      cart: [],
+      addToCart: (entry) =>
+        set(
+          produce((state) => {
+            const key = `${entry.source || 'resource'}:${entry.id}`;
+            const i = state.cart.findIndex((c) => c._key === key);
 
-  cart: [],
+            const normalized = {
+              ...entry,
+              _key: key,
+              qty: Math.max(1, entry.qty || 1),
+              unitPrice: Number(entry.unitPrice || 0),
+            };
 
-  addToCart: (entry) =>
-    set(
-      produce((state) => {
-        const key = `${entry.source || "resource"}:${entry.id}`;
-        const i = state.cart.findIndex((c) => c._key === key);
+            if (i >= 0) state.cart[i].qty += normalized.qty;
+            else state.cart.push(normalized);
+          })
+        ),
 
-        const normalized = {
-          ...entry,
-          _key: key,
-          qty: Math.max(1, entry.qty || 1),
-          unitPrice: Number(entry.unitPrice || 0),
-        };
+      removeFromCart: (keyOrId) =>
+        set(
+          produce((state) => {
+            state.cart = state.cart.filter(
+              (c) => c._key !== keyOrId && `${c.source}:${c.id}` !== keyOrId
+            );
+          })
+        ),
 
-        if (i >= 0) state.cart[i].qty += normalized.qty;
-        else state.cart.push(normalized);
-      })
-    ),
+      updateCartQty: (keyOrId, qty) =>
+        set(
+          produce((state) => {
+            const i = state.cart.findIndex(
+              (c) => c._key === keyOrId || `${c.source}:${c.id}` === keyOrId
+            );
+            if (i >= 0) state.cart[i].qty = Math.max(1, qty);
+          })
+        ),
 
-  removeFromCart: (keyOrId) =>
-    set(
-      produce((state) => {
-        state.cart = state.cart.filter(
-          (c) => c._key !== keyOrId && `${c.source}:${c.id}` !== keyOrId
-        );
-      })
-    ),
-
-  updateCartQty: (keyOrId, qty) =>
-    set(
-      produce((state) => {
-        const i = state.cart.findIndex(
-          (c) => c._key === keyOrId || `${c.source}:${c.id}` === keyOrId
-        );
-        if (i >= 0) state.cart[i].qty = Math.max(1, qty);
-      })
-    ),
-
-  clearCart: () => set({ cart: [] }),
-}));
+      clearCart: () => set({ cart: [] }),
+    }),
+    {
+      name: 'space-booking-store',
+      storage: createJSONStorage(() => localStorage),
+      partialize: (state) => ({
+        selectedSpace: state.selectedSpace,
+        baseItem: state.baseItem,
+        selectedBooking: state.selectedBooking,
+        cart: state.cart,
+      }),
+    }
+  )
+);

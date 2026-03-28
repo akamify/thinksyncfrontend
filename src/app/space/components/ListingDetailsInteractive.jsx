@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react"; // ✅ add useState
 import { useQuery } from "@tanstack/react-query";
 import { fetchSpaceDetails } from "../../../api/spaceApi";
 import { useSpaceStore } from "../../../store/useSpaceStore";
@@ -19,10 +19,12 @@ import Shop from "./Shop";
 export default function ListingDetailsInteractive({ slug }) {
   const { selectedSpace, setSelectedSpace } = useSpaceStore();
 
+  const [selection, setSelection] = useState(null); // ✅ IMPORTANT
+
   const { data, isLoading } = useQuery({
     queryKey: ["space", slug],
     queryFn: () => fetchSpaceDetails(slug),
-    enabled: !selectedSpace, // ⭐ fallback logic
+    enabled: !selectedSpace,
   });
 
   useEffect(() => {
@@ -37,21 +39,40 @@ export default function ListingDetailsInteractive({ slug }) {
   return (
     <div className="mx-auto max-w-9xl px-4 py-8 md:px-6 lg:px-8">
       <div className="grid gap-8 lg:grid-cols-[1fr,400px]">
+
+        {/* LEFT SIDE */}
         <div className="space-y-12">
           <ImageGallery />
           <SpaceOverview />
           <AmenitiesSection />
           <Resources />
+
+          {/* ✅ CONNECTED CALENDAR */}
+          <AvailabilityCalendar
+            spaceId={space._id}
+            pricing={space.listingPrices}
+            onSelectionChange={setSelection} // ✅ CRITICAL
+          />
+
           <Shop />
+
+
           <PricingTable />
-          <AvailabilityCalendar />
+
+
           <ReviewsSection />
           <LocationMap />
         </div>
 
+        {/* RIGHT SIDE */}
         <div className="lg:block">
-          <BookingCard />
+          <BookingCard
+            spaceName={space.name}
+            basePrice={space.listingPrices?.daily || 500}
+            selection={selection} // ✅ CRITICAL
+          />
         </div>
+
       </div>
     </div>
   );
