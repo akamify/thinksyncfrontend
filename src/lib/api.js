@@ -13,6 +13,14 @@ export const sendOtp = async (payload) => {
   return res.data; // return data directly
 };
 
+export const sendAdminOtp = async (identifier, intent = "admin") => {
+  const res = await api.post("/send-otp", { 
+    identifier,
+    intent,
+  });
+  return res.data;
+};
+
 // VERIFY OTP
 export const verifyAdminOtp = async (identifier, otp, intent = 'admin') => {
   const res = await api.post('/verify-otp', {
@@ -82,12 +90,29 @@ export const verifyRazorpayPayment = async (payload) => {
   return res.data;
 };
 
+// get admin kyc status
 export const getKycConfigAndStatus = async () => {
   const res = await api.get('/kyc/admin/status');
   console.log('res', res);
 
   return res.data;
 };
+
+// get user kyc status
+export const getUserKycStatus = async () => {
+  const res = await api.get("/kyc/status");
+  return res.data?.data || res.data;
+};
+
+function getUserKycDecision(user, config = {}) {
+  const aadhaarOk = user?.kyc?.aadhaar?.ocr?.verified === true;
+  const panOk = user?.kyc?.pan?.status === "verified";
+  const faceOk = !config.requireFaceMatch || user?.kyc?.faceMatch?.matched === true;
+
+  if (!user?.kyc?.aadhaar) return "not_submitted";
+  if (!aadhaarOk || !panOk || !faceOk) return "pending";
+  return "approved";
+}
 
 export const verifyPan = async (pan, name) => {
   const res = await api.post('/verification/pan', { pan, name });
@@ -154,11 +179,8 @@ export const getSpaceBookings = async (spaceId) => {
   return res.data;
 };
 
-// optional helper, but checkout page se call mat karna
-// export const redeemOffer = async (payload) => {
-//   const res = await api.post("/offers/redeem", payload);
-//   return res.data;
-// };
+
+
 
 // ACCESS TOKEM
 export const getAccessToken = () => localStorage.getItem('accessToken');

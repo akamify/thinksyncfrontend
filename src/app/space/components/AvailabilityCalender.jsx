@@ -1,422 +1,161 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
-import { getSpaceBookings } from "../../../lib/api";
+import React, { useRef } from "react";
+import {
+  CalendarDays,
+  Clock3,
+  CircleDot,
+  Lock,
+  CheckCircle2,
+  MapPin,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
 
-const DURATION_TYPES = ["Hourly", "Daily", "Weekly", "Monthly"];
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+import SlotCell from "./calender/SlotCell";
+import DayChip from "./calender/DayChip";
+import CalendarCell from "./calender/CalendarCell";
+import { useAvailability } from "../../../hooks/useAvailability";
+import {
+  VIEW_TYPES,
+  WEEKDAYS,
+  cx,
+  formatLongDate,
+  formatMonthYear,
+  formatDayShort,
+  toInputDateValue,
+} from "../../../utils/calendar";
 
-function pad(n) {
-  return String(n).padStart(2, "0");
-}
-
-function toDateKey(date) {
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
-function startOfMonth(date) {
-  return new Date(date.getFullYear(), date.getMonth(), 1);
-}
-
-function endOfMonth(date) {
-  return new Date(date.getFullYear(), date.getMonth() + 1, 0);
-}
-
-function addMonths(date, amount) {
-  return new Date(date.getFullYear(), date.getMonth() + amount, 1);
-}
-
-function startOfWeek(date) {
-  const d = new Date(date);
-  const day = d.getDay();
-  d.setDate(d.getDate() - day);
-  d.setHours(0, 0, 0, 0);
-  return d;
-}
-
-function addDays(date, amount) {
-  const d = new Date(date);
-  d.setDate(d.getDate() + amount);
-  return d;
-}
-
-function startOfDay(date) {
-  const d = new Date(date);
-  d.setHours(0, 0, 0, 0);
-  return d;
-}
-
-function endOfDay(date) {
-  const d = new Date(date);
-  d.setHours(23, 59, 59, 999);
-  return d;
-}
-
-function isSameDay(a, b) {
-  return (
-    a &&
-    b &&
-    a.getFullYear() === b.getFullYear() &&
-    a.getMonth() === b.getMonth() &&
-    a.getDate() === b.getDate()
-  );
-}
-
-function isSameMonth(a, b) {
-  return a && b && a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth();
-}
-
-function overlaps(startA, endA, startB, endB) {
-  return startA <= endB && endA >= startB;
-}
-
-function formatCurrency(amount, currency = "INR") {
-  try {
-    return new Intl.NumberFormat("en-IN", {
-      style: "currency",
-      currency,
-      maximumFractionDigits: 0,
-    }).format(amount);
-  } catch {
-    return `₹${Math.round(amount)}`;
-  }
-}
-
-function formatTime(date) {
-  return new Intl.DateTimeFormat("en-IN", {
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(date);
-}
-
-function formatLongDate(date) {
-  return new Intl.DateTimeFormat("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  }).format(date);
-}
-
-function formatMonthYear(date) {
-  return new Intl.DateTimeFormat("en-IN", {
-    month: "long",
-    year: "numeric",
-  }).format(date);
-}
-
-function buildMonthGrid(date) {
-  const firstDay = startOfMonth(date);
-  const lastDay = endOfMonth(date);
-  const gridStart = startOfWeek(firstDay);
-  const gridEnd = addDays(startOfWeek(lastDay), 6);
-
-  const cells = [];
-  let current = new Date(gridStart);
-  while (current <= gridEnd) {
-    cells.push(new Date(current));
-    current = addDays(current, 1);
-  }
-  return cells;
-}
-
-function buildHourlySlots(date, openingHour = 9, closingHour = 21) {
-  const slots = [];
-  const day = startOfDay(date);
-
-  for (let hour = openingHour; hour < closingHour; hour += 1) {
-    const start = new Date(day);
-    start.setHours(hour, 0, 0, 0);
-
-    const end = new Date(day);
-    end.setHours(hour + 1, 0, 0, 0);
-
-    slots.push({
-      id: `${toDateKey(date)}-${hour}`,
-      start,
-      end,
-      label: `${formatTime(start)} - ${formatTime(end)}`,
-    });
-  }
-
-  return slots;
-}
-
-function normalizeBookings(bookings = []) {
-  return bookings
-    .map((booking) => {
-      const start = new Date(booking.startDateTime);
-      const end = new Date(booking.endDateTime);
-      return {
-        ...booking,
-        start,
-        end,
-        quantity: Number(booking.quantity || 1),
-        status: booking.status || "confirmed",
-        paymentStatus: booking?.payment?.status || booking?.paymentStatus || "paid",
-      };
-    })
-    .filter(
-      (booking) =>
-        !Number.isNaN(booking.start.getTime()) &&
-        !Number.isNaN(booking.end.getTime())
-    );
-}
-
-function getBookingUnitsForDay(day, bookings) {
-  const dayStart = startOfDay(day);
-  const dayEnd = endOfDay(day);
-  return bookings.filter((b) => overlaps(b.start, b.end, dayStart, dayEnd));
-}
-
-function getBookingUnitsForSlot(slot, bookings) {
-  return bookings.filter((b) => overlaps(b.start, b.end, slot.start, slot.end));
-}
-
-function getUnitPrice(durationType, pricing, basePrice) {
-  const key = durationType.toLowerCase();
-  if (pricing && typeof pricing[key] === "number") return pricing[key];
-  if (key === "hourly") return Math.max(1, Math.round((basePrice || 0) / 8));
-  if (key === "weekly") return Math.round((basePrice || 0) * 6);
-  if (key === "monthly") return Math.round((basePrice || 0) * 24);
-  return basePrice || 0;
-}
-
-function isPastDate(date) {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-
-  const d = new Date(date);
-  d.setHours(0, 0, 0, 0);
-
-  return d < today;
-}
-
-function isPastTimeSlot(slot) {
-  const now = new Date();
-  return slot.end <= now;
-}
-
-export default function AvailabilityCalender({
+export default function AvailabilityCalendar({
   spaceId,
   resourceId,
   capacity = 10,
-  currency = "INR",
-  basePrice = 500,
-  pricing,
   openingHour = 9,
   closingHour = 21,
-  defaultDurationType = "Daily",
-  defaultDurationCount = 1,
-  defaultQuantity = 1,
   onSelectionChange,
   className = "",
 }) {
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [bookings, setBookings] = useState([]);
-  const [currentMonth, setCurrentMonth] = useState(() => startOfMonth(new Date()));
-  const [selectedDate, setSelectedDate] = useState(() => {
-    const d = new Date();
-    d.setHours(0, 0, 0, 0);
-    return d;
-  });
-  const [durationType, setDurationType] = useState(defaultDurationType);
-  const [durationCount, setDurationCount] = useState(defaultDurationCount);
-  const [quantity, setQuantity] = useState(defaultQuantity);
-  const [selectedSlotId, setSelectedSlotId] = useState(null);
+  const fromInputRef = useRef(null);
+  const toInputRef = useRef(null);
 
-  useEffect(() => {
-    let mounted = true;
-
-    async function fetchBookings() {
-      if (!spaceId) return;
-      setLoading(true);
-      setError("");
-      try {
-        const res = await getSpaceBookings(spaceId);
-        const list = normalizeBookings(res?.bookings || []);
-        if (mounted) setBookings(list);
-      } catch (err) {
-        if (mounted) setError(err?.message || "Failed to load bookings");
-      } finally {
-        if (mounted) setLoading(false);
-      }
-    }
-
-    fetchBookings();
-    return () => {
-      mounted = false;
-    };
-  }, [spaceId, resourceId]);
-
-  useEffect(() => {
-    if (selectedDate && !isSameMonth(selectedDate, currentMonth)) {
-      setCurrentMonth(startOfMonth(selectedDate));
-    }
-  }, [selectedDate, currentMonth]);
-
-  const monthCells = useMemo(() => buildMonthGrid(currentMonth), [currentMonth]);
-
-  const selectedDayBookings = useMemo(
-    () => getBookingUnitsForDay(selectedDate, bookings),
-    [selectedDate, bookings]
-  );
-
-  const hourlySlots = useMemo(
-    () => (durationType === "Hourly" ? buildHourlySlots(selectedDate, openingHour, closingHour) : []),
-    [selectedDate, durationType, openingHour, closingHour]
-  );
-
-  const selectedSlot = useMemo(
-    () => hourlySlots.find((slot) => slot.id === selectedSlotId) || null,
-    [hourlySlots, selectedSlotId]
-  );
-
-  const unitPrice = useMemo(
-    () => getUnitPrice(durationType, pricing, basePrice),
-    [durationType, pricing, basePrice]
-  );
-
-  const subtotal = Math.max(0, unitPrice * durationCount * quantity);
-  const gstPercent = 18;
-  const gstAmount = Math.round(subtotal * (gstPercent / 100));
-  const total = subtotal + gstAmount;
-
-  const dayStatusMap = useMemo(() => {
-    const map = new Map();
-    monthCells.forEach((day) => {
-      const dayBookings = getBookingUnitsForDay(day, bookings);
-      const bookedQuantity = dayBookings.reduce((sum, b) => sum + (b.quantity || 1), 0);
-      let status = "available";
-      if (bookedQuantity >= capacity) status = "full";
-      else if (bookedQuantity > 0) status = "partial";
-      map.set(toDateKey(day), {
-        status,
-        bookedQuantity,
-        remaining: Math.max(0, capacity - bookedQuantity),
-      });
-    });
-    return map;
-  }, [monthCells, bookings, capacity]);
-
-  useEffect(() => {
-    if (typeof onSelectionChange !== "function") return;
-
-    const selectedDayStatus =
-      dayStatusMap.get(toDateKey(selectedDate)) || {
-        status: "available",
-        remaining: capacity,
-        bookedQuantity: 0,
-      };
-
-    onSelectionChange({
-      selectedDate,
-      durationType,
-      durationCount,
-      quantity,
-      selectedSlot,
-      unitPrice,
-      subtotal,
-      gstAmount,
-      total,
-      availableCount: selectedDayStatus.remaining,
-      bookingCount: selectedDayBookings.length,
-      spaceId,
-      resourceId: resourceId || null,
-    });
-  }, [
-    onSelectionChange,
+  const {
+    loading,
+    error,
+    activeTab,
+    setActiveTab,
+    currentMonth,
     selectedDate,
-    durationType,
-    durationCount,
-    quantity,
-    selectedSlot,
-    unitPrice,
-    subtotal,
-    gstAmount,
-    total,
+    monthCells,
+    weekDates,
+    hourlyAvailability,
     dayStatusMap,
-    selectedDayBookings.length,
-    capacity,
+    selectedDayStatus,
+    selectedHourlyBlocks,
+    selectedTimeRangeLabel,
+    selectedDateRangeLabel,
+    rangeStart,
+    rangeEnd,
+    handleToday,
+    handlePrev,
+    handleNext,
+    handleTimeDayClick,
+    handleHourClick,
+    handleRangeDayClick,
+    handleRangeStartInput,
+    handleRangeEndInput,
+  } = useAvailability({
     spaceId,
     resourceId,
-  ]);
+    capacity,
+    openingHour,
+    closingHour,
+    onSelectionChange,
+  });
 
-  function handlePrevMonth() {
-    setCurrentMonth((prev) => addMonths(prev, -1));
+  const rangeLabel = `${formatLongDate(weekDates[0])} - ${formatLongDate(weekDates[6])}`;
+  const monthLabel = formatMonthYear(currentMonth);
+
+  function openFromPicker() {
+    const el = fromInputRef.current;
+    if (!el) return;
+    if (typeof el.showPicker === "function") el.showPicker();
+    else el.click();
   }
 
-  function handleNextMonth() {
-    setCurrentMonth((prev) => addMonths(prev, 1));
+  function openToPicker() {
+    const el = toInputRef.current;
+    if (!el) return;
+    if (typeof el.showPicker === "function") el.showPicker();
+    else el.click();
   }
-
-  function handleDayClick(day) {
-    if (isPastDate(day)) return;
-    setSelectedDate(day);
-    setSelectedSlotId(null);
-  }
-
-  function handleDurationType(type) {
-    setDurationType(type);
-    setSelectedSlotId(null);
-  }
-
-  const selectedDayStatus = dayStatusMap.get(toDateKey(selectedDate)) || {
-    status: "available",
-    bookedQuantity: 0,
-    remaining: capacity,
-  };
 
   return (
-    <section className={`rounded-[28px] border border-orange-100 bg-[#fcfaf7] p-5 shadow-sm ${className}`}>
+    <section
+      className={cx(
+        "rounded-[28px] border border-orange-100 bg-[#fcfaf7] p-3 shadow-sm sm:p-4 lg:p-5",
+        className
+      )}
+    >
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <div className="text-3xl font-semibold tracking-tight text-slate-900">
-            {formatMonthYear(currentMonth)}
+          <div className="flex items-center gap-2 text-orange-500">
+            <CalendarDays className="h-5 w-5" />
+            <span className="text-xs font-semibold uppercase tracking-[0.22em] sm:text-sm">
+              Availability Calendar
+            </span>
+          </div>
+          <div className="mt-2 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
+            {activeTab === "Date Range" ? monthLabel : rangeLabel}
           </div>
           <div className="mt-1 text-sm text-slate-500">Real-time occupancy for this space / resource</div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           <button
             type="button"
-            onClick={handlePrevMonth}
+            onClick={handlePrev}
             className="grid h-11 w-11 place-items-center rounded-full border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50"
-            aria-label="Previous month"
+            aria-label="Previous"
           >
-            ‹
+            <ChevronLeft className="h-5 w-5" />
           </button>
           <button
             type="button"
-            onClick={() => setCurrentMonth(startOfMonth(new Date()))}
+            onClick={handleToday}
             className="rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
           >
             Today
           </button>
           <button
             type="button"
-            onClick={handleNextMonth}
+            onClick={handleNext}
             className="grid h-11 w-11 place-items-center rounded-full border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50"
-            aria-label="Next month"
+            aria-label="Next"
           >
-            ›
+            <ChevronRight className="h-5 w-5" />
           </button>
+          <div className="flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700">
+            <Clock3 className="h-4 w-4 text-orange-500" />
+            <span>{formatLongDate(selectedDate)}</span>
+          </div>
         </div>
       </div>
 
       <div className="mt-5 flex flex-wrap gap-2">
-        {DURATION_TYPES.map((type) => {
-          const active = durationType === type;
+        {VIEW_TYPES.map((type) => {
+          const active = activeTab === type;
+
           return (
             <button
               key={type}
               type="button"
-              onClick={() => handleDurationType(type)}
-              className={`rounded-full px-5 py-2.5 text-sm font-medium transition ${
+              onClick={() => setActiveTab(type)}
+              className={cx(
+                "rounded-full px-5 py-2.5 text-sm font-medium transition",
                 active
                   ? "border border-orange-400 bg-white text-orange-600 shadow-sm"
                   : "border border-orange-100 bg-white text-slate-700 hover:border-orange-200"
-              }`}
+              )}
             >
               {type}
             </button>
@@ -424,167 +163,254 @@ export default function AvailabilityCalender({
         })}
       </div>
 
-      <div className="mt-6 grid grid-cols-7 gap-2 text-center text-xs font-medium text-slate-500">
-        {WEEKDAYS.map((day) => (
-          <div key={day} className="py-2">
-            {day}
+      <div className="mt-5 flex items-center justify-between gap-3 rounded-2xl border border-orange-100 bg-white px-4 py-3 text-sm text-slate-600">
+        <div className="flex items-center gap-2">
+          <MapPin className="h-4 w-4 text-orange-500" />
+          <span>{activeTab === "Time Slots" ? "Select a day and then choose hours" : "Select from and to dates"}</span>
+        </div>
+        <div className="text-right text-xs sm:text-sm">
+          {selectedDayStatus.status === "full"
+            ? "Fully booked"
+            : selectedDayStatus.status === "partial"
+              ? `${selectedDayStatus.remaining} of ${capacity} left`
+              : `All ${capacity} slots open`}
+        </div>
+      </div>
+
+      {activeTab === "Time Slots" ? (
+        <div className="mt-5 space-y-4 rounded-[24px] border border-zinc-200 bg-black p-3 text-white sm:p-4">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <div className="text-xs uppercase tracking-[0.22em] text-zinc-500">Weekly view</div>
+              <div className="mt-1 text-lg font-semibold text-white">{rangeLabel}</div>
+            </div>
+            <div className="inline-flex items-center gap-2 rounded-full bg-zinc-900 px-3 py-2 text-xs text-zinc-300">
+              <CalendarDays className="h-4 w-4 text-teal-400" />
+              {formatLongDate(selectedDate)}
+            </div>
           </div>
-        ))}
-      </div>
 
-      <div className="mt-2 grid grid-cols-7 gap-2">
-        {monthCells.map((day) => {
-          const key = toDateKey(day);
-          const meta = dayStatusMap.get(key) || {
-            status: "available",
-            bookedQuantity: 0,
-            remaining: capacity,
-          };
-          const isSelected = isSameDay(day, selectedDate);
-          const inMonth = isSameMonth(day, currentMonth);
-          const past = isPastDate(day);
+          <div className="overflow-x-auto pb-1">
+            <div className="">
+              <div className="mb-3 flex gap-2 overflow-x-auto pb-1">
+                {weekDates.map((date) => {
+                  const dayMeta =
+                    dayStatusMap.get(
+                      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
+                    ) || {
+                      status: "available",
+                      remaining: capacity,
+                    };
+                  const isFull = dayMeta.status === "full";
 
-          const statusClass =
-            meta.status === "full"
-              ? "border-red-200 bg-red-50 text-red-700"
-              : meta.status === "partial"
-                ? "border-amber-200 bg-amber-50 text-amber-700"
-                : "border-emerald-200 bg-emerald-50 text-emerald-700";
+                  return (
+                    <DayChip
+                      key={`${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`}
+                      date={date}
+                      active={
+                        date.getFullYear() === selectedDate.getFullYear() &&
+                        date.getMonth() === selectedDate.getMonth() &&
+                        date.getDate() === selectedDate.getDate()
+                      }
+                      onClick={() => !isFull && handleTimeDayClick(date)}
+                      disabled={isFull}
+                      countText={dayMeta.status === "full" ? "Full" : `${dayMeta.remaining} open`}
+                    />
+                  );
+                })}
+              </div>
 
-          return (
-            <button
-              key={key}
-              type="button"
-              disabled={past}
-              onClick={() => handleDayClick(day)}
-              className={`min-h-[96px] rounded-2xl border p-3 text-left transition ${
-                past
-                  ? "cursor-not-allowed border-slate-100 bg-slate-100 opacity-35"
-                  : "hover:scale-[0.99] hover:shadow-sm"
-              } ${
-                isSelected
-                  ? "border-orange-400 bg-white shadow-sm ring-2 ring-orange-200"
-                  : "border-transparent bg-white"
-              } ${!inMonth ? "opacity-35" : "opacity-100"}`}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className={`text-sm font-semibold ${isSelected ? "text-orange-600" : "text-slate-900"}`}>
-                  {day.getDate()}
+              <div className="grid grid-cols-[88px_minmax(0,1fr)] gap-3">
+                <div className="space-y-3 pt-1 text-right text-xs text-zinc-500">
+                  {hourlyAvailability.map((slot) => (
+                    <div key={slot.id} className="flex h-[76px] items-start justify-end pr-1">
+                      <span className={cx("rounded-full px-2 py-1", slot.isPast && "text-zinc-700")}>
+                        {slot.label.split(" - ")[0]}
+                      </span>
+                    </div>
+                  ))}
                 </div>
-                {past ? (
-                  <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-                    Past
-                  </span>
-                ) : meta.status !== "available" ? (
-                  <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${statusClass}`}>
-                    {meta.status}
-                  </span>
-                ) : null}
+
+                <div className="relative rounded-[24px] border border-white/10 bg-zinc-950 p-3">
+                  <div className="mb-3 flex items-center justify-between gap-3">
+                    <div className="text-sm font-semibold text-white">
+                      {formatDayShort(selectedDate)}, {formatLongDate(selectedDate)}
+                    </div>
+                    <div className="text-xs text-zinc-400">Tap first and last hour to select a range</div>
+                  </div>
+
+                  <div className="space-y-3">
+                    {hourlyAvailability.map((slot, idx) => {
+                      const selected = selectedHourlyBlocks.some((s) => s.id === slot.id);
+
+                      return (
+                        <div key={slot.id} className="relative">
+                          <div className="absolute inset-x-0 top-1/2 h-px bg-white/8" />
+                          <SlotCell
+                            slot={slot}
+                            available={slot.available && !slot.isPast}
+                            selected={selected}
+                            onClick={() => handleHourClick(idx)}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
-              <div className="mt-5 text-[11px] text-slate-500">
-                {past
-                  ? "Booking closed"
-                  : meta.status === "full"
-                    ? "No slots left"
-                    : meta.status === "partial"
-                      ? `${meta.remaining} left / ${capacity}`
-                      : `${capacity} available`}
+      {activeTab === "Date Range" ? (
+        <div className="mt-5 rounded-[24px] border border-slate-200 bg-white p-3 sm:p-4">
+       
+
+          <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-3">
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] uppercase tracking-[0.2em] text-slate-500">From</span>
+              <button
+                type="button"
+                onClick={openFromPicker}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-orange-500 transition hover:bg-slate-50"
+                aria-label="Open from date picker"
+              >
+                <CalendarDays className="h-4 w-4" />
+              </button>
+              <span className="text-sm font-medium text-slate-700">
+                {rangeStart ? formatLongDate(rangeStart) : "Select date"}
+              </span>
+            </div>
+
+            <div className="h-5 w-px bg-slate-200" />
+
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] uppercase tracking-[0.2em] text-slate-500">To</span>
+              <button
+                type="button"
+                onClick={openToPicker}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-orange-500 transition hover:bg-slate-50"
+                aria-label="Open to date picker"
+              >
+                <CalendarDays className="h-4 w-4" />
+              </button>
+              <span className="text-sm font-medium text-slate-700">
+                {rangeEnd ? formatLongDate(rangeEnd) : "Select date"}
+              </span>
+            </div>
+
+            <input
+              ref={fromInputRef}
+              type="date"
+              value={toInputDateValue(rangeStart)}
+              min={toInputDateValue(new Date())}
+              onChange={(e) => handleRangeStartInput(e.target.value)}
+              className="sr-only"
+              tabIndex={-1}
+              aria-hidden="true"
+            />
+            <input
+              ref={toInputRef}
+              type="date"
+              value={toInputDateValue(rangeEnd)}
+              min={toInputDateValue(rangeStart || new Date())}
+              onChange={(e) => handleRangeEndInput(e.target.value)}
+              className="sr-only"
+              tabIndex={-1}
+              aria-hidden="true"
+            />
+          </div>
+
+       
+
+          <div className="mt-4 grid grid-cols-7 gap-2 text-center text-xs font-medium text-slate-500 sm:gap-2.5">
+            {WEEKDAYS.map((day) => (
+              <div key={day} className="py-2">
+                {day}
               </div>
-            </button>
-          );
-        })}
-      </div>
+            ))}
+          </div>
 
-      <div className="mt-5 flex flex-wrap items-center gap-4 text-xs text-slate-500">
-        <div className="flex items-center gap-2">
-          <span className="h-3 w-3 rounded-full bg-emerald-500" /> Available
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="h-3 w-3 rounded-full bg-amber-500" /> Partially booked
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="h-3 w-3 rounded-full bg-red-500" /> Fully booked
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="h-3 w-3 rounded-full bg-slate-400" /> Past date
-        </div>
-      </div>
+          <div className="mt-2 grid grid-cols-7 gap-2 sm:gap-2.5">
+            {monthCells.map((day) => {
+              const key = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+              const meta =
+                dayStatusMap.get(key) || {
+                  status: "available",
+                  bookedQuantity: 0,
+                  remaining: capacity,
+                };
 
-      <div className="mt-5 rounded-2xl border border-orange-100 bg-white p-4">
+              return (
+                <CalendarCell
+                  key={key}
+                  day={day}
+                  currentMonth={currentMonth}
+                  selectedDate={selectedDate}
+                  rangeStart={rangeStart}
+                  rangeEnd={rangeEnd}
+                  meta={meta}
+                  onClick={() => handleRangeDayClick(day)}
+                />
+              );
+            })}
+          </div>
+
+          <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <div className="text-sm font-semibold text-slate-900">Selected range</div>
+                <div className="mt-1 text-sm text-slate-600">{selectedDateRangeLabel}</div>
+              </div>
+              <div className="text-sm text-slate-600">{rangeStart && rangeEnd ? "Range selected" : "Select two dates"}</div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      <div className="mt-5 rounded-2xl border border-orange-100 bg-white p-4 sm:p-5">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <div className="text-sm font-semibold text-slate-900">Selected date</div>
-            <div className="mt-1 text-sm text-slate-600">{formatLongDate(selectedDate)}</div>
+            <div className="text-sm font-semibold text-slate-900">Selected</div>
+            <div className="mt-1 text-sm text-slate-600">
+              {activeTab === "Time Slots"
+                ? `${formatLongDate(selectedDate)} • ${selectedHourlyBlocks.length > 0 ? selectedTimeRangeLabel : "No time selected"}`
+                : selectedDateRangeLabel}
+            </div>
           </div>
           <div className="text-sm text-slate-600">
-            {selectedDayStatus.status === "full"
-              ? "Fully booked"
-              : selectedDayStatus.status === "partial"
-                ? `${selectedDayStatus.remaining} of ${capacity} left`
-                : `All ${capacity} slots open`}
+            {activeTab === "Time Slots"
+              ? selectedHourlyBlocks.length > 0
+                ? `${selectedHourlyBlocks.length} hour${selectedHourlyBlocks.length > 1 ? "s" : ""} selected`
+                : selectedDayStatus.status === "full"
+                  ? "Fully booked"
+                  : selectedDayStatus.status === "partial"
+                    ? `${selectedDayStatus.remaining} of ${capacity} left`
+                    : `All ${capacity} slots open`
+              : rangeStart && rangeEnd
+                ? selectedDateRangeLabel
+                : "Date range selection"}
           </div>
         </div>
 
         {loading ? <div className="mt-4 text-sm text-slate-500">Loading bookings…</div> : null}
         {error ? <div className="mt-4 text-sm text-red-600">{error}</div> : null}
 
-        {durationType === "Hourly" ? (
-          <div className="mt-4">
-            <div className="mb-3 text-sm font-medium text-slate-900">Choose a slot</div>
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {hourlySlots.map((slot) => {
-                const slotBookings = getBookingUnitsForSlot(slot, bookings);
-                const bookedQty = slotBookings.reduce((sum, b) => sum + (b.quantity || 1), 0);
-                const remaining = Math.max(0, capacity - bookedQty);
-                const full = remaining <= 0;
-                const active = selectedSlotId === slot.id;
-                const past = isSameDay(slot.start, new Date()) ? isPastTimeSlot(slot) : false;
-
-                return (
-                  <button
-                    key={slot.id}
-                    type="button"
-                    disabled={full || past}
-                    onClick={() => {
-                      if (full || past) return;
-                      setSelectedSlotId(slot.id);
-                    }}
-                    className={`rounded-2xl border px-4 py-3 text-left transition ${
-                      active
-                        ? "border-orange-400 bg-orange-50 shadow-sm"
-                        : full || past
-                          ? "cursor-not-allowed border-red-100 bg-red-50 opacity-60"
-                          : "border-slate-200 bg-white hover:border-orange-200 hover:bg-orange-50"
-                    }`}
-                  >
-                    <div className="text-sm font-semibold text-slate-900">{slot.label}</div>
-                    <div className="mt-1 text-xs text-slate-500">
-                      {past ? "Past slot" : full ? "Fully booked" : `${remaining} available`}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        ) : null}
-
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <div className="rounded-2xl border border-slate-200 p-4">
-            <div className="text-sm text-slate-500">Existing bookings on this day</div>
-            <div className="mt-2 text-xl font-semibold text-slate-900">{selectedDayBookings.length}</div>
-          </div>
-          <div className="rounded-2xl border border-slate-200 p-4">
-            <div className="text-sm text-slate-500">Remaining capacity</div>
-            <div className="mt-2 text-xl font-semibold text-slate-900">{selectedDayStatus.remaining}</div>
-          </div>
+        <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-slate-500">
+          <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-2">
+            <CircleDot className="h-4 w-4 text-emerald-500" /> Available
+          </span>
+          <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-2">
+            <Lock className="h-4 w-4 text-red-500" /> Booked
+          </span>
+          <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-2">
+            <CheckCircle2 className="h-4 w-4 text-orange-500" /> Multi-select hours
+          </span>
+          <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-2">
+            <CalendarDays className="h-4 w-4 text-teal-500" /> Date range booking
+          </span>
         </div>
-
-        {selectedSlot ? (
-          <div className="mt-4 rounded-2xl border border-orange-100 bg-orange-50 p-4 text-sm text-slate-700">
-            <span className="font-semibold text-slate-900">Selected slot:</span> {selectedSlot.label}
-          </div>
-        ) : null}
       </div>
     </section>
   );

@@ -10,13 +10,6 @@ import { verifyRazorpayPayment } from "../../lib/api";
 import OfferApplyCard from "./components/OfferApplyCard";
 import { useAuth } from "../../context/AuthContext";
 
-const LS_KEYS = {
-  cart: "app_cart_v1",
-  baseItem: "app_baseItem_v1",
-  selectedSpace: "app_selectedSpace_v1",
-  selectedBooking: "app_selectedBooking_v1",
-};
-
 const buildLocalDate = (dateStr) => {
   const d = new Date(dateStr);
   return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0);
@@ -48,8 +41,19 @@ const timeToDate = (dateObj, timeStr) => {
   return d;
 };
 
+const normalizePlan = (value) => {
+  const plan = String(value || "daily").toLowerCase();
+  if (plan === "hour" || plan === "hrs" || plan === "hr") return "hourly";
+  if (plan === "day" || plan === "days") return "daily";
+  if (plan === "week" || plan === "weeks") return "weekly";
+  if (plan === "month" || plan === "months") return "monthly";
+  return plan;
+};
+
 const resolveBookingWindow = (selectedBooking, fallbackType = "daily") => {
-  const bookingType = String(selectedBooking?.bookingType || fallbackType || "daily").toLowerCase();
+  const bookingType = normalizePlan(
+    selectedBooking?.bookingType || fallbackType || "daily"
+  );
   const dateStr = selectedBooking?.date;
 
   if (!dateStr) {
@@ -76,17 +80,15 @@ const resolveBookingWindow = (selectedBooking, fallbackType = "daily") => {
         displayEnd: "",
       };
     }
-
     startDate = timeToDate(baseDate, selectedBooking.startTime);
     endDate = timeToDate(baseDate, selectedBooking.endTime);
   } else if (bookingType === "weekly") {
     startDate = buildLocalDate(dateStr);
-    endDate = endOfDay(addDays(startDate, 6)); // 7 days inclusive
+    endDate = endOfDay(addDays(startDate, 6));
   } else if (bookingType === "monthly") {
     startDate = buildLocalDate(dateStr);
-    endDate = endOfDay(addDays(startDate, 29)); // 30 days inclusive
+    endDate = endOfDay(addDays(startDate, 29));
   } else {
-    // daily default
     startDate = buildLocalDate(dateStr);
     endDate = endOfDay(startDate);
   }
@@ -100,6 +102,41 @@ const resolveBookingWindow = (selectedBooking, fallbackType = "daily") => {
   };
 };
 
+const getItemKey = (item) =>
+  `${String(item?.source || "resource")}:${String(
+    item?.id || item?._id || item?.name || ""
+  )}`;
+
+const getPricingObject = (item) =>
+  item?.pricing || item?.meta?.pricing || item?.meta?.prices || null;
+
+const getUnitPriceFor = (item, bookingType = "daily") => {
+  if (!item) return 0;
+
+  const type = String(item.type || "").toLowerCase();
+  const plan = normalizePlan(bookingType);
+
+  if (type === "food") {
+    return Number(item.unitPrice || item.meta?.foodPrice || 0);
+  }
+
+  const pricing = getPricingObject(item);
+
+  if (pricing && typeof pricing === "object") {
+    const fromPlan = Number(
+      pricing[plan] ??
+      pricing.daily ??
+      pricing.hourly ??
+      pricing.weekly ??
+      pricing.monthly ??
+      0
+    );
+    if (fromPlan > 0) return fromPlan;
+  }
+
+  return Number(item.unitPrice || item.meta?.price || item.price || 0);
+};
+
 export default function CheckoutPage() {
   const router = useRouter();
 
@@ -108,89 +145,93 @@ export default function CheckoutPage() {
   const baseItem = useSpaceStore((s) => s.baseItem) || null;
   const selectedBooking = useSpaceStore((s) => s.selectedBooking) || null;
 
-  const setCart = useSpaceStore((s) => s.setCart);
-  const setBaseItem = useSpaceStore((s) => s.setBaseItem);
-  const setSelectedSpace = useSpaceStore((s) => s.setSelectedSpace);
-  const setSelectedBooking = useSpaceStore((s) => s.setSelectedBooking);
-  const clearCartStore = useSpaceStore((s) => s.clearCart);
+  const clearCart = useSpaceStore((s) => s.clearCart);
   const clearBaseItem = useSpaceStore((s) => s.clearBaseItem);
   const clearSelectedBooking = useSpaceStore((s) => s.clearSelectedBooking);
 
   const [loading, setLoading] = useState(false);
-
   const { user } = useAuth();
-
-  useEffect(() => {
-    if (loading) return; // wait for auth
-
-    if (!user?._id) {
-      router.push("/login");
-    }
-  }, [user, loading]);
 
   const [mounted, setMounted] = useState(false);
   const [method, setMethod] = useState("upi");
   const [specialRequests, setSpecialRequests] = useState("");
   const [appliedOffer, setAppliedOffer] = useState(null);
 
-  const bookingWindow = useMemo(() => {
-    const fallbackType = baseItem?.meta?.type || "daily";
-    return resolveBookingWindow(selectedBooking, fallbackType);
-  }, [selectedBooking, baseItem?.meta?.type]);
-
   useEffect(() => {
     setMounted(true);
   }, []);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(LS_KEYS.cart, JSON.stringify(cart));
-      localStorage.setItem(LS_KEYS.baseItem, JSON.stringify(baseItem));
-      localStorage.setItem(LS_KEYS.selectedSpace, JSON.stringify(selectedSpace));
-      localStorage.setItem(LS_KEYS.selectedBooking, JSON.stringify(selectedBooking));
-    } catch {
-      // ignore
-    }
-  }, [cart, baseItem, selectedSpace, selectedBooking]);
+    if (loading) return;
+    if (!user?._id) router.push("/login");
+  }, [user, loading, router]);
 
-  useEffect(() => {
-    try {
-      const lsCart = JSON.parse(localStorage.getItem(LS_KEYS.cart) || "null");
-      const lsBase = JSON.parse(localStorage.getItem(LS_KEYS.baseItem) || "null");
-      const lsSpace = JSON.parse(localStorage.getItem(LS_KEYS.selectedSpace) || "null");
-      const lsBooking = JSON.parse(localStorage.getItem(LS_KEYS.selectedBooking) || "null");
+  const isPlanBooking = baseItem?.source === "plan";
+  const isResourceBooking =
+    baseItem?.source === "resource" && baseItem?.type !== "food";
 
-      if (lsCart) setCart(lsCart);
-      if (lsBase) setBaseItem(lsBase);
-      if (lsSpace) setSelectedSpace(lsSpace);
-      if (lsBooking) setSelectedBooking(lsBooking);
-    } catch {
-      // ignore
-    }
-  }, [setCart, setBaseItem, setSelectedSpace, setSelectedBooking]);
+  const effectiveBookingType = useMemo(() => {
+    const fromSelected =
+      selectedBooking?.bookingType ||
+      selectedBooking?.durationType ||
+      baseItem?.meta?.selectedPlan ||
+      baseItem?.meta?.type ||
+      "daily";
 
-  const resourceItems = useMemo(() => cart.filter((c) => c.source === "resource"), [cart]);
-  const spaceItemLocal = useMemo(
-    () => baseItem || cart.find((c) => c.source === "space") || null,
-    [baseItem, cart]
-  );
+    return normalizePlan(fromSelected);
+  }, [selectedBooking, baseItem]);
 
-  const getUnitPriceFor = (item) => {
-    if (!item) return 0;
-    return Number(item.unitPrice || item.meta?.price || item.price || 0);
+  const bookingWindow = useMemo(() => {
+    return resolveBookingWindow(selectedBooking, effectiveBookingType);
+  }, [selectedBooking, effectiveBookingType]);
+
+  const mainItem = useMemo(() => {
+    return (
+      baseItem ||
+      cart.find((c) => c.source === "space") ||
+      cart.find((c) => c.source === "resource") ||
+      null
+    );
+  }, [baseItem, cart]);
+
+  const resourceItems = useMemo(() => {
+    return cart.filter((c) => {
+      if (c.source !== "resource") return false;
+      if (mainItem && getItemKey(c) === getItemKey(mainItem)) return false;
+      return true;
+    });
+  }, [cart, mainItem]);
+
+  const resolveSpaceId = () => {
+    if (selectedSpace?._id) return selectedSpace._id;
+
+    const mainMetaSpace =
+      mainItem?.meta?.space ||
+      mainItem?.meta?.spaceId ||
+      mainItem?.space ||
+      null;
+
+    if (typeof mainMetaSpace === "string" && mainMetaSpace) return mainMetaSpace;
+    if (mainMetaSpace?._id) return mainMetaSpace._id;
+
+    return mainItem?.source === "resource" ? mainItem?.meta?.space || mainItem?.id : mainItem?.id;
   };
 
   const { lineItems, subtotal, gstAmount, total } = useMemo(() => {
     const items = [];
 
-    if (spaceItemLocal) {
-      const qty = Math.max(1, Number(spaceItemLocal.qty || 1));
-      const unit = getUnitPriceFor(spaceItemLocal);
+    if (mainItem) {
+      const qty = Math.max(1, Number(mainItem.qty || 1));
+      const unit = getUnitPriceFor(mainItem, bookingWindow.bookingType);
 
       items.push({
-        id: spaceItemLocal.id || "base",
-        name: spaceItemLocal.name || selectedSpace?.name || "Space",
-        type: spaceItemLocal.source || "space",
+        id: mainItem.id || "base",
+        name:
+          mainItem.name ||
+          selectedSpace?.spaceType ||
+          selectedSpace?.name ||
+          "Item",
+        type: mainItem.source || "space",
         qty,
         unit,
       });
@@ -198,7 +239,7 @@ export default function CheckoutPage() {
 
     resourceItems.forEach((r) => {
       const qty = Math.max(1, Number(r.qty || 1));
-      const unit = getUnitPriceFor(r);
+      const unit = getUnitPriceFor(r, bookingWindow.bookingType);
 
       items.push({
         id: r.id || "addon",
@@ -209,7 +250,10 @@ export default function CheckoutPage() {
       });
     });
 
-    const sub = items.reduce((s, it) => s + Number(it.unit || 0) * Number(it.qty || 1), 0);
+    const sub = items.reduce(
+      (s, it) => s + Number(it.unit || 0) * Number(it.qty || 1),
+      0
+    );
     const gst = Math.round(sub * 0.18);
     const tot = Math.round(sub + gst);
 
@@ -219,25 +263,34 @@ export default function CheckoutPage() {
       gstAmount: gst,
       total: tot,
     };
-  }, [spaceItemLocal, resourceItems, selectedSpace]);
+  }, [mainItem, resourceItems, selectedSpace, bookingWindow.bookingType]);
 
-  const resolvePlanId = () =>
-    spaceItemLocal?.meta?.planId ??
-    (selectedSpace ? findPlanIdFromSpace(selectedSpace, bookingWindow.bookingType) : null);
+  const resolvePlanId = () => {
+    // 🔥 priority 1: baseItem
+    if (mainItem?.meta?.planId) {
+      return mainItem.meta.planId;
+    }
+
+    // 🔥 priority 2: space plans
+    if (selectedSpace?.pricingPlans?.length > 0) {
+      const match = selectedSpace.pricingPlans.find(
+        (p) =>
+          String(p.type).toLowerCase() === bookingWindow.bookingType
+      );
+
+      if (match?._id) return match._id;
+
+      // fallback
+      return selectedSpace.pricingPlans[0]._id;
+    }
+
+    return null;
+  };
 
   const handleClear = () => {
-    try {
-      clearCartStore?.();
-      clearBaseItem?.();
-      clearSelectedBooking?.();
-
-      localStorage.removeItem(LS_KEYS.cart);
-      localStorage.removeItem(LS_KEYS.baseItem);
-      localStorage.removeItem(LS_KEYS.selectedBooking);
-      localStorage.removeItem(LS_KEYS.selectedSpace);
-    } catch {
-      // ignore
-    }
+    clearCart?.();
+    clearBaseItem?.();
+    clearSelectedBooking?.();
   };
 
   const handleConfirm = async () => {
@@ -248,12 +301,14 @@ export default function CheckoutPage() {
       return;
     }
 
-    if (!selectedSpace?._id && !spaceItemLocal?.id) {
-      alert("Space not selected");
+    const spaceId = resolveSpaceId();
+
+    if (!spaceId && !mainItem?.id) {
+      alert("Space / Resource not selected");
       return;
     }
 
-    if (!spaceItemLocal) {
+    if (!mainItem) {
       alert("Select plan first");
       return;
     }
@@ -263,21 +318,20 @@ export default function CheckoutPage() {
       return;
     }
 
-    if (bookingWindow.bookingType === "hourly" && (!selectedBooking?.startTime || !selectedBooking?.endTime)) {
+    if (
+      bookingWindow.bookingType === "hourly" &&
+      (!selectedBooking?.startTime || !selectedBooking?.endTime)
+    ) {
       alert("Please select an hourly slot from the calendar");
       return;
     }
 
     const chosenPlanId = resolvePlanId();
-    if (!chosenPlanId) {
-      console.warn("⚠️ Plan ID missing, fallback mode");
-    }
-
     setLoading(true);
 
     const payload = {
       userId: user._id,
-      space: selectedSpace?._id || spaceItemLocal?.id,
+      space: spaceId,
       resources: resourceItems.map((r) => ({
         resourceId: r.id,
         qty: r.qty,
@@ -302,11 +356,9 @@ export default function CheckoutPage() {
       endDateTime: bookingWindow.endDateTime,
       timezone: "Asia/Kolkata",
       quantity: {
-        units: Number(spaceItemLocal.qty || 1),
+        units: Number(mainItem.qty || 1),
       },
-      payment: {
-        method,
-      },
+      payment: { method },
       specialRequests,
       totalAmount: total,
       couponCode: appliedOffer?.code || null,
@@ -314,7 +366,6 @@ export default function CheckoutPage() {
 
     try {
       const res = await createBooking(payload);
-
       const { payment, gateway } = res.data || {};
       const sessionId = payment?.payment_session_id || payment?.orderId;
 
@@ -340,7 +391,6 @@ export default function CheckoutPage() {
               razorpay_order_id: response.razorpay_order_id,
               razorpay_signature: response.razorpay_signature,
             });
-
             alert("Payment success");
           },
         };
@@ -377,8 +427,8 @@ export default function CheckoutPage() {
     <>
       <div className="mx-auto mb-4 max-w-3xl">
         <OfferApplyCard
-          spaceId={selectedSpace?._id || spaceItemLocal?.id}
-          planType={bookingWindow.bookingType || spaceItemLocal?.meta?.type || "daily"}
+          spaceId={resolveSpaceId()}
+          planType={bookingWindow.bookingType || "daily"}
           bookingAmount={total}
           userId={user?._id}
           appliedOffer={appliedOffer}
@@ -388,7 +438,12 @@ export default function CheckoutPage() {
       </div>
 
       <CheckoutUI
-        selectedSpaceName={selectedSpace?.name}
+        selectedSpaceName={
+          selectedSpace?.spaceType ||
+          selectedSpace?.name ||
+          mainItem?.name ||
+          "Workspace"
+        }
         displayStart={bookingWindow.displayStart}
         displayEnd={bookingWindow.displayEnd}
         lineItems={lineItems}

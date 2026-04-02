@@ -52,9 +52,10 @@ export default function PersonalVerification({
     setLoading((prev) => ({ ...prev, aadhaar: false }));
   };
 
-  const isPanVerified = kycData.pan?.status === "verified";
-  const isAadhaarVerified = kycData.aadhaar?.status === "verified";
-  const isComplete = isPanVerified && isAadhaarVerified;
+  const isPanVerified = kycData?.pan?.status === "verified";
+  const isAadhaarVerified =
+    kycData?.aadhaar?.ocr?.verified === true ||
+    kycData?.aadhaar?.status === "verified"; const isComplete = isPanVerified && isAadhaarVerified;
 
   return (
     <div className="max-w-2xl mx-auto space-y-8 p-4">
@@ -106,7 +107,7 @@ export default function PersonalVerification({
                   />
                 </div>
               </div>
-              
+
               <button
                 onClick={handleVerifyPan}
                 disabled={loading.pan}
@@ -148,10 +149,10 @@ export default function PersonalVerification({
                     {aadhaarFile ? <span className="font-semibold text-purple-600">{aadhaarFile.name}</span> : "Click to upload front side"}
                   </p>
                 </div>
-                <input 
-                  type="file" 
-                  className="hidden" 
-                  onChange={(e) => setAadhaarFile(e.target.files[0])} 
+                <input
+                  type="file"
+                  className="hidden"
+                  onChange={(e) => setAadhaarFile(e.target.files[0])}
                   accept="image/*,.pdf"
                 />
               </label>

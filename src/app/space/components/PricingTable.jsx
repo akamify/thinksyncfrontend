@@ -81,7 +81,7 @@ export default function PricingTable(props) {
   return (
     <div className="space-y-6">
       <h2 className="font-heading text-2xl font-semibold text-foreground">
-        Pricing Plans
+        Populer Plans
       </h2>
 
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">

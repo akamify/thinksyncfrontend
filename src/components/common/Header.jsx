@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import Image from "next/image";
@@ -8,31 +8,23 @@ import Icon from "@/components/ui/AppIcon";
 import MobileMenu from "./MobileMenu";
 import { useAuth } from "@/context/AuthContext";
 
+const HOVER_CLOSE_DELAY = 180;
+
 const Header = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
-  const [isLoginOpen, setIsLoginOpen] = useState(false);
+  const [isAccountOpen, setIsAccountOpen] = useState(false);
+
   const pathname = usePathname();
   const router = useRouter();
-  const loginRef = useRef(null);
+  const accountRef = useRef(null);
+  const closeTimerRef = useRef(null);
 
-  const { role, status, loading } = useAuth();
+  const { role, status, loading, logout } = useAuth();
 
-  useEffect(() => {
-    const onScroll = () => setIsScrolled(window.scrollY > 20);
-    window.addEventListener("scroll", onScroll);
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
-  useEffect(() => {
-    const handler = (e) => {
-      if (loginRef.current && !loginRef.current.contains(e.target)) {
-        setIsLoginOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, []);
+  const isAdmin = role === "admin" || role === "super_admin";
+  const isPendingAdmin = role === "pending_admin" || status === "pending";
+  const isLoggedIn = Boolean(role);
 
   const navigationItems = [
     { label: "Home", href: "/landing-page", icon: "HomeIcon" },
@@ -42,91 +34,131 @@ const Header = () => {
     { label: "Contact", href: "/contact-form", icon: "EnvelopeIcon" },
   ];
 
+  const clearCloseTimer = useCallback(() => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  }, []);
+
+  const openAccountMenu = useCallback(() => {
+    clearCloseTimer();
+    setIsAccountOpen(true);
+  }, [clearCloseTimer]);
+
+  const closeAccountMenu = useCallback(() => {
+    clearCloseTimer();
+    closeTimerRef.current = setTimeout(() => {
+      setIsAccountOpen(false);
+    }, HOVER_CLOSE_DELAY);
+  }, [clearCloseTimer]);
+
+  useEffect(() => {
+    const onScroll = () => setIsScrolled(window.scrollY > 20);
+    window.addEventListener("scroll", onScroll);
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    const handler = (e) => {
+      if (accountRef.current && !accountRef.current.contains(e.target)) {
+        setIsAccountOpen(false);
+        clearCloseTimer();
+      }
+    };
+
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, [clearCloseTimer]);
+
+  useEffect(() => {
+    setIsAccountOpen(false);
+    setIsMobileMenuOpen(false);
+    clearCloseTimer();
+  }, [pathname, clearCloseTimer]);
+
+  useEffect(() => {
+    return () => clearCloseTimer();
+  }, [clearCloseTimer]);
+
   const isActive = (href) => pathname === href;
 
-  // Primary CTA (single source of truth — no duplicates)
   const getCtaConfig = () => {
-    if (loading) return { text: "Loading...", href: "#" };
-    if (!role) return { text: "List Space", href: "/admin-registration" };
-    if (role === "pending_admin" || status === "pending") return { text: "Complete KYC", href: "/kyc" };
-    if (role === "admin" || role === "super_admin") return { text: "Go Admin", href: "/admin" };
-    return { text: "First booking Offers", href: "/offers" };
+    if (loading) return { text: "Loading...", href: "#", disabled: true };
+    if (isAdmin) return { text: "Admin Panel", href: "http://localhost:3000/admin/" };
+    if (isPendingAdmin) return { text: "Complete KYC", href: "/kyc" };
+    return { text: "List Space", href: "/admin-registration" };
   };
+
   const cta = getCtaConfig();
 
-  // Login / Account label (NOT the CTA, so no duplication)
-  const getLoginText = () => {
-    if (!role) return "Login";
-    if (role === "admin" || role === "super_admin") return "Admin";
-    return "Profile"; // includes pending_admin and normal users
+  const getAccountLabel = () => {
+    if (!isLoggedIn) return "Login";
+    if (isAdmin) return "Admin";
+    return "Profile";
   };
-  const getLoginHref = () => {
-    if (!role) return "/login";
-    if (role === "admin" || role === "super_admin") return "/admin";
-    return "/profile";
-  };
-  const loginText = getLoginText();
-  const loginHref = getLoginHref();
 
   const handleLogout = () => {
     try {
-      localStorage.removeItem("accessToken");
+      if (typeof logout === "function") {
+        logout();
+      } else {
+        localStorage.removeItem("accessToken");
+        localStorage.removeItem("refreshToken");
+      }
     } catch (e) {
-      // ignore
+      // ignore storage issues
     }
+
+    setIsAccountOpen(false);
     router.replace("/landing-page");
   };
 
-  // Dropdown: role-specific but intentionally DOES NOT repeat the CTA
   const renderDropdown = () => {
-    if (!role) {
+    if (!isLoggedIn) {
       return (
         <div className="grid gap-1">
+          <DropdownItem href="/login" icon="ArrowRightOnRectangleIcon" label="Login" />
           <DropdownItem href="/signup" icon="UserPlusIcon" label="Create Account" />
           <div className="h-px bg-gray-100 dark:bg-white/5 my-1" />
-          <DropdownItem href="/our-spaces" icon="BuildingOfficeIcon" label="Our Spaces" />
+          <DropdownItem href="/listings-grid" icon="BuildingOfficeIcon" label="Browse Spaces" />
           <DropdownItem href="/book-space" icon="CalendarDaysIcon" label="Book a Visit" />
+          <DropdownItem href="/admin-registration" icon="BuildingOfficeIcon" label="List Space" />
         </div>
       );
     }
 
-    // pending admin -> do not repeat CTA here; show KYC status link instead
-    if (role === "pending_admin" || status === "pending") {
+    if (isPendingAdmin) {
       return (
         <div className="grid gap-1">
-          <DropdownItem href="/kyc" icon="DocumentCheckIcon" label="KYC Status" />
+          <DropdownItem href="/kyc" icon="DocumentCheckIcon" label="KYC / Onboarding" />
+          <DropdownItem href="/admin-registration" icon="BuildingOfficeIcon" label="List Space" />
           <div className="h-px bg-gray-100 dark:bg-white/5 my-1" />
           <DropdownItem href="/our-spaces" icon="BuildingOfficeIcon" label="Our Spaces" />
-          <button onClick={handleLogout} className="flex items-center gap-3 px-4 py-2.5 text-sm text-slate-600 hover:bg-primary/5 rounded-xl">
-            <Icon name="ArrowLeftOnRectangleIcon" size={18} /> Logout
-          </button>
+          <MenuButton onClick={handleLogout} icon="ArrowLeftOnRectangleIcon" label="Logout" />
         </div>
       );
     }
 
-    // Admin dropdown
-    if (role === "admin" || role === "super_admin") {
+    if (isAdmin) {
       return (
         <div className="grid gap-1">
-          <DropdownItem href="/admin" icon="Cog8ToothIcon" label="Admin Panel" />
+          <DropdownItem href="http://localhost:3000/admin/" icon="Cog8ToothIcon" label="Admin Panel" />
+          <DropdownItem href="/our-spaces" icon="BuildingOfficeIcon" label="Manage Spaces" />
           <div className="h-px bg-gray-100 dark:bg-white/5 my-1" />
-          <DropdownItem href="/our-spaces" icon="BuildingOfficeIcon" label="Our Spaces" />
-          <button onClick={handleLogout} className="flex items-center gap-3 px-4 py-2.5 text-sm text-slate-600 hover:bg-primary/5 rounded-xl">
-            <Icon name="ArrowLeftOnRectangleIcon" size={18} /> Logout
-          </button>
+          <DropdownItem href="/admin-registration" icon="BuildingOfficeIcon" label="List New Space" />
+          <MenuButton onClick={handleLogout} icon="ArrowLeftOnRectangleIcon" label="Logout" />
         </div>
       );
     }
 
-    // Normal user dropdown
     return (
       <div className="grid gap-1">
+        <DropdownItem href="/profile" icon="UserCircleIcon" label="My Profile" />
         <DropdownItem href="/bookings" icon="CalendarDaysIcon" label="Bookings" />
         <div className="h-px bg-gray-100 dark:bg-white/5 my-1" />
         <DropdownItem href="/our-spaces" icon="BuildingOfficeIcon" label="Our Spaces" />
-        <button onClick={handleLogout} className="flex items-center gap-3 px-4 py-2.5 text-sm text-slate-600 hover:bg-primary/5 rounded-xl">
-          <Icon name="ArrowLeftOnRectangleIcon" size={18} /> Logout
-        </button>
+        <MenuButton onClick={handleLogout} icon="ArrowLeftOnRectangleIcon" label="Logout" />
       </div>
     );
   };
@@ -142,7 +174,6 @@ const Header = () => {
       >
         <div className="max-w-7xl mx-auto px-4 md:px-8">
           <div className="flex items-center justify-between">
-            {/* Logo */}
             <Link href="/landing-page" className="group flex items-center gap-2">
               <div className="relative overflow-hidden rounded-lg transition-transform duration-300 group-hover:scale-105">
                 <Image
@@ -156,7 +187,6 @@ const Header = () => {
               </div>
             </Link>
 
-            {/* Desktop Nav */}
             <nav className="hidden lg:flex items-center gap-1 p-1.5 bg-gray-100/50 dark:bg-white/5 rounded-full border border-gray-200/50 dark:border-white/10 backdrop-blur-md">
               {navigationItems.map((item) => (
                 <Link
@@ -174,50 +204,68 @@ const Header = () => {
               ))}
             </nav>
 
-            {/* Right Actions */}
             <div className="flex items-center gap-3">
               <button className="hidden md:flex p-2.5 rounded-full text-slate-500 hover:bg-gray-100 dark:hover:bg-white/10 transition-colors">
                 <Icon name="MagnifyingGlassIcon" size={20} />
               </button>
 
-              {/* Account Button with Dropdown */}
               <div
-                ref={loginRef}
+                ref={accountRef}
                 className="relative hidden md:block"
-                onMouseEnter={() => setIsLoginOpen(true)}
-                onMouseLeave={() => setIsLoginOpen(false)}
+                onMouseEnter={openAccountMenu}
+                onMouseLeave={closeAccountMenu}
+                onFocus={openAccountMenu}
+                onBlur={(e) => {
+                  if (!accountRef.current?.contains(e.relatedTarget)) {
+                    closeAccountMenu();
+                  }
+                }}
               >
-                <Link
-                  href={loginHref}
+                <button
+                  type="button"
+                  onClick={() => setIsAccountOpen((prev) => !prev)}
                   className={`flex items-center gap-2 px-5 py-2.5 rounded-full border border-gray-200 dark:border-white/10 font-semibold text-sm transition-all duration-300 hover:border-primary/50 hover:shadow-md active:scale-95 ${
-                    isLoginOpen ? "bg-gray-50 dark:bg-white/5" : "bg-white dark:bg-slate-800"
+                    isAccountOpen ? "bg-gray-50 dark:bg-white/5" : "bg-white dark:bg-slate-800"
                   }`}
+                  aria-expanded={isAccountOpen}
+                  aria-haspopup="menu"
                 >
                   <Icon name="UserCircleIcon" size={18} className="text-primary" />
-                  <span>{loginText}</span>
+                  <span>{getAccountLabel()}</span>
+                  {isLoggedIn && (
+                    <Icon
+                      name="ChevronDownIcon"
+                      size={14}
+                      className={`transition-transform duration-300 ${isAccountOpen ? "rotate-180" : ""}`}
+                    />
+                  )}
+                </button>
 
-                  {/* Chevron only when user is logged in */}
-                  {role && <Icon name="ChevronDownIcon" size={14} className={`transition-transform duration-300 ${isLoginOpen ? "rotate-180" : ""}`} />}
-                </Link>
-
-                {/* Dropdown (no CTA duplication) */}
-                {isLoginOpen && (
-                  <div className="absolute right-0 top-[calc(100%+8px)] w-56 p-2 bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-white/10 shadow-2xl animate-in fade-in slide-in-from-top-2 duration-200">
+                {isAccountOpen && (
+                  <div
+                    className="absolute right-0 top-full mt-2 w-56 p-2 bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-white/10 shadow-2xl"
+                    onMouseEnter={openAccountMenu}
+                    onMouseLeave={closeAccountMenu}
+                  >
                     {renderDropdown()}
                   </div>
                 )}
               </div>
 
-              {/* Primary CTA (single place) */}
               <Link
                 href={cta.href}
-                className="hidden sm:flex items-center px-6 py-2.5 bg-primary text-white rounded-full text-sm font-bold shadow-lg shadow-primary/25 hover:shadow-primary/40 hover:-translate-y-0.5 transition-all active:scale-95"
+                className={`hidden sm:flex items-center px-6 py-2.5 bg-primary text-white rounded-full text-sm font-bold shadow-lg shadow-primary/25 hover:shadow-primary/40 hover:-translate-y-0.5 transition-all active:scale-95 ${
+                  cta.disabled ? "pointer-events-none opacity-60" : ""
+                }`}
               >
                 {cta.text}
               </Link>
 
-              {/* Mobile Toggle */}
-              <button onClick={() => setIsMobileMenuOpen(true)} className="lg:hidden p-2.5 bg-primary/10 text-primary rounded-xl hover:bg-primary/20 transition-colors">
+              <button
+                onClick={() => setIsMobileMenuOpen(true)}
+                className="lg:hidden p-2.5 bg-primary/10 text-primary rounded-xl hover:bg-primary/20 transition-colors"
+                type="button"
+              >
                 <Icon name="Bars3Icon" size={24} />
               </button>
             </div>
@@ -225,20 +273,37 @@ const Header = () => {
         </div>
       </header>
 
-      {/* Spacer */}
       <div className="h-20" />
 
-      <MobileMenu isOpen={isMobileMenuOpen} onClose={() => setIsMobileMenuOpen(false)} navigationItems={navigationItems} currentPath={pathname} />
+      <MobileMenu
+        isOpen={isMobileMenuOpen}
+        onClose={() => setIsMobileMenuOpen(false)}
+        navigationItems={navigationItems}
+        currentPath={pathname}
+      />
     </>
   );
 };
 
-// Dropdown item helper
 const DropdownItem = ({ href, icon, label }) => (
-  <Link href={href} className="flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-primary/5 hover:text-primary rounded-xl transition-all">
+  <Link
+    href={href}
+    className="flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-primary/5 hover:text-primary rounded-xl transition-all"
+  >
     <Icon name={icon} size={18} />
     {label}
   </Link>
+);
+
+const MenuButton = ({ onClick, icon, label }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    className="flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-primary/5 hover:text-primary rounded-xl transition-all w-full text-left"
+  >
+    <Icon name={icon} size={18} />
+    {label}
+  </button>
 );
 
 export default Header;

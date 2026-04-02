@@ -1,20 +1,21 @@
-'use client';
+"use client";
 
-import React, { useEffect, useMemo, useState } from 'react';
-import Icon from '../../../components/ui/AppIcon';
-import { useSpaceStore } from '../../../store/useSpaceStore';
-import { useQuery } from '@tanstack/react-query';
-import axios from 'axios';
-import { useSearchParams, useRouter } from 'next/navigation';
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, Trash2 } from "lucide-react";
+import { useSpaceStore } from "../../../store/useSpaceStore";
+import { useQuery } from "@tanstack/react-query";
+import axios from "axios";
+import { useSearchParams, useRouter } from "next/navigation";
 
 const GST_RATE = 0.18;
 
 const getSlugFromUrl = (searchParams) => {
   try {
-    const qSlug = searchParams?.get('slug') || searchParams?.get('id');
+    const qSlug = searchParams?.get("slug") || searchParams?.get("id");
     if (qSlug) return qSlug;
-    if (typeof window !== 'undefined') {
-      const parts = window.location.pathname.split('/').filter(Boolean);
+
+    if (typeof window !== "undefined") {
+      const parts = window.location.pathname.split("/").filter(Boolean);
       return parts.length ? parts[parts.length - 1] : null;
     }
     return null;
@@ -30,19 +31,59 @@ const fetchSpaceBySlug = async (slug) => {
 };
 
 const normalizePlan = (value) => {
-  const plan = String(value || 'daily').toLowerCase();
-  if (plan === 'hour' || plan === 'hrs' || plan === 'hr') return 'hourly';
-  if (plan === 'day' || plan === 'days') return 'daily';
-  if (plan === 'week' || plan === 'weeks') return 'weekly';
-  if (plan === 'month' || plan === 'months') return 'monthly';
+  const plan = String(value || "daily").toLowerCase();
+  if (plan === "hour" || plan === "hrs" || plan === "hr") return "hourly";
+  if (plan === "day" || plan === "days") return "daily";
+  if (plan === "week" || plan === "weeks") return "weekly";
+  if (plan === "month" || plan === "months") return "monthly";
   return plan;
 };
+
+const normalizePricing = (pricing, fallbackBase = 0) => {
+  const p = pricing && typeof pricing === "object" ? pricing : null;
+
+  return {
+    hourly: Number(p?.hourly ?? fallbackBase),
+    daily: Number(p?.daily ?? fallbackBase * 8),
+    weekly: Number(p?.weekly ?? fallbackBase * 40),
+    monthly: Number(p?.monthly ?? fallbackBase * 160),
+    currency: p?.currency || "INR",
+    show: {
+      hourly: Boolean(p?.show?.hourly ?? true),
+      daily: Boolean(p?.show?.daily ?? true),
+      weekly: Boolean(p?.show?.weekly ?? true),
+      monthly: Boolean(p?.show?.monthly ?? true),
+    },
+  };
+};
+
+const planUnitLabel = (planKey) => {
+  if (planKey === "hourly") return "hr";
+  if (planKey === "daily") return "day";
+  if (planKey === "weekly") return "week";
+  return "month";
+};
+
+const humanizeLabel = (value) => {
+  if (value == null) return "";
+  const text = String(value)
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!text) return "";
+  return text.charAt(0).toUpperCase() + text.slice(1);
+};
+
+const getItemKey = (item) =>
+  `${String(item?.source || "resource")}:${String(item?.id || item?._id || item?.name || "")}`;
 
 export default function BookingCard({
   spaceName: propSpaceName,
   basePrice: propBasePrice = 150,
   selection = null,
-  className = '',
+  className = "",
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -52,17 +93,22 @@ export default function BookingCard({
   const setSelectedSpace = useSpaceStore((s) => s.setSelectedSpace);
   const cart = useSpaceStore((s) => s.cart);
   const addToCart = useSpaceStore((s) => s.addToCart);
+  const removeFromCart = useSpaceStore((s) => s.removeFromCart);
   const baseItem = useSpaceStore((s) => s.baseItem);
   const setBaseItem = useSpaceStore((s) => s.setBaseItem);
   const clearSelectedBooking = useSpaceStore((s) => s.clearSelectedBooking);
+  const setSelectedBooking = useSpaceStore((s) => s.setSelectedBooking);
 
-  const [selectedPlan, setSelectedPlan] = useState('daily');
-  const [durationCount, setDurationCount] = useState(1);
-  const [quantity, setQuantity] = useState(1);
-  const [localError, setLocalError] = useState('');
+  const [selectedPlan, setSelectedPlan] = useState("daily");
+  const [localError, setLocalError] = useState("");
+  const [addonsOpen, setAddonsOpen] = useState(false);
+  const dropdownRef = useRef(null);
+
+
+
 
   const { data: fetchedSpace } = useQuery({
-    queryKey: ['space', slug],
+    queryKey: ["space", slug],
     queryFn: ({ queryKey }) => fetchSpaceBySlug(queryKey[1]),
     enabled: !selectedSpace && Boolean(slug),
     staleTime: 1000 * 60 * 5,
@@ -74,37 +120,47 @@ export default function BookingCard({
     }
   }, [fetchedSpace, selectedSpace, setSelectedSpace]);
 
-  const space = selectedSpace || fetchedSpace || null;
-  const listingPrices = space?.listingPrices || null;
-
-  const effectivePrices = useMemo(() => {
-    const base = Number(propBasePrice || 0);
-
-    if (!listingPrices) {
-      return {
-        hourly: base,
-        daily: base * 8,
-        weekly: base * 40,
-        monthly: base * 160,
-        currency: 'INR',
-        show: { hourly: true, daily: true, weekly: true, monthly: true },
-      };
-    }
-
-    return {
-      hourly: Number(listingPrices.hourly || base),
-      daily: Number(listingPrices.daily || base * 8),
-      weekly: Number(listingPrices.weekly || base * 40),
-      monthly: Number(listingPrices.monthly || base * 160),
-      currency: listingPrices.currency || 'INR',
-      show: {
-        hourly: Boolean(listingPrices.show?.hourly ?? true),
-        daily: Boolean(listingPrices.show?.daily ?? true),
-        weekly: Boolean(listingPrices.show?.weekly ?? true),
-        monthly: Boolean(listingPrices.show?.monthly ?? true),
-      },
+  useEffect(() => {
+    const onOutsideClick = (e) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+        setAddonsOpen(false);
+      }
     };
-  }, [listingPrices, propBasePrice]);
+
+    document.addEventListener("mousedown", onOutsideClick);
+    return () => document.removeEventListener("mousedown", onOutsideClick);
+  }, []);
+
+  const space = selectedSpace || fetchedSpace || null;
+
+  useEffect(() => {
+    if (!space) return;
+
+    // agar baseItem already set hai to skip karo
+    if (baseItem) return;
+
+    // default daily select karo
+    handleSelectDuration("daily");
+
+  }, [space]);
+
+  const isPlanBooking = baseItem?.source === "plan";
+  const isResourceBooking =
+    baseItem?.source === "resource" && baseItem?.type !== "food";
+
+  const spacePricing = useMemo(() => {
+    const listingPrices = space?.listingPrices || null;
+    return normalizePricing(listingPrices, propBasePrice);
+  }, [space?.listingPrices, propBasePrice]);
+
+  const resourcePricing = useMemo(() => {
+    return normalizePricing(
+      baseItem?.pricing || baseItem?.meta?.pricing || baseItem?.meta?.prices,
+      0
+    );
+  }, [baseItem]);
+
+  const activePrimaryPricing = isResourceBooking ? resourcePricing : spacePricing;
 
   const getPlanId = (planType) => {
     try {
@@ -112,20 +168,25 @@ export default function BookingCard({
 
       const want = normalizePlan(planType);
       let found = space.pricingPlans.find((p) => {
-        const t = String(p.type || p.priceType || p.key || p.label || p.title || '').toLowerCase();
+        const t = String(
+          p.type || p.priceType || p.key || p.label || p.title || ""
+        ).toLowerCase();
         return t === want;
       });
 
       if (!found) {
         const aliasMap = {
-          hourly: ['hr', 'hour', 'hours', 'hourly'],
-          daily: ['day', 'days', 'daily'],
-          weekly: ['week', 'weeks', 'weekly'],
-          monthly: ['month', 'months', 'monthly'],
+          hourly: ["hr", "hour", "hours", "hourly"],
+          daily: ["day", "days", "daily"],
+          weekly: ["week", "weeks", "weekly"],
+          monthly: ["month", "months", "monthly"],
         };
+
         const aliases = aliasMap[want] || [];
         found = space.pricingPlans.find((p) => {
-          const t = String(p.type || p.priceType || p.key || p.label || p.title || '').toLowerCase();
+          const t = String(
+            p.type || p.priceType || p.key || p.label || p.title || ""
+          ).toLowerCase();
           return aliases.some((a) => t.includes(a));
         });
       }
@@ -137,171 +198,225 @@ export default function BookingCard({
     }
   };
 
-  useEffect(() => {
-    if (!selection) return;
+  const getItemPricing = (item) => {
+    return normalizePricing(
+      item?.pricing || item?.meta?.pricing || item?.meta?.prices,
+      0
+    );
+  };
 
-    if (selection.durationType) {
-      setSelectedPlan(normalizePlan(selection.durationType));
+  const getItemPlanPrice = (item, planKey) => {
+    if (!item) return 0;
+
+    if (String(item.type || "").toLowerCase() === "food") {
+      return Number(item.unitPrice || 0);
     }
-    if (Number(selection.durationCount) > 0) {
-      setDurationCount(Number(selection.durationCount));
+
+    const p = getItemPricing(item);
+    if (planKey in p) return Number(p[planKey] || 0);
+
+    return Number(item?.unitPrice || 0);
+  };
+
+  const currentPlanKey = useMemo(() => {
+    if (isPlanBooking) {
+      return normalizePlan(baseItem?.meta?.type || baseItem?.type || selectedPlan);
     }
-    if (Number(selection.quantity) > 0) {
-      setQuantity(Number(selection.quantity));
+    return selectedPlan;
+  }, [isPlanBooking, baseItem?.meta?.type, baseItem?.type, selectedPlan]);
+
+  const headerTitle = useMemo(() => {
+    if (isPlanBooking) {
+      return humanizeLabel(baseItem?.name || baseItem?.meta?.name || "Plan");
     }
-  }, [selection]);
 
-  useEffect(() => {
-    if (!space || !setBaseItem) return;
+    if (isResourceBooking) {
+      return humanizeLabel(baseItem?.name || baseItem?.type || "Resource");
+    }
 
-    const currentUnit = Number(effectivePrices[selectedPlan] || 0);
-    const planId = getPlanId(selectedPlan);
-    const id = space._id || space.id;
-    const name = space.name || propSpaceName || 'Space';
+    return humanizeLabel(space?.spaceType || "Workspace");
+  }, [isPlanBooking, isResourceBooking, baseItem, space?.spaceType]);
 
-    setBaseItem({
-      id,
-      source: 'space',
-      name,
-      unitPrice: currentUnit,
-      qty: Math.max(1, Number(quantity || 1)),
-      meta: { type: selectedPlan, planId },
+  const headerSubtitle = useMemo(() => {
+    if (isResourceBooking) {
+      const raw = baseItem?.type || baseItem?.meta?.type || "";
+      const text = humanizeLabel(raw);
+      return text && text !== headerTitle ? text : "";
+    }
+
+    return "";
+  }, [isResourceBooking, baseItem, headerTitle]);
+
+  const primaryUnitPrice = isPlanBooking
+    ? Number(baseItem?.unitPrice || 0)
+    : isResourceBooking
+      ? getItemPlanPrice(baseItem, selectedPlan)
+      : Number(spacePricing[selectedPlan] || 0);
+
+  const baseKey = baseItem ? getItemKey(baseItem) : null;
+
+  const addonItems = useMemo(() => {
+    return (Array.isArray(cart) ? cart : []).filter((c) => {
+      if (c.source !== "resource") return false;
+      if (baseKey && getItemKey(c) === baseKey) return false;
+      return true;
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [space, selectedPlan, quantity, effectivePrices, setBaseItem]);
+  }, [cart, baseKey]);
+
+  const visibleItems = useMemo(() => {
+    const items = [];
+
+    if (baseItem) {
+      items.push({
+        id: baseItem.id,
+        qty: Math.max(1, Number(baseItem.qty || 1)),
+        unit: primaryUnitPrice,
+      });
+    }
+
+    addonItems.forEach((r) => {
+      items.push({
+        id: r.id,
+        qty: Math.max(1, Number(r.qty || 1)),
+        unit: getItemPlanPrice(r, selectedPlan),
+      });
+    });
+
+    return items;
+  }, [baseItem, primaryUnitPrice, addonItems, selectedPlan]);
+
+  const { subtotal, gstAmount, total } = useMemo(() => {
+    const sub = visibleItems.reduce((sum, it) => sum + it.unit * it.qty, 0);
+    const gst = Math.round(sub * GST_RATE);
+    return {
+      subtotal: Math.round(sub),
+      gstAmount: gst,
+      total: Math.round(sub + gst),
+    };
+  }, [visibleItems]);
 
   const currentPlan = useMemo(() => {
-    const unit =
-      selectedPlan === 'hourly'
-        ? 'hr'
-        : selectedPlan === 'daily'
-          ? 'day'
-          : selectedPlan === 'weekly'
-            ? 'week'
-            : 'month';
-
     return {
-      price: Number(effectivePrices[selectedPlan] || 0),
-      unit,
+      price: Number(primaryUnitPrice || 0),
+      unit: planUnitLabel(currentPlanKey),
     };
-  }, [selectedPlan, effectivePrices]);
+  }, [primaryUnitPrice, currentPlanKey]);
 
-  const unitPrice = Number(baseItem?.unitPrice ?? effectivePrices[selectedPlan] ?? 0);
-  const qty = Number(baseItem?.qty ?? quantity ?? 1);
-  const subtotal = Math.round(unitPrice * qty * Number(durationCount || 1));
-  const gst = Math.round(subtotal * GST_RATE);
-  const total = subtotal + gst;
+  const showPlanButtons = isPlanBooking
+    ? []
+    : ["hourly", "daily", "weekly", "monthly"];
 
   const handleSelectDuration = (planKey) => {
-    setLocalError('');
+    setLocalError("");
+
     const normalized = normalizePlan(planKey);
-    if (!effectivePrices.show[normalized]) return;
+    if (!activePrimaryPricing.show[normalized]) return;
 
     clearSelectedBooking?.();
-    setSelectedPlan(normalized);
 
-    if (!space || !setBaseItem) return;
-
+    // 🔥 USE SAME VARIABLE (NOT selectedPlan)
     const planId = getPlanId(normalized);
-    setBaseItem({
-      id: space._id || space.id,
-      source: 'space',
-      name: space.name || propSpaceName || 'Space',
-      unitPrice: Number(effectivePrices[normalized] || 0),
-      qty: Math.max(1, Number(quantity || 1)),
-      meta: { type: normalized, planId },
-    });
-  };
+    const currentPrice = Number(spacePricing[normalized] || 0);
 
-  const syncBaseItemQty = (nextQty) => {
-    if (!setBaseItem || !space) return;
-
-    const planId = getPlanId(selectedPlan);
-    setBaseItem({
-      id: space._id || space.id,
-      source: 'space',
-      name: space.name || propSpaceName || 'Space',
-      unitPrice: Number(effectivePrices[selectedPlan] || 0),
-      qty: Math.max(1, Number(nextQty || 1)),
-      meta: { type: selectedPlan, planId },
-    });
-  };
-
-  const handleQuantityChange = (delta) => {
-    const next = Math.max(1, Number(quantity || 1) + Number(delta || 0));
-    setQuantity(next);
-    syncBaseItemQty(next);
-  };
-
-  const onQuantityInput = (value) => {
-    const next = Math.max(1, parseInt(value, 10) || 1);
-    setQuantity(next);
-    syncBaseItemQty(next);
-  };
-
-  const isBaseInCart = () => {
-    if (!baseItem || !Array.isArray(cart)) return false;
-    const key = `${baseItem.source || 'resource'}:${baseItem.id}`;
-    return cart.some((c) => c._key === key || c.id === baseItem.id);
-  };
-
-  const handleAddToCart = () => {
-    if (!baseItem) {
-      setLocalError('Select a space first.');
-      return;
-    }
-
-    if (!selection?.selectedDate) {
-      setLocalError('Please select a date from the calendar first.');
-      return;
-    }
-
-    addToCart({
-      id: baseItem.id,
-      source: baseItem.source || 'space',
-      name: baseItem.name || propSpaceName || 'Space',
-      type: baseItem.meta?.type || baseItem.source || 'space',
-      unitPrice: Number(baseItem.unitPrice || 0),
-      qty: Math.max(1, Number(baseItem.qty || quantity || 1)),
-      meta: {
-        ...(baseItem.meta || {}),
-        bookingDate: selection?.selectedDate ? new Date(selection.selectedDate).toISOString() : null,
-        bookingSlot: selection?.selectedSlot?.label || null,
-        durationCount: Number(durationCount || 1),
-      },
-    });
-
-    setLocalError('');
-  };
-
-  const handleBookNow = () => {
-    if (!selection?.selectedDate) {
-      setLocalError('Please select a date first.');
-      return;
-    }
-
-    if (baseItem && !isBaseInCart()) {
-      addToCart({
-        id: baseItem.id,
-        source: baseItem.source || 'space',
-        name: baseItem.name || propSpaceName || 'Space',
-        type: baseItem.meta?.type || baseItem.source || 'space',
-        unitPrice: Number(baseItem.unitPrice || 0),
-        qty: Math.max(1, Number(baseItem.qty || quantity || 1)),
+    // 🔥 FIRST set baseItem with correct value
+    if (!isResourceBooking && !isPlanBooking && space) {
+      setBaseItem({
+        id: space._id || space.id,
+        source: "space",
+        name: humanizeLabel(space?.spaceType || "Workspace"),
+        type: "space",
+        unitPrice: currentPrice,
+        qty: 1,
+        pricing: spacePricing,
         meta: {
-          ...(baseItem.meta || {}),
-          bookingDate: selection?.selectedDate ? new Date(selection.selectedDate).toISOString() : null,
-          bookingSlot: selection?.selectedSlot?.label || null,
-          durationCount: Number(durationCount || 1),
+          type: normalized,
+          selectedPlan: normalized, // 🔥 IMPORTANT
+          planId: planId || null,
+          spaceType: space?.spaceType || null,
         },
       });
     }
 
-    router.push('/checkout');
+    // 🔥 THEN update state
+    setSelectedPlan(normalized);
+  };
+  const isBaseInCart = () => {
+    if (!baseItem || !Array.isArray(cart)) return false;
+    return cart.some((c) => getItemKey(c) === baseKey || c.id === baseItem.id);
   };
 
-  const setSelectedBooking = useSpaceStore((s) => s.setSelectedBooking);
+  const buildCartPayload = () => {
+    const planId =
+      isResourceBooking
+        ? null
+        : baseItem?.meta?.planId || getPlanId(selectedPlan);
 
+    return {
+      id: baseItem.id,
+      source: baseItem.source || "space",
+      name: baseItem.name || headerTitle,
+      type: baseItem.type || baseItem.source || "space",
+      unitPrice: Number(primaryUnitPrice || 0),
+      qty: Math.max(1, Number(baseItem.qty || 1)),
+      pricing: isPlanBooking
+        ? baseItem?.pricing || {}
+        : isResourceBooking
+          ? resourcePricing
+          : spacePricing,
+      meta: {
+        ...(baseItem.meta || {}),
+        bookingDate: selection?.selectedDate
+          ? new Date(selection.selectedDate).toISOString()
+          : null,
+        bookingSlot: selection?.selectedSlot?.label || null,
+        durationCount: Number(selection?.durationCount || 1),
+        planId,
+        selectedPlan,
+        type: selectedPlan, // 🔥 IMPORTANT
+
+      },
+    };
+  };
+
+  const handleAddToCart = () => {
+    if (!baseItem) {
+      setLocalError("Select a space first.");
+      return;
+    }
+    if (!selection?.selectedDate) {
+      setLocalError("Please select a date from the calendar first.");
+      return;
+    }
+
+    addToCart(buildCartPayload());
+    setLocalError("");
+  };
+
+  const handleBookNow = () => {
+    if (!baseItem) {
+      setLocalError("Select a space first.");
+      return;
+    }
+    if (!selection?.selectedDate) {
+      setLocalError("Please select a date first.");
+      return;
+    }
+
+    const payload = buildCartPayload();
+
+    if (!payload) return;
+
+    if (!isBaseInCart()) {
+      addToCart(payload);
+    }
+
+    router.push("/checkout");
+  };
+
+  const handleRemoveAddon = (item) => {
+    const key = getItemKey(item);
+    removeFromCart?.(key);
+  };
 
   useEffect(() => {
     if (!selection) return;
@@ -309,8 +424,8 @@ export default function BookingCard({
     const toDateKey = (d) => {
       const dt = new Date(d);
       const y = dt.getFullYear();
-      const m = String(dt.getMonth() + 1).padStart(2, '0');
-      const day = String(dt.getDate()).padStart(2, '0');
+      const m = String(dt.getMonth() + 1).padStart(2, "0");
+      const day = String(dt.getDate()).padStart(2, "0");
       return `${y}-${m}-${day}`;
     };
 
@@ -322,42 +437,135 @@ export default function BookingCard({
       endTime: selection?.selectedSlot?.end
         ? new Date(selection.selectedSlot.end).toTimeString().slice(0, 5)
         : null,
-      bookingType: selection.durationType || selectedPlan,
+      bookingType: selectedPlan, // ✅ FIX
       durationCount: selection.durationCount || 1,
       quantity: selection.quantity || 1,
     });
   }, [selection, selectedPlan, setSelectedBooking]);
 
-  const showPlanButtons = ['hourly', 'daily', 'weekly', 'monthly'];
   const bookingDateLabel = selection?.selectedDate
-    ? new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }).format(
-      new Date(selection.selectedDate)
-    )
-    : 'No date selected';
+    ? new Intl.DateTimeFormat("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    }).format(new Date(selection.selectedDate))
+    : "No date selected";
 
   return (
     <div
-      className={`sticky top-24 w-full max-w-[420px] rounded-3xl border border-white/60 bg-white/80 backdrop-blur-xl p-6 shadow-[0_8px_30px_rgb(0,0,0,0.06)] ${className}`}
+      className={`sticky top-24 w-full max-w-[420px] rounded-3xl border border-white/60 bg-white/80 p-6 shadow-[0_8px_30px_rgb(0,0,0,0.06)] backdrop-blur-xl ${className}`}
     >
-      {/* 1. Price Header Box */}
-      <div className="mb-6 flex flex-col justify-center rounded-2xl bg-gradient-to-br from-orange-50 to-orange-100/50 p-5 border border-orange-100/80 shadow-inner">
-        <div className="flex items-baseline gap-1.5">
-          <span className="text-3xl font-extrabold tracking-tight text-slate-900">
-            ₹{Number(unitPrice).toLocaleString('en-IN')}
-          </span>
-          <span className="text-base font-semibold text-slate-500">/ {currentPlan.unit}</span>
+      <div className="mb-6 rounded-2xl border border-orange-100/80 bg-gradient-to-br from-orange-50 to-orange-100/50 p-5 shadow-inner">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <h3
+              className="truncate text-xl font-bold text-slate-900"
+              title={headerTitle}
+            >
+              {headerTitle}
+            </h3>
+
+            {headerSubtitle ? (
+              <p className="text-xs font-semibold uppercase tracking-wider text-orange-600">
+                {headerSubtitle}
+              </p>
+            ) : null}
+          </div>
+
+          <div ref={dropdownRef} className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() => setAddonsOpen((v) => !v)}
+              className="flex items-center gap-2 rounded-full border border-orange-200 bg-white/90 px-3 py-2 text-xs font-bold text-orange-700 transition hover:bg-white"
+            >
+              <span>Add-ons</span>
+              <span className="rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-black text-orange-700">
+                {addonItems.length}
+              </span>
+              <ChevronDown
+                className={`h-4 w-4 transition-transform duration-200 ${addonsOpen ? "rotate-180" : ""
+                  }`}
+              />
+            </button>
+
+            {addonsOpen && (
+              <div className="absolute right-0 z-30 mt-2 w-80 max-w-[92vw] rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl">
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <p className="text-sm font-bold text-slate-900">Selected add-ons</p>
+                  <button
+                    type="button"
+                    onClick={() => setAddonsOpen(false)}
+                    className="text-xs font-semibold text-slate-500 hover:text-slate-700"
+                  >
+                    Close
+                  </button>
+                </div>
+
+                <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
+                  {addonItems.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
+                      No add-ons added yet.
+                    </div>
+                  ) : (
+                    addonItems.map((item) => {
+                      const price = getItemPlanPrice(item, selectedPlan);
+                      const qty = Math.max(1, Number(item.qty || 1));
+                      return (
+                        <div
+                          key={getItemKey(item)}
+                          className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-semibold text-slate-900">
+                              {humanizeLabel(item.name || item.meta?.name || item.type || "Addon")}
+                            </p>
+                            <p className="text-xs text-slate-500">
+                              ₹{Number(price).toLocaleString("en-IN")}
+                              {qty > 1 ? ` × ${qty}` : ""}
+                            </p>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveAddon(item)}
+                            className="rounded-lg p-2 text-slate-400 transition hover:bg-red-50 hover:text-red-600"
+                            aria-label={`Remove ${item.name || "addon"}`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
-        <p className="text-xs font-semibold text-orange-600 mt-1 uppercase tracking-wider">
+
+        <div className="mt-3 flex items-baseline gap-1.5">
+          <span className="text-3xl font-extrabold tracking-tight text-slate-900">
+            ₹{Number(primaryUnitPrice).toLocaleString("en-IN")}
+          </span>
+          <span className="text-base font-semibold text-slate-500">
+            / {currentPlan.unit}
+          </span>
+        </div>
+
+        <p className="mt-1 text-xs font-semibold uppercase tracking-wider text-orange-600">
           + 18% GST Applicable
         </p>
       </div>
 
-      {/* 2. Select Duration (Modern Segmented Control) */}
       <div className="mb-6">
-        <label className="mb-3 block text-sm font-bold text-slate-800">Select Duration</label>
+        <label className="mb-3 block text-sm font-bold text-slate-800">
+          Select Duration
+        </label>
+
         <div className="flex w-full rounded-xl bg-slate-100 p-1 shadow-inner">
           {showPlanButtons.map((planKey) => {
-            if (!effectivePrices.show[planKey]) return null;
+            if (!activePrimaryPricing.show[planKey]) return null;
+
             const label = planKey.charAt(0).toUpperCase() + planKey.slice(1);
             const active = selectedPlan === planKey;
 
@@ -367,8 +575,8 @@ export default function BookingCard({
                 type="button"
                 onClick={() => handleSelectDuration(planKey)}
                 className={`flex-1 rounded-lg py-2 text-sm font-semibold transition-all duration-200 ease-in-out ${active
-                  ? 'bg-white text-orange-600 shadow-sm ring-1 ring-black/5'
-                  : 'text-slate-500 hover:text-slate-700 hover:bg-slate-200/50'
+                  ? "bg-white text-orange-600 shadow-sm ring-1 ring-black/5"
+                  : "text-slate-500 hover:bg-slate-200/50 hover:text-slate-700"
                   }`}
               >
                 {label}
@@ -378,54 +586,62 @@ export default function BookingCard({
         </div>
       </div>
 
-
-
-
-      {/* 5. Bill Summary (Receipt Style) */}
-      <div className="mb-6 rounded-2xl bg-slate-50 p-5 border border-slate-100">
+      <div className="mb-6 rounded-2xl border border-slate-100 bg-slate-50 p-5">
         <div className="space-y-3">
           <div className="flex justify-between text-sm">
-            <span className="text-slate-500 font-medium">Subtotal</span>
-            <span className="font-bold text-slate-700">₹{subtotal.toLocaleString('en-IN')}</span>
+            <span className="font-medium text-slate-500">Subtotal</span>
+            <span className="font-bold text-slate-700">
+              ₹{subtotal.toLocaleString("en-IN")}
+            </span>
           </div>
+
           <div className="flex justify-between text-sm">
-            <span className="text-slate-500 font-medium">GST (18%)</span>
-            <span className="font-bold text-slate-700">₹{gst.toLocaleString('en-IN')}</span>
+            <span className="font-medium text-slate-500">GST (18%)</span>
+            <span className="font-bold text-slate-700">
+              ₹{gstAmount.toLocaleString("en-IN")}
+            </span>
           </div>
         </div>
 
-        {/* Dashed divider */}
-        <div className="my-4 border-t border-dashed border-slate-300"></div>
+        <div className="my-4 border-t border-dashed border-slate-300" />
 
-        <div className="flex justify-between items-center">
-          <span className="text-base font-extrabold text-slate-900">Total Payable</span>
+        <div className="flex items-center justify-between">
+          <span className="text-base font-extrabold text-slate-900">
+            Total Payable
+          </span>
           <span className="text-xl font-extrabold text-orange-600">
-            ₹{total.toLocaleString('en-IN')}
+            ₹{total.toLocaleString("en-IN")}
           </span>
         </div>
       </div>
 
-      {/* Error Message */}
       {localError && (
-        <div className="mb-5 rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-600 border border-red-100 flex items-center gap-2 animate-in fade-in slide-in-from-top-2">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5 flex-shrink-0">
-            <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-5a.75.75 0 01.75.75v4.5a.75.75 0 01-1.5 0v-4.5A.75.75 0 0110 5zm0 10a1 1 0 100-2 1 1 0 000 2z" clipRule="evenodd" />
+        <div className="mb-5 flex items-center gap-2 rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm font-semibold text-red-600">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 20 20"
+            fill="currentColor"
+            className="h-5 w-5 flex-shrink-0"
+          >
+            <path
+              fillRule="evenodd"
+              d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-5a.75.75 0 01.75.75v4.5a.75.75 0 01-1.5 0v-4.5A.75.75 0 0110 5zm0 10a1 1 0 100-2 1 1 0 000 2z"
+              clipRule="evenodd"
+            />
           </svg>
           {localError}
         </div>
       )}
 
-      {/* 6. Action Buttons */}
-      <div className="flex flex-col gap-3 mt-auto">
+      <div className="mt-auto flex flex-col gap-3">
         <button
-          type="button"
           onClick={handleBookNow}
           className="w-full rounded-xl bg-gradient-to-r from-orange-500 to-orange-600 py-3.5 text-base font-bold text-white shadow-[0_4px_14px_0_rgba(249,115,22,0.39)] transition-all hover:from-orange-600 hover:to-orange-700 hover:shadow-[0_6px_20px_rgba(249,115,22,0.23)] active:scale-[0.98]"
         >
           Book Now
         </button>
+
         <button
-          type="button"
           onClick={handleAddToCart}
           className="w-full rounded-xl border-2 border-slate-200 bg-transparent py-3 text-base font-bold text-slate-700 transition-all hover:border-slate-300 hover:bg-slate-50 active:scale-[0.98]"
         >
@@ -433,86 +649,25 @@ export default function BookingCard({
         </button>
       </div>
 
-      {/* 4. Side-by-Side Counters */}
-      <div className="grid grid-cols-2 gap-4 mb-6 mt-8">
-        {/* Duration Count */}
-        <div>
-          <label className="mb-2 block text-sm font-bold text-slate-800">Count</label>
-          <div className="flex h-12 items-center justify-between rounded-xl border border-slate-200 bg-white p-1 shadow-sm focus-within:border-orange-500 focus-within:ring-1 focus-within:ring-orange-500 transition-all">
-            <button
-              type="button"
-              onClick={() => setDurationCount(Math.max(1, Number(durationCount) - 1))}
-              className="flex h-full w-10 items-center justify-center rounded-lg text-lg font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors"
-            >
-              −
-            </button>
-            <input
-              type="number"
-              min={1}
-              value={durationCount}
-              onChange={(e) => setDurationCount(Math.max(1, parseInt(e.target.value, 10) || 1))}
-              className="w-full bg-transparent text-center text-base font-bold text-slate-900 outline-none"
-            />
-            <button
-              type="button"
-              onClick={() => setDurationCount((v) => Number(v) + 1)}
-              className="flex h-full w-10 items-center justify-center rounded-lg text-lg font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors"
-            >
-              +
-            </button>
-          </div>
-        </div>
-
-        {/* Quantity */}
-        <div>
-          <label className="mb-2 block text-sm font-bold text-slate-800">Quantity</label>
-          <div className="flex h-12 items-center justify-between rounded-xl border border-slate-200 bg-white p-1 shadow-sm focus-within:border-orange-500 focus-within:ring-1 focus-within:ring-orange-500 transition-all">
-            <button
-              type="button"
-              onClick={() => handleQuantityChange(-1)}
-              disabled={quantity <= 1}
-              className="flex h-full w-10 items-center justify-center rounded-lg text-lg font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-slate-600"
-            >
-              −
-            </button>
-            <input
-              type="number"
-              min={1}
-              value={quantity}
-              onChange={(e) => onQuantityInput(e.target.value)}
-              className="w-full bg-transparent text-center text-base font-bold text-slate-900 outline-none"
-            />
-            <button
-              type="button"
-              onClick={() => handleQuantityChange(1)}
-              className="flex h-full w-10 items-center justify-center rounded-lg text-lg font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors"
-            >
-              +
-            </button>
-          </div>
-        </div>
-      </div>
-
-
-      {/* 3. Booking Info Summary */}
-      <div className="mb-6 space-y-3 rounded-2xl border border-slate-100 bg-slate-50 p-4">
-        <div className="flex justify-between items-center text-sm">
-          <span className="text-slate-500 font-medium">Date</span>
+      <div className="mb-6 mt-6 space-y-3 rounded-2xl border border-slate-100 bg-slate-50 p-4">
+        <div className="flex items-center justify-between text-sm">
+          <span className="font-medium text-slate-500">Date</span>
           <span className="font-bold text-slate-900">{bookingDateLabel}</span>
         </div>
-        <div className="flex justify-between items-center text-sm">
-          <span className="text-slate-500 font-medium">Slot</span>
+        <div className="flex items-center justify-between text-sm">
+          <span className="font-medium text-slate-500">Slot</span>
           <span className="font-bold text-slate-900">
-            {selection?.selectedSlot?.label || 'Not selected'}
+            {selection?.selectedSlot?.label || "Not selected"}
           </span>
         </div>
-        <div className="flex justify-between items-center text-sm">
-          <span className="text-slate-500 font-medium">Space</span>
-          <span className="font-bold text-slate-900 truncate max-w-[160px] text-right">
-            {space?.name || propSpaceName || 'Workspace'}
+        <div className="flex items-center justify-between text-sm">
+          <span className="font-medium text-slate-500">Selected</span>
+          <span className="max-w-[160px] truncate text-right font-bold text-slate-900">
+            {headerTitle}
           </span>
         </div>
       </div>
     </div>
+
   );
 }

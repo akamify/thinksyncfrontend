@@ -170,7 +170,7 @@ export default function AdminRegistrationForm() {
             <p className="text-center text-sm font-semibold text-slate-400 mt-4">
               Already have an account?{" "}
               <a
-                href="/admin/login"
+                href="/admin-login"
                 className="text-slate-900 hover:text-orange-600 font-bold underline underline-offset-4 decoration-slate-300 hover:decoration-orange-600 transition-all"
               >
                 Sign in

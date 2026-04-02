@@ -1,69 +1,32 @@
-// components/AdminUserLogin.jsx
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import { sendOtp, getAccessToken, getKycConfigAndStatus, getUserProfile } from "../../lib/api"; // adjust path
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { sendOtp } from "../../lib/api";
 
-export default function AdminUserLogin() {
+
+const FeatureTag = ({ text }) => (
+  <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-medium text-white/90 backdrop-blur-xl transition-all hover:bg-white/10 hover:border-orange-500/30">
+    <div className="flex h-5 w-5 items-center justify-center rounded-full bg-orange-500/20 text-orange-400">
+      <svg className="h-3 w-3" fill="currentColor" viewBox="0 0 20 20">
+        <path
+          fillRule="evenodd"
+          d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+          clipRule="evenodd"
+        />
+      </svg>
+    </div>
+    {text}
+  </div>
+);
+
+export default function UserLogin() {
   const router = useRouter();
-  const searchParams = useSearchParams();
 
   const [identifier, setIdentifier] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [message, setMessage] = useState(null);
-
-  // Auto-redirect on mount if token exists and no "intent" query param
-  useEffect(() => {
-    async function checkAndRedirect() {
-      try {
-        const intent = searchParams?.get?.("intent");
-        if (intent) return; // allow verify/OTP flows when intent is present
-
-        const token = getAccessToken();
-        if (!token) return;
-
-        // try call to get role info; prefer kyc/status endpoint if available
-        let info = null;
-        try {
-          info = await getKycConfigAndStatus();
-        } catch (e) {
-          // fallback to user profile if kyc/status not available
-          try {
-            info = await getUserProfile();
-          } catch (e2) {
-            // can't determine role -> don't redirect
-            return;
-          }
-        }
-
-        const role = (info && (info.role || info.data?.role)) ? String(info.role || info.data?.role).toLowerCase() : null;
-        const customRoles = info?.customRoles || info?.data?.customRoles || [];
-
-        const hasCustomRoles = Array.isArray(customRoles) && customRoles.length > 0;
-
-        if (role === "pending_admin") {
-          router.replace("/kyc");
-          return;
-        }
-        if (role === "admin" || role === "super_admin" || hasCustomRoles) {
-          router.replace("/admin");
-          return;
-        }
-
-        // default non-admin user -> external landing page
-        // use full-location replace for external origin
-        window.location.replace("http://localhost:4028/landing-page");
-      } catch (err) {
-        // silent fail — don't block page on errors
-        // console.warn("auto-redirect check failed:", err);
-      }
-    }
-
-    checkAndRedirect();
-    // re-run when query string changes
-  }, [searchParams?.toString?.(), router]);
 
   const onSubmit = async (e) => {
     e.preventDefault();
@@ -72,29 +35,15 @@ export default function AdminUserLogin() {
 
     const trimmed = identifier.trim();
     if (!trimmed) {
-      setError("Please enter an email address or phone number.");
+      setError("Please enter your email address or phone number.");
       return;
     }
 
     setLoading(true);
     try {
-      // sendOtp should return an object with `role` (backend must provide)
-      // Accept both shapes: axios-like { data: {...} } or direct data
-      const res = await sendOtp({ identifier: trimmed });
-      const data = res?.data ? res.data : res;
-      const role = data?.role ? String(data.role).toLowerCase() : null;
+      await sendOtp({ identifier: trimmed });
 
       setMessage("OTP has been sent. Please check your email or SMS.");
-
-      if (role === "pending_admin" || role === "admin" || role === "super_admin") {
-        if (role === "pending_admin") {
-          setMessage("OTP sent. Your admin access is pending — after verification you may be redirected to complete KYC.");
-        }
-        router.push(`/verify?identifier=${encodeURIComponent(trimmed)}&intent=login`);
-        return;
-      }
-
-      // treat everything else as normal user
       router.push(`/user-verification?identifier=${encodeURIComponent(trimmed)}`);
     } catch (err) {
       const serverMessage = err?.response?.data?.message || err?.message;
@@ -105,45 +54,159 @@ export default function AdminUserLogin() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
-      <div className="w-full max-w-md bg-white rounded-xl shadow-lg p-6">
-        <div className="border rounded-b-lg p-6 bg-white">
-          <h1 className="text-3xl font-bold text-center text-gray-800 mb-6">Login</h1>
+    <div className="min-h-screen bg-[#F8FAFC] font-sans antialiased selection:bg-orange-100 selection:text-orange-900">
+      <div className="flex min-h-screen flex-col lg:flex-row">
+        <div className="relative hidden w-full lg:flex lg:w-1/2 xl:w-[60%] flex-col justify-between overflow-hidden p-10">
+          <div
+            className="absolute inset-0 bg-cover bg-center transition-transform duration-[30s] ease-linear scale-110 motion-safe:animate-[pulse_10s_infinite]"
+            style={{
+              backgroundImage:
+                "url('https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1600&q=80')",
+            }}
+          />
+          <div className="absolute inset-0 bg-[#0B1B3D]/90 mix-blend-multiply" />
+          <div className="absolute inset-0 bg-gradient-to-tr from-[#0B1B3D] via-transparent to-orange-500/20" />
 
-          <form onSubmit={onSubmit}>
-            <div className="mb-4">
-              <label htmlFor="identifier" className="block text-gray-700 font-medium mb-2">
-                Email or Phone Number
-              </label>
-              <input
-                id="identifier"
-                name="identifier"
-                type="text"
-                value={identifier}
-                onChange={(e) => setIdentifier(e.target.value)}
-                placeholder="example@email.com or +911234567890"
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                aria-label="Email or phone number"
-                required
-              />
+          <div className="relative z-10">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-xl bg-white p-2 shadow-lg">
+                <img src="/favicon.png" alt="Logo" className="h-full w-full object-contain" />
+              </div>
+              <span className="text-xl font-bold tracking-tight text-white">ThinkSync</span>
             </div>
 
-            {error && <p className="text-red-600 text-center mb-4">{error}</p>}
-            {message && <p className="text-green-600 text-center mb-4">{message}</p>}
+            <div className="mt-12 max-w-2xl">
+              <div className="inline-flex items-center gap-2 rounded-full border border-orange-500/30 bg-orange-500/10 px-3 py-1 text-xs font-bold uppercase tracking-widest text-orange-400 backdrop-blur-md mb-8">
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-orange-500"></span>
+                </span>
+                Enterprise Grade
+              </div>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-lg transition disabled:opacity-60"
-              aria-busy={loading}
-            >
-              {loading ? "Sending..." : "Send OTP"}
-            </button>
-          </form>
+              <h1 className="text-5xl font-extrabold leading-[1.1] text-white xl:text-7xl">
+                The future of <br />
+                <span className="bg-gradient-to-r from-orange-400 via-orange-300 to-orange-500 bg-clip-text text-transparent">
+                  workspace management.
+                </span>
+              </h1>
 
-          <p className="mt-4 text-center text-sm text-gray-600">
-            We'll send you an OTP to login or register.
-          </p>
+              <p className="mt-8 text-lg leading-relaxed text-slate-300/90 max-w-lg">
+                Automate bookings, manage community growth, and scale your flexible workspace with our all-in-one white-label solution.
+              </p>
+
+              <div className="mt-12 flex flex-wrap gap-4">
+                <FeatureTag text="Real-time Analytics" />
+                <FeatureTag text="Global Scale" />
+                <FeatureTag text="Smart Automation" />
+              </div>
+            </div>
+          </div>
+
+          <div className="relative z-10 flex items-center gap-6 text-sm font-medium text-slate-400">
+            <span>© 2026 ThinkSyncSpace</span>
+            <div className="h-1 w-1 rounded-full bg-slate-600" />
+            <span>v2.4.0</span>
+          </div>
+        </div>
+
+        <div className="flex w-full flex-1 flex-col items-center justify-center bg-white px-6 py-12 lg:px-20 xl:w-[40%]">
+          <div className="w-full max-w-md space-y-10">
+            <div className="text-center lg:text-left">
+              <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-50 text-orange-600 mb-6 lg:hidden">
+                <img src="/favicon.png" alt="Logo" className="h-8 w-8" />
+              </div>
+              <h2 className="text-4xl font-bold tracking-tight text-slate-900">
+                Welcome back
+              </h2>
+              <p className="mt-3 text-slate-500">
+                Log in to continue.
+              </p>
+            </div>
+
+            <form onSubmit={onSubmit} className="space-y-6">
+              <div className="space-y-2">
+                <label className="text-sm font-semibold text-slate-700 ml-1">
+                  Email or Phone Number
+                </label>
+                <input
+                  type="text"
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
+                  placeholder="e.g. alex@workspace.com"
+                  className="w-full rounded-2xl border border-slate-200 bg-slate-50/50 px-5 py-4 text-slate-900 transition-all focus:border-orange-500 focus:bg-white focus:ring-4 focus:ring-orange-500/5 placeholder:text-slate-400"
+                />
+              </div>
+
+              {error && (
+                <div className="flex items-center gap-3 rounded-2xl bg-red-50 p-4 text-sm text-red-700 border border-red-100">
+                  <svg className="h-5 w-5 shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                    <path
+                      fillRule="evenodd"
+                      d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z"
+                      clipRule="evenodd"
+                    />
+                  </svg>
+                  {error}
+                </div>
+              )}
+
+              {message && (
+                <div className="flex items-center gap-3 rounded-2xl bg-emerald-50 p-4 text-sm text-emerald-700 border border-emerald-100">
+                  <svg className="h-5 w-5 shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                    <path
+                      fillRule="evenodd"
+                      d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                      clipRule="evenodd"
+                    />
+                  </svg>
+                  {message}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="group relative w-full overflow-hidden rounded-2xl bg-[#0B1B3D] px-8 py-4 font-bold text-white transition-all hover:bg-[#152952] active:scale-[0.99] disabled:opacity-70 disabled:cursor-not-allowed shadow-xl shadow-blue-900/10"
+              >
+                <div className="relative z-10 flex items-center justify-center gap-2">
+                  {loading ? (
+                    <div className="h-5 w-5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                  ) : (
+                    <>
+                      <span>Continue to Verification</span>
+                      <svg
+                        className="h-4 w-4 transition-transform group-hover:translate-x-1"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M14 5l7 7m0 0l-7 7m7-7H3"
+                        />
+                      </svg>
+                    </>
+                  )}
+                </div>
+              </button>
+            </form>
+
+         
+
+            <p className="text-center text-sm text-slate-500 pt-4">
+              Protected by Enterprise Shield. <br className="sm:hidden" />
+              <a href="#" className="font-semibold text-orange-600 hover:text-orange-700 transition-colors">
+                Terms
+              </a>{" "}
+              &{" "}
+              <a href="#" className="font-semibold text-orange-600 hover:text-orange-700 transition-colors">
+                Privacy
+              </a>
+            </p>
+          </div>
         </div>
       </div>
     </div>

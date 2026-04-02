@@ -19,12 +19,12 @@ export default function AdminVerifyOtp() {
   // interfere with the fresh OTP/login flow.
   useEffect(() => {
     clearAccessToken();
-  }, []);
+  }, []); 
 
   // Ensure identifier is present — otherwise send back to login.
   useEffect(() => {
     if (!identifierFromUrl) {
-      router.replace("/admin/login");
+      router.replace("/admin-login");
     } else {
       setIdentifier(identifierFromUrl);
     }
@@ -71,7 +71,7 @@ export default function AdminVerifyOtp() {
         router.push("/kyc");
       } else {
         // final success — go to admin dashboard
-        router.push("/admin");
+        router.push("http://localhost:3000/admin");
       }
     } catch (err) {
       setError(err?.message || "OTP is invalid or expired.");

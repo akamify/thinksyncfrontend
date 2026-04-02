@@ -5,19 +5,15 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { getAccessToken, getKycConfigAndStatus } from "../lib/api";
 
 
+
+
 export const useRedirectIfLoggedIn = () => {
   const router = useRouter();
-  const searchParams = useSearchParams();
 
   useEffect(() => {
     async function check() {
       const token = getAccessToken();
       if (!token) return;
-
-      // If the URL contains an auth intent, do not auto-redirect.
-      // This lets fresh verify/otp flows work even if a token exists in storage.
-      const intent = searchParams?.get?.("intent");
-      if (intent) return;
 
       try {
         const { role, customRoles } = await getKycConfigAndStatus();
@@ -30,20 +26,18 @@ export const useRedirectIfLoggedIn = () => {
         }
 
         if (role === "admin" || role === "super_admin" || hasCustomRoles) {
-          router.replace("/admin");
+          router.replace("http://localhost:3000/admin");
           return;
         }
 
-        // not an admin-like role -> let login continue (or redirect to /)
-      } catch (err) {
-        // If token invalid or API fails, send user to login (clearing bad state handled elsewhere).
+        // admin OR manager
+      } catch {
         router.replace("/login");
       }
     }
 
     check();
-    // watch searchParams string so effect re-runs when query changes
-  }, [router, searchParams?.toString?.()]);
+  }, [router]);
 };
 
 
@@ -65,7 +59,7 @@ export const useRequireIdentifier = (identifier) => {
           }
 
           if (role === "admin" || role === "super_admin" || hasCustomRoles) {
-            router.replace("/admin");
+            router.replace("http://localhost:3000/admin");
             return;
           }
 

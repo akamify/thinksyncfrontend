@@ -1,9 +1,9 @@
-// app/(or components)/UserVerifyOtp.jsx
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { verifyUserOtp, setAccessToken, getUserProfile, clearAccessToken } from "../../lib/api";
+import { verifyUserOtp, setAccessToken, sendOtp } from "../../lib/api";
+import { useAuth } from "../../context/AuthContext";
 
 export default function UserVerifyOtp() {
   const router = useRouter();
@@ -13,71 +13,131 @@ export default function UserVerifyOtp() {
   const [identifier, setIdentifier] = useState(identifierFromUrl || "");
   const [otp, setOtp] = useState("");
   const [loading, setLoading] = useState(false);
+  const [resendLoading, setResendLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [message, setMessage] = useState(null);
+  const [resendCooldown, setResendCooldown] = useState(0);
 
-  // Clear any old token so fresh login flow works
-  useEffect(() => {
-    clearAccessToken();
-  }, []);
+  const { setAuthData } = useAuth();
+  const timerRef = useRef(null);
 
-  // Ensure identifier is present — otherwise send back to login.
   useEffect(() => {
     if (!identifierFromUrl) {
-      // user login route (adjust if you want a different route)
       router.replace("/login");
-    } else {
-      setIdentifier(identifierFromUrl);
+      return;
     }
+    setIdentifier(identifierFromUrl);
   }, [identifierFromUrl, router]);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+
+    timerRef.current = setTimeout(() => {
+      setResendCooldown((prev) => prev - 1);
+    }, 1000);
+
+    return () => clearTimeout(timerRef.current);
+  }, [resendCooldown]);
 
   const handleVerify = async (e) => {
     e.preventDefault();
     setError(null);
+    setMessage(null);
 
-    if (!identifier || !otp.trim()) {
+    const cleanedIdentifier = identifier.trim();
+    const cleanedOtp = otp.trim();
+
+    if (!cleanedIdentifier || !cleanedOtp) {
       setError("Please enter the OTP.");
       return;
     }
 
     setLoading(true);
     try {
-      // verifyUserOtp expects only { identifier, otp }
-      const res = await verifyUserOtp(identifier, otp.trim());
+      const res = await verifyUserOtp(cleanedIdentifier, cleanedOtp);
+
       const accessToken = res?.accessToken ?? res?.token;
       const user = res?.user ?? res;
 
-      if (!accessToken) throw new Error("No access token received.");
-
-      // save token (localStorage) so subsequent requests work
-      setAccessToken(accessToken);
-
-      // optionally fetch profile (no admin checks here)
-      try {
-        await getUserProfile();
-      } catch (profileErr) {
-        // ignore profile fetch errors for redirect flow
-        // console.warn("profile fetch failed:", profileErr);
+      if (!accessToken) {
+        throw new Error("No access token received.");
       }
 
-      // final success — redirect user to listing-grid
-      router.push("/listings-grid");
+      setAccessToken(accessToken);
+
+      const role = String(user?.role || "user").toLowerCase();
+
+      setAuthData({
+        role,
+        status: user?.status || "verified",
+        user: {
+          _id: user?._id,
+          username: user?.username,
+          email: user?.email,
+          phoneNumber: user?.phoneNumber,
+        },
+      });
+
+      if (role === "pending_admin") {
+        router.replace("/kyc");
+      } else if (role === "admin") {
+        router.replace("http://localhost:3000/admin/");
+      } else {
+        router.replace("/");
+      }
     } catch (err) {
       setError(
-        err?.response?.data?.message || err?.message || "OTP is invalid or expired."
+        err?.response?.data?.message ||
+        err?.message ||
+        "OTP is invalid or expired."
       );
     } finally {
       setLoading(false);
     }
   };
 
+  const handleResendOtp = async () => {
+    setError(null);
+    setMessage(null);
+
+    const cleanedIdentifier = identifier.trim();
+    if (!cleanedIdentifier) {
+      setError("Identifier is missing.");
+      return;
+    }
+
+    if (resendCooldown > 0) return;
+
+    setResendLoading(true);
+    try {
+      await sendOtp({ identifier: cleanedIdentifier });
+
+      setOtp("");
+      setMessage("OTP has been resent successfully.");
+      setResendCooldown(30);
+    } catch (err) {
+      setError(
+        err?.response?.data?.message ||
+        err?.message ||
+        "Could not resend OTP. Please try again."
+      );
+    } finally {
+      setResendLoading(false);
+    }
+  };
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
       <div className="w-full max-w-md bg-white rounded-xl shadow-lg p-8">
-        <h1 className="text-3xl font-bold text-center text-gray-800 mb-8">Verify OTP</h1>
+        <h1 className="text-3xl font-bold text-center text-gray-800 mb-8">
+          Verify OTP
+        </h1>
 
         <form onSubmit={handleVerify}>
           <div className="mb-6">
-            <label className="block text-gray-700 font-medium mb-2">Identifier</label>
+            <label className="block text-gray-700 font-medium mb-2">
+              Identifier
+            </label>
             <input
               type="text"
               value={identifier}
@@ -88,8 +148,10 @@ export default function UserVerifyOtp() {
             />
           </div>
 
-          <div className="mb-6">
-            <label className="block text-gray-700 font-medium mb-2">6-digit OTP</label>
+          <div className="mb-3">
+            <label className="block text-gray-700 font-medium mb-2">
+              6-digit OTP
+            </label>
             <input
               type="text"
               value={otp}
@@ -101,7 +163,31 @@ export default function UserVerifyOtp() {
             />
           </div>
 
+          <div className="mb-6 flex items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={handleResendOtp}
+              disabled={resendLoading || resendCooldown > 0}
+              className="text-sm font-semibold text-blue-600 hover:text-blue-700 disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {resendLoading
+                ? "Resending..."
+                : resendCooldown > 0
+                  ? `Resend OTP in ${resendCooldown}s`
+                  : "Resend OTP"}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => router.replace("/login")}
+              className="text-sm text-gray-500 hover:text-gray-700"
+            >
+              Change number
+            </button>
+          </div>
+
           {error && <p className="text-red-600 text-center mb-4">{error}</p>}
+          {message && <p className="text-green-600 text-center mb-4">{message}</p>}
 
           <button
             type="submit"
@@ -112,7 +198,9 @@ export default function UserVerifyOtp() {
           </button>
         </form>
 
-        <p className="mt-6 text-center text-sm text-gray-500">Didn't receive the OTP? Go back to the login page and request again.</p>
+        <p className="mt-6 text-center text-sm text-gray-500">
+          Didn't receive the OTP? You can resend it from here.
+        </p>
       </div>
     </div>
   );

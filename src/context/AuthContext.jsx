@@ -1,8 +1,13 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState } from "react";
-import { getAccessToken, getKycConfigAndStatus, getUserProfile } from "../lib/api";
-
+import {
+  getAccessToken,
+  getKycConfigAndStatus,
+  getUserProfile,
+  setAccessToken,
+  clearAccessToken,
+} from "../lib/api";
 
 const AuthContext = createContext(null);
 
@@ -12,6 +17,7 @@ export const AuthProvider = ({ children }) => {
     role: null,
     status: null,
     customRoles: [],
+    user: null,
   });
 
   useEffect(() => {
@@ -30,8 +36,6 @@ export const AuthProvider = ({ children }) => {
           return;
         }
 
-        // const res = await getKycConfigAndStatus();
-
         const [kycRes, userRes] = await Promise.all([
           getKycConfigAndStatus(),
           getUserProfile(),
@@ -45,10 +49,10 @@ export const AuthProvider = ({ children }) => {
           status: kycRes?.status || null,
           customRoles: kycRes?.customRoles || [],
           user: {
-            _id: u?._id,                 // 🔥 important
-            username: u?.username,       // 🔥 correct field
+            _id: u?._id,
+            username: u?.username,
             email: u?.email,
-            phoneNumber: u?.phoneNumber, // 🔥 correct field
+            phoneNumber: u?.phoneNumber,
           },
         });
       } catch (err) {
@@ -65,7 +69,50 @@ export const AuthProvider = ({ children }) => {
     init();
   }, []);
 
-  return <AuthContext.Provider value={auth}>{children}</AuthContext.Provider>;
+  const setAuthData = ({ role, status, customRoles = [], user = null }) => {
+    setAuth((prev) => ({
+      ...prev,
+      loading: false,
+      role: role ? String(role).toLowerCase() : null,
+      status: status || null,
+      customRoles,
+      user,
+    }));
+  };
+
+  const updateUser = (user) => {
+    setAuth((prev) => ({
+      ...prev,
+      user: user || null,
+    }));
+  };
+
+  const logout = () => {
+    clearAccessToken?.();
+    localStorage.removeItem("accessToken");
+    localStorage.removeItem("refreshToken");
+    localStorage.removeItem("user");
+    setAuth({
+      loading: false,
+      role: null,
+      status: null,
+      customRoles: [],
+      user: null,
+    });
+  };
+
+  return (
+    <AuthContext.Provider
+      value={{
+        ...auth,
+        setAuthData,
+        updateUser,
+        logout,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
 };
 
 export const useAuth = () => useContext(AuthContext);

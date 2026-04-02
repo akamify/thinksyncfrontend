@@ -1,6 +1,5 @@
 import "../styles/index.css";
 import Providers from "./providers";
-import CartDrawerWrapper from "./space/components/CartDrawerWrapper";
 import { AuthProvider } from "@/context/AuthContext";
 import Script from "next/script"; // ✅ Import this
 
@@ -23,7 +22,6 @@ export default function RootLayout({ children }) {
       <body>
         <Providers>
           <AuthProvider>{children}</AuthProvider>
-          <CartDrawerWrapper />
         </Providers>
 
         <Script

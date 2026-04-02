@@ -40,6 +40,10 @@ export default function ListingDetailsInteractive({ slug }) {
     <div className="mx-auto max-w-9xl px-4 py-8 md:px-6 lg:px-8">
       <div className="grid gap-8 lg:grid-cols-[1fr,400px]">
 
+        <button className="flex absolute right-12
+         top-24">Mode 1 </button>
+
+
         {/* LEFT SIDE */}
         <div className="space-y-12">
           <ImageGallery />
@@ -54,10 +58,11 @@ export default function ListingDetailsInteractive({ slug }) {
             onSelectionChange={setSelection} // ✅ CRITICAL
           />
 
+          <PricingTable />
+
           <Shop />
 
 
-          <PricingTable />
 
 
           <ReviewsSection />
