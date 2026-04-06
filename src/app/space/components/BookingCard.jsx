@@ -104,9 +104,6 @@ export default function BookingCard({
   const [addonsOpen, setAddonsOpen] = useState(false);
   const dropdownRef = useRef(null);
 
-
-
-
   const { data: fetchedSpace } = useQuery({
     queryKey: ["space", slug],
     queryFn: ({ queryKey }) => fetchSpaceBySlug(queryKey[1]),
@@ -133,16 +130,8 @@ export default function BookingCard({
 
   const space = selectedSpace || fetchedSpace || null;
 
-  useEffect(() => {
-    if (!space) return;
-
-    // agar baseItem already set hai to skip karo
-    if (baseItem) return;
-
-    // default daily select karo
-    handleSelectDuration("daily");
-
-  }, [space]);
+  const isHourlyMode = selection?.mode === "Time Slots";
+  const isRangeMode = selection?.mode === "Date Range";
 
   const isPlanBooking = baseItem?.source === "plan";
   const isResourceBooking =
@@ -234,8 +223,8 @@ export default function BookingCard({
       return humanizeLabel(baseItem?.name || baseItem?.type || "Resource");
     }
 
-    return humanizeLabel(space?.spaceType || "Workspace");
-  }, [isPlanBooking, isResourceBooking, baseItem, space?.spaceType]);
+    return humanizeLabel(space?.spaceType || propSpaceName || "Workspace");
+  }, [isPlanBooking, isResourceBooking, baseItem, space?.spaceType, propSpaceName]);
 
   const headerSubtitle = useMemo(() => {
     if (isResourceBooking) {
@@ -306,6 +295,10 @@ export default function BookingCard({
     ? []
     : ["hourly", "daily", "weekly", "monthly"];
 
+  const selectedSlots = selection?.selectedSlots || [];
+  const firstSlot = selection?.selectedSlot || selectedSlots[0] || null;
+  const lastSlot = selectedSlots[selectedSlots.length - 1] || firstSlot;
+
   const handleSelectDuration = (planKey) => {
     setLocalError("");
 
@@ -314,42 +307,65 @@ export default function BookingCard({
 
     clearSelectedBooking?.();
 
-    // 🔥 USE SAME VARIABLE (NOT selectedPlan)
     const planId = getPlanId(normalized);
     const currentPrice = Number(spacePricing[normalized] || 0);
 
-    // 🔥 FIRST set baseItem with correct value
     if (!isResourceBooking && !isPlanBooking && space) {
       setBaseItem({
         id: space._id || space.id,
         source: "space",
-        name: humanizeLabel(space?.spaceType || "Workspace"),
+        name: humanizeLabel(space?.spaceType || propSpaceName || "Workspace"),
         type: "space",
         unitPrice: currentPrice,
         qty: 1,
         pricing: spacePricing,
         meta: {
           type: normalized,
-          selectedPlan: normalized, // 🔥 IMPORTANT
+          selectedPlan: normalized,
           planId: planId || null,
           spaceType: space?.spaceType || null,
         },
       });
     }
 
-    // 🔥 THEN update state
     setSelectedPlan(normalized);
   };
+
+  useEffect(() => {
+    if (!space) return;
+
+    if (baseItem) return;
+
+    handleSelectDuration(isHourlyMode ? "hourly" : "daily");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [space, isHourlyMode]);
+
+  useEffect(() => {
+    if (isHourlyMode) {
+      setSelectedPlan("hourly");
+      return;
+    }
+
+    if (isRangeMode) {
+      setSelectedPlan("daily");
+    }
+  }, [isHourlyMode, isRangeMode]);
+
   const isBaseInCart = () => {
     if (!baseItem || !Array.isArray(cart)) return false;
     return cart.some((c) => getItemKey(c) === baseKey || c.id === baseItem.id);
   };
 
   const buildCartPayload = () => {
-    const planId =
-      isResourceBooking
-        ? null
-        : baseItem?.meta?.planId || getPlanId(selectedPlan);
+    const bookingType = isHourlyMode ? "hourly" : normalizePlan(selectedPlan);
+    const planId = isResourceBooking ? null : baseItem?.meta?.planId || getPlanId(bookingType);
+
+    const slotSegments = (selection?.selectedSlots || []).map((slot) => ({
+      id: slot.id,
+      label: slot.label,
+      start: slot.start ? new Date(slot.start).toISOString() : null,
+      end: slot.end ? new Date(slot.end).toISOString() : null,
+    }));
 
     return {
       id: baseItem.id,
@@ -358,31 +374,34 @@ export default function BookingCard({
       type: baseItem.type || baseItem.source || "space",
       unitPrice: Number(primaryUnitPrice || 0),
       qty: Math.max(1, Number(baseItem.qty || 1)),
-      pricing: isPlanBooking
-        ? baseItem?.pricing || {}
-        : isResourceBooking
-          ? resourcePricing
-          : spacePricing,
+      pricing: isPlanBooking ? baseItem?.pricing || {} : isResourceBooking ? resourcePricing : spacePricing,
       meta: {
         ...(baseItem.meta || {}),
-        bookingDate: selection?.selectedDate
-          ? new Date(selection.selectedDate).toISOString()
-          : null,
-        bookingSlot: selection?.selectedSlot?.label || null,
+        bookingType,
+        bookingDate: selection?.selectedDate ? new Date(selection.selectedDate).toISOString() : null,
+        bookingSlot: firstSlot?.label || null,
+        startDateTime: firstSlot?.start ? new Date(firstSlot.start).toISOString() : null,
+        endDateTime: lastSlot?.end ? new Date(lastSlot.end).toISOString() : null,
+        selectedSlots: slotSegments,
         durationCount: Number(selection?.durationCount || 1),
+        selectedSlotCount: Number(selection?.selectedSlotCount || selectedSlots.length || 0),
         planId,
-        selectedPlan,
-        type: selectedPlan, // 🔥 IMPORTANT
-
+        selectedPlan: bookingType,
+        type: bookingType,
       },
     };
   };
-
   const handleAddToCart = () => {
     if (!baseItem) {
       setLocalError("Select a space first.");
       return;
     }
+
+    if (isHourlyMode && selectedSlots.length === 0) {
+      setLocalError("Please select hourly slots first.");
+      return;
+    }
+
     if (!selection?.selectedDate) {
       setLocalError("Please select a date from the calendar first.");
       return;
@@ -397,13 +416,18 @@ export default function BookingCard({
       setLocalError("Select a space first.");
       return;
     }
+
+    if (isHourlyMode && selectedSlots.length === 0) {
+      setLocalError("Please select hourly slots first.");
+      return;
+    }
+
     if (!selection?.selectedDate) {
       setLocalError("Please select a date first.");
       return;
     }
 
     const payload = buildCartPayload();
-
     if (!payload) return;
 
     if (!isBaseInCart()) {
@@ -418,6 +442,8 @@ export default function BookingCard({
     removeFromCart?.(key);
   };
 
+
+  
   useEffect(() => {
     if (!selection) return;
 
@@ -429,19 +455,27 @@ export default function BookingCard({
       return `${y}-${m}-${day}`;
     };
 
+    const bookingType = isHourlyMode ? "hourly" : normalizePlan(selectedPlan);
+
     setSelectedBooking({
       date: selection.selectedDate ? toDateKey(selection.selectedDate) : null,
-      startTime: selection?.selectedSlot?.start
-        ? new Date(selection.selectedSlot.start).toTimeString().slice(0, 5)
-        : null,
-      endTime: selection?.selectedSlot?.end
-        ? new Date(selection.selectedSlot.end).toTimeString().slice(0, 5)
-        : null,
-      bookingType: selectedPlan, // ✅ FIX
-      durationCount: selection.durationCount || 1,
-      quantity: selection.quantity || 1,
+      startTime: firstSlot?.start ? new Date(firstSlot.start).toTimeString().slice(0, 5) : null,
+      endTime: lastSlot?.end ? new Date(lastSlot.end).toTimeString().slice(0, 5) : null,
+      bookingType,
+      durationCount: Number(selection.durationCount || 1),
+      quantity: 1,
+      resourceId: selection?.resourceId || null,
+      spaceId: selection?.spaceId || null,
+      selectedSlots: (selection?.selectedSlots || []).map((slot) => ({
+        id: slot.id,
+        label: slot.label,
+        start: slot.start ? new Date(slot.start).toISOString() : null,
+        end: slot.end ? new Date(slot.end).toISOString() : null,
+      })),
     });
-  }, [selection, selectedPlan, setSelectedBooking]);
+  }, [selection, selectedPlan, setSelectedBooking, isHourlyMode, firstSlot, lastSlot]);
+
+
 
   const bookingDateLabel = selection?.selectedDate
     ? new Intl.DateTimeFormat("en-IN", {
@@ -451,17 +485,17 @@ export default function BookingCard({
     }).format(new Date(selection.selectedDate))
     : "No date selected";
 
+  const bookingModeLabel =
+    isHourlyMode ? "Hourly booking" : isRangeMode ? "Date range booking" : "Booking";
+
   return (
     <div
-      className={`sticky top-24 w-full max-w-[420px] rounded-3xl border border-white/60 bg-white/80 p-6 shadow-[0_8px_30px_rgb(0,0,0,0.06)] backdrop-blur-xl ${className}`}
+      className={`w-full rounded-3xl border border-white/60 bg-white/80 p-6 shadow-[0_8px_30px_rgb(0,0,0,0.06)] backdrop-blur-xl ${className}`}
     >
       <div className="mb-6 rounded-2xl border border-orange-100/80 bg-gradient-to-br from-orange-50 to-orange-100/50 p-5 shadow-inner">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <h3
-              className="truncate text-xl font-bold text-slate-900"
-              title={headerTitle}
-            >
+            <h3 className="truncate text-xl font-bold text-slate-900" title={headerTitle}>
               {headerTitle}
             </h3>
 
@@ -470,6 +504,10 @@ export default function BookingCard({
                 {headerSubtitle}
               </p>
             ) : null}
+
+            <p className="mt-1 text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">
+              {bookingModeLabel}
+            </p>
           </div>
 
           <div ref={dropdownRef} className="relative shrink-0">
@@ -483,8 +521,7 @@ export default function BookingCard({
                 {addonItems.length}
               </span>
               <ChevronDown
-                className={`h-4 w-4 transition-transform duration-200 ${addonsOpen ? "rotate-180" : ""
-                  }`}
+                className={`h-4 w-4 transition-transform duration-200 ${addonsOpen ? "rotate-180" : ""}`}
               />
             </button>
 
@@ -637,6 +674,7 @@ export default function BookingCard({
         <button
           onClick={handleBookNow}
           className="w-full rounded-xl bg-gradient-to-r from-orange-500 to-orange-600 py-3.5 text-base font-bold text-white shadow-[0_4px_14px_0_rgba(249,115,22,0.39)] transition-all hover:from-orange-600 hover:to-orange-700 hover:shadow-[0_6px_20px_rgba(249,115,22,0.23)] active:scale-[0.98]"
+          type="button"
         >
           Book Now
         </button>
@@ -644,6 +682,7 @@ export default function BookingCard({
         <button
           onClick={handleAddToCart}
           className="w-full rounded-xl border-2 border-slate-200 bg-transparent py-3 text-base font-bold text-slate-700 transition-all hover:border-slate-300 hover:bg-slate-50 active:scale-[0.98]"
+          type="button"
         >
           Add to Cart
         </button>
@@ -668,6 +707,5 @@ export default function BookingCard({
         </div>
       </div>
     </div>
-
   );
 }

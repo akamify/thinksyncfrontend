@@ -9,43 +9,58 @@ export const useSpaceStore = create((set) => ({
   setBaseItem: (item) => set({ baseItem: item }),
   clearBaseItem: () => set({ baseItem: null }),
 
+  selectedResourceId: null,
+  setSelectedResourceId: (id) => set({ selectedResourceId: id }),
+  clearSelectedResourceId: () => set({ selectedResourceId: null }),
+
+  // ✅ NEW: one source of truth for calendar scope
+  bookingTarget: null,
+  setBookingTarget: (target) => set({ bookingTarget: target }),
+  clearBookingTarget: () => set({ bookingTarget: null }),
+
   selectedBooking: null,
   setSelectedBooking: (booking) => set({ selectedBooking: booking }),
   clearSelectedBooking: () => set({ selectedBooking: null }),
 
   cart: [],
 
-  // ✅ FIXED ADD TO CART
   addToCart: (entry) =>
     set(
       produce((state) => {
-        const key = `${entry.source || "resource"}:${entry.id}`;
-        const existingIndex = state.cart.findIndex((c) => c._key === key);
+        const bookingKey = [
+          entry.source || "resource",
+          entry.id,
+          entry.meta?.bookingType || "",
+          entry.meta?.bookingDate || "",
+          entry.meta?.startDateTime || "",
+          entry.meta?.endDateTime || "",
+        ].join(":");
 
         const normalized = {
           ...entry,
-          _key: key,
+          _key: bookingKey,
           qty: Math.max(1, entry.qty || 1),
           unitPrice: Number(entry.unitPrice || 0),
         };
 
-        // 🔥 RULES:
-        // 1. FOOD → quantity increase allowed
-        // 2. RESOURCE (meeting room etc.) → only one allowed
+        const existingIndex = state.cart.findIndex((c) => c._key === bookingKey);
 
         if (existingIndex >= 0) {
           const existingItem = state.cart[existingIndex];
 
           if (existingItem.type === "food") {
-            // ✅ food → increase qty
             existingItem.qty += normalized.qty;
-          } else {
-            // ❌ resource → ignore duplicate
             return;
           }
-        } else {
-          state.cart.push(normalized);
+
+          state.cart[existingIndex] = {
+            ...existingItem,
+            ...normalized,
+          };
+          return;
         }
+
+        state.cart.push(normalized);
       })
     ),
 
@@ -67,10 +82,7 @@ export const useSpaceStore = create((set) => ({
 
         if (i >= 0) {
           const item = state.cart[i];
-
-          // ❌ resource qty change not allowed
           if (item.type !== "food") return;
-
           item.qty = Math.max(1, qty);
         }
       })

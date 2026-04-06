@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useSpaceStore } from "../../store/useSpaceStore";
 import { createBooking } from "../../api/spaceApi";
 import CheckoutUI from "./components/CheckoutUI";
-import { loadCashfreeSdk, findPlanIdFromSpace } from "../../lib/checkoutUtils";
+import { loadCashfreeSdk } from "../../lib/checkoutUtils";
 import { verifyRazorpayPayment } from "../../lib/api";
 import OfferApplyCard from "./components/OfferApplyCard";
 import { useAuth } from "../../context/AuthContext";
@@ -214,7 +214,9 @@ export default function CheckoutPage() {
     if (typeof mainMetaSpace === "string" && mainMetaSpace) return mainMetaSpace;
     if (mainMetaSpace?._id) return mainMetaSpace._id;
 
-    return mainItem?.source === "resource" ? mainItem?.meta?.space || mainItem?.id : mainItem?.id;
+    return mainItem?.source === "resource"
+      ? mainItem?.meta?.space || mainItem?.id
+      : mainItem?.id;
   };
 
   const { lineItems, subtotal, gstAmount, total } = useMemo(() => {
@@ -266,21 +268,14 @@ export default function CheckoutPage() {
   }, [mainItem, resourceItems, selectedSpace, bookingWindow.bookingType]);
 
   const resolvePlanId = () => {
-    // 🔥 priority 1: baseItem
-    if (mainItem?.meta?.planId) {
-      return mainItem.meta.planId;
-    }
+    if (mainItem?.meta?.planId) return mainItem.meta.planId;
 
-    // 🔥 priority 2: space plans
     if (selectedSpace?.pricingPlans?.length > 0) {
       const match = selectedSpace.pricingPlans.find(
-        (p) =>
-          String(p.type).toLowerCase() === bookingWindow.bookingType
+        (p) => String(p.type).toLowerCase() === bookingWindow.bookingType
       );
 
       if (match?._id) return match._id;
-
-      // fallback
       return selectedSpace.pricingPlans[0]._id;
     }
 
@@ -291,6 +286,7 @@ export default function CheckoutPage() {
     clearCart?.();
     clearBaseItem?.();
     clearSelectedBooking?.();
+    setAppliedOffer(null);
   };
 
   const handleConfirm = async () => {
@@ -329,13 +325,30 @@ export default function CheckoutPage() {
     const chosenPlanId = resolvePlanId();
     setLoading(true);
 
+    // IMPORTANT:
+    // resource booking must be persisted in resources[]
+    const bookingResourceEntries = [];
+
+    if (isResourceBooking) {
+      bookingResourceEntries.push({
+        resourceId: mainItem.id,
+        qty: Math.max(1, Number(mainItem.qty || 1)),
+        unitPrice: Number(mainItem.unitPrice || 0),
+      });
+    }
+
+    resourceItems.forEach((r) => {
+      bookingResourceEntries.push({
+        resourceId: r.id,
+        qty: Math.max(1, Number(r.qty || 1)),
+        unitPrice: Number(r.unitPrice || 0),
+      });
+    });
+
     const payload = {
       userId: user._id,
       space: spaceId,
-      resources: resourceItems.map((r) => ({
-        resourceId: r.id,
-        qty: r.qty,
-      })),
+      resources: bookingResourceEntries,
       bookingType: bookingWindow.bookingType,
       plan: chosenPlanId
         ? {
@@ -364,6 +377,7 @@ export default function CheckoutPage() {
       couponCode: appliedOffer?.code || null,
     };
 
+    console.log("PAYLOAD", payload);
     try {
       const res = await createBooking(payload);
       const { payment, gateway } = res.data || {};
@@ -392,6 +406,7 @@ export default function CheckoutPage() {
               razorpay_signature: response.razorpay_signature,
             });
             alert("Payment success");
+            handleClear();
           },
         };
 

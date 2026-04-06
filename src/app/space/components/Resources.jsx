@@ -2,7 +2,16 @@
 
 import React, { useMemo, useRef, useEffect, useState, useCallback } from "react";
 import { motion } from "framer-motion";
-import { Plus, Users, Globe, Zap, Shield, ArrowRight, ChevronRight, ChevronLeft } from "lucide-react";
+import {
+  Plus,
+  Users,
+  Globe,
+  Zap,
+  Shield,
+  ArrowRight,
+  ChevronRight,
+  ChevronLeft,
+} from "lucide-react";
 import AppImage from "../../../components/ui/AppImage";
 import { useSpaceStore } from "../../../store/useSpaceStore";
 
@@ -16,10 +25,17 @@ export default function Resources() {
   const clearCart = useSpaceStore((s) => s.clearCart);
   const clearSelectedBooking = useSpaceStore((s) => s.clearSelectedBooking);
 
+  // These two should exist in the store
+  const setSelectedResourceId = useSpaceStore((s) => s.setSelectedResourceId);
+  const clearSelectedResourceId = useSpaceStore((s) => s.clearSelectedResourceId);
+
   const scrollContainerRef = useRef(null);
   const cardRefs = useRef(new Map());
   const focusTimerRef = useRef(null);
   const [activeResourceId, setActiveResourceId] = useState(null);
+
+  const bookingTarget = useSpaceStore((s) => s.bookingTarget);
+  const setBookingTarget = useSpaceStore((s) => s.setBookingTarget);
 
   const normalize = useCallback((value) => {
     return (value || "")
@@ -40,7 +56,6 @@ export default function Resources() {
   const findMatchingResource = useCallback(
     (query) => {
       const normalizedQuery = normalize(query);
-
       if (!normalizedQuery) return null;
 
       const aliasMap = {
@@ -54,7 +69,9 @@ export default function Resources() {
 
       return resources.find((res) => {
         const candidates = [res?._id, res?.name, res?.type].map(normalize);
-        return aliases.some((alias) => candidates.some((candidate) => candidate.includes(alias)));
+        return aliases.some((alias) =>
+          candidates.some((candidate) => candidate.includes(alias))
+        );
       });
     },
     [normalize, resources]
@@ -72,9 +89,7 @@ export default function Resources() {
 
     setActiveResourceId(resourceId);
 
-    if (focusTimerRef.current) {
-      clearTimeout(focusTimerRef.current);
-    }
+    if (focusTimerRef.current) clearTimeout(focusTimerRef.current);
 
     focusTimerRef.current = setTimeout(() => {
       setActiveResourceId((current) => (current === resourceId ? null : current));
@@ -95,20 +110,20 @@ export default function Resources() {
 
     return () => {
       window.removeEventListener(RESOURCE_FOCUS_EVENT, onFocusResource);
-      if (focusTimerRef.current) {
-        clearTimeout(focusTimerRef.current);
-      }
+      if (focusTimerRef.current) clearTimeout(focusTimerRef.current);
     };
   }, [findMatchingResource, focusResourceCard]);
+
+
 
   if (!resources || resources.length === 0) return null;
 
   const getPricing = (res) => ({
-    hourly: Number(res.prices?.hourly ?? 0),
-    daily: Number(res.prices?.daily ?? 0),
-    weekly: Number(res.prices?.weekly ?? 0),
-    monthly: Number(res.prices?.monthly ?? 0),
-    currency: res.prices?.currency || "INR",
+    hourly: Number(res.prices?.hourly ?? res.meta?.prices?.hourly ?? 0),
+    daily: Number(res.prices?.daily ?? res.meta?.prices?.daily ?? 0),
+    weekly: Number(res.prices?.weekly ?? res.meta?.prices?.weekly ?? 0),
+    monthly: Number(res.prices?.monthly ?? res.meta?.prices?.monthly ?? 0),
+    currency: res.prices?.currency || res.meta?.prices?.currency || "INR",
     show: {
       hourly: true,
       daily: true,
@@ -120,7 +135,15 @@ export default function Resources() {
   const getResourceUnitPrice = (res, plan = "daily") => {
     const pricing = getPricing(res);
     if (res.type === "food") return Number(res.foodPrice || 0);
-    return Number(pricing[plan] || pricing.daily || pricing.hourly || pricing.monthly || 0);
+
+    return Number(
+      pricing[plan] ||
+      pricing.daily ||
+      pricing.hourly ||
+      pricing.weekly ||
+      pricing.monthly ||
+      0
+    );
   };
 
   const handleBookNow = (res) => {
@@ -147,6 +170,27 @@ export default function Resources() {
 
     setBaseItem(item);
     addToCart(item);
+
+    // ✅ exact calendar scope
+    setSelectedResourceId?.(res._id);
+    setBookingTarget?.({
+      mode: "resource",
+      id: res._id,
+      name: res.name,
+      type: res.type,
+    });
+
+    window.dispatchEvent(
+      new CustomEvent("space:scroll-to-availability", {
+        detail: { resourceId: res._id },
+      })
+    );
+
+    window.dispatchEvent(
+      new CustomEvent("open-booking-drawer", {
+        detail: { source: "resource", resourceId: res._id },
+      })
+    );
   };
 
   const handleAddOn = (res) => {
@@ -166,12 +210,21 @@ export default function Resources() {
         pricing,
       },
     });
+
+    window.dispatchEvent(
+      new CustomEvent("open-booking-drawer", {
+        detail: { source: "addon", resourceId: res._id },
+      })
+    );
   };
 
   const scroll = (direction) => {
     if (scrollContainerRef.current) {
       const scrollAmount = direction === "left" ? -420 : 420;
-      scrollContainerRef.current.scrollBy({ left: scrollAmount, behavior: "smooth" });
+      scrollContainerRef.current.scrollBy({
+        left: scrollAmount,
+        behavior: "smooth",
+      });
     }
   };
 
@@ -180,7 +233,8 @@ export default function Resources() {
       <div className="mb-8 flex flex-col justify-between gap-4 md:flex-row md:items-end">
         <div className="space-y-2">
           <h2 className="text-3xl font-extrabold tracking-tight text-slate-900 md:text-4xl">
-            Workspace <span className="font-serif italic text-[#d97706]">Essentials</span>
+            Workspace{" "}
+            <span className="font-serif italic text-[#d97706]">Essentials</span>
           </h2>
           <p className="max-w-md text-base text-slate-500">
             High-performance tools and spaces designed for the modern professional.
@@ -188,7 +242,10 @@ export default function Resources() {
         </div>
 
         <div className="flex items-center gap-3">
-          <button className="mr-4 flex items-center gap-1 text-sm font-semibold text-[#d97706] transition-colors hover:text-[#b45309]">
+          <button
+            className="mr-4 flex items-center gap-1 text-sm font-semibold text-[#d97706] transition-colors hover:text-[#b45309]"
+            type="button"
+          >
             View all amenities <ArrowRight className="h-4 w-4" />
           </button>
           <button
@@ -216,7 +273,9 @@ export default function Resources() {
           {resources.map((res, index) => {
             const imageUrl = (res.images && res.images[0]?.url) || "/placeholder.png";
             const displayPrice =
-              (res.prices && (res.prices.hourly ?? res.prices.daily ?? res.prices.monthly)) ?? 0;
+              (res.prices &&
+                (res.prices.hourly ?? res.prices.daily ?? res.prices.monthly)) ??
+              0;
 
             const isActive = activeResourceId === res._id;
 
@@ -233,9 +292,10 @@ export default function Resources() {
                 initial={{ opacity: 0, x: 20 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ duration: 0.4, delay: index * 0.05 }}
-                className={`group relative w-full min-w-0 snap-start rounded-[1.5rem] border bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md ${
-                  isActive ? "border-[#d97706] ring-2 ring-[#d97706]/20 shadow-lg" : "border-slate-100"
-                }`}
+                className={`group relative w-full min-w-0 snap-start rounded-[1.5rem] border bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md ${isActive
+                  ? "border-[#d97706] ring-2 ring-[#d97706]/20 shadow-lg"
+                  : "border-slate-100"
+                  }`}
               >
                 <div className="relative aspect-[4/3] w-full overflow-hidden rounded-t-[1.5rem] bg-slate-100">
                   <AppImage
@@ -265,7 +325,9 @@ export default function Resources() {
                       <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-widest text-[#d97706]">
                         {res.type ? String(res.type).replace(/_/g, " ") : "Specialty"}
                       </span>
-                      <h3 className="line-clamp-1 text-xl font-bold text-slate-900">{res.name}</h3>
+                      <h3 className="line-clamp-1 text-xl font-bold text-slate-900">
+                        {res.name}
+                      </h3>
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-1">
                       <Users className="h-3.5 w-3.5 text-slate-400" />

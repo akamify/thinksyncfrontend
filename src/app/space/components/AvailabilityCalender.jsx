@@ -7,7 +7,6 @@ import {
   CircleDot,
   Lock,
   CheckCircle2,
-  MapPin,
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
@@ -28,8 +27,7 @@ import {
 
 export default function AvailabilityCalendar({
   spaceId,
-  resourceId,
-  capacity = 10,
+  bookingTarget = null,
   openingHour = 9,
   closingHour = 21,
   onSelectionChange,
@@ -51,6 +49,7 @@ export default function AvailabilityCalendar({
     dayStatusMap,
     selectedDayStatus,
     selectedHourlyBlocks,
+    selectedSlotIndexes,
     selectedTimeRangeLabel,
     selectedDateRangeLabel,
     rangeStart,
@@ -65,15 +64,21 @@ export default function AvailabilityCalendar({
     handleRangeEndInput,
   } = useAvailability({
     spaceId,
-    resourceId,
-    capacity,
+    bookingTarget,
     openingHour,
     closingHour,
     onSelectionChange,
   });
 
-  const rangeLabel = `${formatLongDate(weekDates[0])} - ${formatLongDate(weekDates[6])}`;
+  const rangeLabel = `${formatLongDate(weekDates[0])} - ${formatLongDate(
+    weekDates[6]
+  )}`;
   const monthLabel = formatMonthYear(currentMonth);
+
+  const scopeLabel =
+    bookingTarget?.mode === "resource"
+      ? "Resource availability"
+      : "Space availability";
 
   function openFromPicker() {
     const el = fromInputRef.current;
@@ -104,10 +109,14 @@ export default function AvailabilityCalendar({
               Availability Calendar
             </span>
           </div>
+
           <div className="mt-2 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
             {activeTab === "Date Range" ? monthLabel : rangeLabel}
           </div>
-          <div className="mt-1 text-sm text-slate-500">Real-time occupancy for this space / resource</div>
+
+          <div className="mt-1 text-sm text-slate-500">
+            {scopeLabel} • real-time occupancy
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
@@ -119,6 +128,7 @@ export default function AvailabilityCalendar({
           >
             <ChevronLeft className="h-5 w-5" />
           </button>
+
           <button
             type="button"
             onClick={handleToday}
@@ -126,6 +136,7 @@ export default function AvailabilityCalendar({
           >
             Today
           </button>
+
           <button
             type="button"
             onClick={handleNext}
@@ -134,6 +145,7 @@ export default function AvailabilityCalendar({
           >
             <ChevronRight className="h-5 w-5" />
           </button>
+
           <div className="flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700">
             <Clock3 className="h-4 w-4 text-orange-500" />
             <span>{formatLongDate(selectedDate)}</span>
@@ -163,27 +175,18 @@ export default function AvailabilityCalendar({
         })}
       </div>
 
-      <div className="mt-5 flex items-center justify-between gap-3 rounded-2xl border border-orange-100 bg-white px-4 py-3 text-sm text-slate-600">
-        <div className="flex items-center gap-2">
-          <MapPin className="h-4 w-4 text-orange-500" />
-          <span>{activeTab === "Time Slots" ? "Select a day and then choose hours" : "Select from and to dates"}</span>
-        </div>
-        <div className="text-right text-xs sm:text-sm">
-          {selectedDayStatus.status === "full"
-            ? "Fully booked"
-            : selectedDayStatus.status === "partial"
-              ? `${selectedDayStatus.remaining} of ${capacity} left`
-              : `All ${capacity} slots open`}
-        </div>
-      </div>
-
       {activeTab === "Time Slots" ? (
         <div className="mt-5 space-y-4 rounded-[24px] border border-zinc-200 bg-black p-3 text-white sm:p-4">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <div className="text-xs uppercase tracking-[0.22em] text-zinc-500">Weekly view</div>
-              <div className="mt-1 text-lg font-semibold text-white">{rangeLabel}</div>
+              <div className="text-xs uppercase tracking-[0.22em] text-zinc-500">
+                Weekly view
+              </div>
+              <div className="mt-1 text-lg font-semibold text-white">
+                {rangeLabel}
+              </div>
             </div>
+
             <div className="inline-flex items-center gap-2 rounded-full bg-zinc-900 px-3 py-2 text-xs text-zinc-300">
               <CalendarDays className="h-4 w-4 text-teal-400" />
               {formatLongDate(selectedDate)}
@@ -191,30 +194,39 @@ export default function AvailabilityCalendar({
           </div>
 
           <div className="overflow-x-auto pb-1">
-            <div className="">
+            <div>
               <div className="mb-3 flex gap-2 overflow-x-auto pb-1">
                 {weekDates.map((date) => {
-                  const dayMeta =
-                    dayStatusMap.get(
-                      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
-                    ) || {
-                      status: "available",
-                      remaining: capacity,
-                    };
+                  const key = `${date.getFullYear()}-${String(
+                    date.getMonth() + 1
+                  ).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+
+                  const dayMeta = dayStatusMap.get(key) || {
+                    status: "available",
+                    remaining: 0,
+                  };
+
                   const isFull = dayMeta.status === "full";
+                  const isPast = dayMeta.status === "past";
 
                   return (
                     <DayChip
-                      key={`${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`}
+                      key={key}
                       date={date}
                       active={
                         date.getFullYear() === selectedDate.getFullYear() &&
                         date.getMonth() === selectedDate.getMonth() &&
                         date.getDate() === selectedDate.getDate()
                       }
-                      onClick={() => !isFull && handleTimeDayClick(date)}
-                      disabled={isFull}
-                      countText={dayMeta.status === "full" ? "Full" : `${dayMeta.remaining} open`}
+                      onClick={() => !isFull && !isPast && handleTimeDayClick(date)}
+                      disabled={isFull || isPast}
+                      countText={
+                        isPast
+                          ? "Past"
+                          : dayMeta.status === "full"
+                            ? "Full"
+                            : `${dayMeta.remaining} open`
+                      }
                     />
                   );
                 })}
@@ -223,8 +235,16 @@ export default function AvailabilityCalendar({
               <div className="grid grid-cols-[88px_minmax(0,1fr)] gap-3">
                 <div className="space-y-3 pt-1 text-right text-xs text-zinc-500">
                   {hourlyAvailability.map((slot) => (
-                    <div key={slot.id} className="flex h-[76px] items-start justify-end pr-1">
-                      <span className={cx("rounded-full px-2 py-1", slot.isPast && "text-zinc-700")}>
+                    <div
+                      key={slot.id}
+                      className="flex h-[76px] items-start justify-end pr-1"
+                    >
+                      <span
+                        className={cx(
+                          "rounded-full px-2 py-1",
+                          slot.isPast && "text-zinc-700"
+                        )}
+                      >
                         {slot.label.split(" - ")[0]}
                       </span>
                     </div>
@@ -236,23 +256,23 @@ export default function AvailabilityCalendar({
                     <div className="text-sm font-semibold text-white">
                       {formatDayShort(selectedDate)}, {formatLongDate(selectedDate)}
                     </div>
-                    <div className="text-xs text-zinc-400">Tap first and last hour to select a range</div>
+                    <div className="text-xs text-zinc-400">
+                      Tap first and last hour to select a range
+                    </div>
                   </div>
 
                   <div className="space-y-3">
                     {hourlyAvailability.map((slot, idx) => {
-                      const selected = selectedHourlyBlocks.some((s) => s.id === slot.id);
+                      const selected = selectedSlotIndexes.includes(idx);
 
                       return (
-                        <div key={slot.id} className="relative">
-                          <div className="absolute inset-x-0 top-1/2 h-px bg-white/8" />
-                          <SlotCell
-                            slot={slot}
-                            available={slot.available && !slot.isPast}
-                            selected={selected}
-                            onClick={() => handleHourClick(idx)}
-                          />
-                        </div>
+                        <SlotCell
+                          key={slot.id}
+                          slot={slot}
+                          available={slot.available && !slot.isPast}
+                          selected={selected}
+                          onClick={() => handleHourClick(idx)}
+                        />
                       );
                     })}
                   </div>
@@ -265,11 +285,11 @@ export default function AvailabilityCalendar({
 
       {activeTab === "Date Range" ? (
         <div className="mt-5 rounded-[24px] border border-slate-200 bg-white p-3 sm:p-4">
-       
-
           <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-3">
             <div className="flex items-center gap-2">
-              <span className="text-[11px] uppercase tracking-[0.2em] text-slate-500">From</span>
+              <span className="text-[11px] uppercase tracking-[0.2em] text-slate-500">
+                From
+              </span>
               <button
                 type="button"
                 onClick={openFromPicker}
@@ -286,7 +306,9 @@ export default function AvailabilityCalendar({
             <div className="h-5 w-px bg-slate-200" />
 
             <div className="flex items-center gap-2">
-              <span className="text-[11px] uppercase tracking-[0.2em] text-slate-500">To</span>
+              <span className="text-[11px] uppercase tracking-[0.2em] text-slate-500">
+                To
+              </span>
               <button
                 type="button"
                 onClick={openToPicker}
@@ -322,8 +344,6 @@ export default function AvailabilityCalendar({
             />
           </div>
 
-       
-
           <div className="mt-4 grid grid-cols-7 gap-2 text-center text-xs font-medium text-slate-500 sm:gap-2.5">
             {WEEKDAYS.map((day) => (
               <div key={day} className="py-2">
@@ -334,12 +354,15 @@ export default function AvailabilityCalendar({
 
           <div className="mt-2 grid grid-cols-7 gap-2 sm:gap-2.5">
             {monthCells.map((day) => {
-              const key = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+              const key = `${day.getFullYear()}-${String(
+                day.getMonth() + 1
+              ).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+
               const meta =
                 dayStatusMap.get(key) || {
                   status: "available",
                   bookedQuantity: 0,
-                  remaining: capacity,
+                  remaining: 0,
                 };
 
               return (
@@ -360,10 +383,16 @@ export default function AvailabilityCalendar({
           <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <div className="text-sm font-semibold text-slate-900">Selected range</div>
-                <div className="mt-1 text-sm text-slate-600">{selectedDateRangeLabel}</div>
+                <div className="text-sm font-semibold text-slate-900">
+                  Selected range
+                </div>
+                <div className="mt-1 text-sm text-slate-600">
+                  {selectedDateRangeLabel}
+                </div>
               </div>
-              <div className="text-sm text-slate-600">{rangeStart && rangeEnd ? "Range selected" : "Select two dates"}</div>
+              <div className="text-sm text-slate-600">
+                {rangeStart && rangeEnd ? "Range selected" : "Select two dates"}
+              </div>
             </div>
           </div>
         </div>
@@ -375,26 +404,35 @@ export default function AvailabilityCalendar({
             <div className="text-sm font-semibold text-slate-900">Selected</div>
             <div className="mt-1 text-sm text-slate-600">
               {activeTab === "Time Slots"
-                ? `${formatLongDate(selectedDate)} • ${selectedHourlyBlocks.length > 0 ? selectedTimeRangeLabel : "No time selected"}`
+                ? `${formatLongDate(selectedDate)} • ${selectedHourlyBlocks.length > 0
+                  ? selectedTimeRangeLabel
+                  : "No time selected"
+                }`
                 : selectedDateRangeLabel}
             </div>
           </div>
+
           <div className="text-sm text-slate-600">
-            {activeTab === "Time Slots"
-              ? selectedHourlyBlocks.length > 0
-                ? `${selectedHourlyBlocks.length} hour${selectedHourlyBlocks.length > 1 ? "s" : ""} selected`
-                : selectedDayStatus.status === "full"
-                  ? "Fully booked"
-                  : selectedDayStatus.status === "partial"
-                    ? `${selectedDayStatus.remaining} of ${capacity} left`
-                    : `All ${capacity} slots open`
-              : rangeStart && rangeEnd
-                ? selectedDateRangeLabel
-                : "Date range selection"}
+            {selectedDayStatus.status === "past"
+              ? "Past date"
+              : activeTab === "Time Slots"
+                ? selectedHourlyBlocks.length > 0
+                  ? `${selectedHourlyBlocks.length} hour${selectedHourlyBlocks.length > 1 ? "s" : ""
+                  } selected`
+                  : selectedDayStatus.status === "full"
+                    ? "Fully booked"
+                    : selectedDayStatus.status === "partial"
+                      ? `${selectedDayStatus.remaining} open`
+                      : "All slots open"
+                : rangeStart && rangeEnd
+                  ? selectedDateRangeLabel
+                  : "Date range selection"}
           </div>
         </div>
 
-        {loading ? <div className="mt-4 text-sm text-slate-500">Loading bookings…</div> : null}
+        {loading ? (
+          <div className="mt-4 text-sm text-slate-500">Loading bookings…</div>
+        ) : null}
         {error ? <div className="mt-4 text-sm text-red-600">{error}</div> : null}
 
         <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-slate-500">

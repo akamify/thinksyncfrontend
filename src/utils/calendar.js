@@ -73,8 +73,11 @@ export function isSameMonth(a, b) {
   return !!a && !!b && a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth();
 }
 
-export function overlaps(startA, endA, startB, endB) {
-  return startA <= endB && endA >= startB;
+export function overlaps(start1, end1, start2, end2) {
+  return (
+    new Date(start1).getTime() < new Date(end2).getTime() &&
+    new Date(end1).getTime() > new Date(start2).getTime()
+  );
 }
 
 export function formatLongDate(date) {
