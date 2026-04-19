@@ -1,5 +1,5 @@
-import { create } from "zustand";
-import { produce } from "immer";
+import { create } from 'zustand';
+import { produce } from 'immer';
 
 export const useSpaceStore = create((set) => ({
   selectedSpace: null,
@@ -27,14 +27,16 @@ export const useSpaceStore = create((set) => ({
   addToCart: (entry) =>
     set(
       produce((state) => {
-        const bookingKey = [
-          entry.source || "resource",
-          entry.id,
-          entry.meta?.bookingType || "",
-          entry.meta?.bookingDate || "",
-          entry.meta?.startDateTime || "",
-          entry.meta?.endDateTime || "",
-        ].join(":");
+        const bookingKey =
+          entry.meta?.bookingSignature ||
+          [
+            entry.source || 'resource',
+            entry.id,
+            entry.meta?.bookingType || '',
+            entry.meta?.bookingDate || '',
+            entry.meta?.startDateTime || '',
+            entry.meta?.endDateTime || '',
+          ].join(':');
 
         const normalized = {
           ...entry,
@@ -48,7 +50,7 @@ export const useSpaceStore = create((set) => ({
         if (existingIndex >= 0) {
           const existingItem = state.cart[existingIndex];
 
-          if (existingItem.type === "food") {
+          if (existingItem.type === 'food') {
             existingItem.qty += normalized.qty;
             return;
           }
@@ -82,7 +84,7 @@ export const useSpaceStore = create((set) => ({
 
         if (i >= 0) {
           const item = state.cart[i];
-          if (item.type !== "food") return;
+          if (item.type !== 'food') return;
           item.qty = Math.max(1, qty);
         }
       })

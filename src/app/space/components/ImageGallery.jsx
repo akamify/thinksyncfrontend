@@ -1,57 +1,134 @@
-"use client";
+'use client';
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from 'react';
+import Image from 'next/image';
 import { useSpaceStore } from '../../../store/useSpaceStore';
-import AppImage from "../../../components/ui/AppImage";
-import Icon from "../../../components/ui/AppIcon";
+import Icon from '../../../components/ui/AppIcon';
+
+const ImageSkeleton = () => {
+  return (
+    <div className="absolute inset-0 overflow-hidden bg-slate-200">
+      <div className="absolute inset-0 animate-pulse bg-gradient-to-r from-slate-200 via-slate-100 to-slate-200" />
+      <div className="absolute inset-0 flex items-center justify-center">
+        <div className="flex flex-col items-center gap-2 text-slate-400">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            className="h-7 w-7 opacity-70"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5v-13Z"
+              stroke="currentColor"
+              strokeWidth="1.6"
+            />
+            <path
+              d="M8 10.5A1.5 1.5 0 1 0 8 7.5a1.5 1.5 0 0 0 0 3Z"
+              fill="currentColor"
+              opacity="0.5"
+            />
+            <path
+              d="m4.8 16.2 4.4-4.4a1.5 1.5 0 0 1 2.1 0l1.1 1.1 3.9-3.9a1.5 1.5 0 0 1 2.1 0l1.7 1.7"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              opacity="0.55"
+            />
+          </svg>
+          <span className="text-[10px] font-bold uppercase tracking-widest">Loading</span>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const ImageErrorState = () => {
+  return (
+    <div className="absolute inset-0 flex items-center justify-center bg-slate-100">
+      <div className="flex flex-col items-center gap-2 text-slate-400">
+        <Icon name="PhotoIcon" size={22} />
+        <span className="text-[10px] font-bold uppercase tracking-widest">Image unavailable</span>
+      </div>
+    </div>
+  );
+};
+
+const VideoThumbnailPlaceholder = ({ label = 'Video' }) => {
+  return (
+    <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-slate-900 via-slate-800 to-slate-700">
+      <div className="flex flex-col items-center gap-2 text-white/80">
+        <div className="rounded-full bg-white/15 p-3">
+          <Icon name="PlayIcon" size={18} className="text-white" />
+        </div>
+        <span className="text-[10px] font-bold uppercase tracking-widest">{label}</span>
+      </div>
+    </div>
+  );
+};
 
 const ImageGallery = () => {
   const space = useSpaceStore((s) => s.selectedSpace);
 
-  // build media list: video first (if present) then images
   const video = space?.media?.video;
   const imagesArr = space?.media?.images || [];
 
-  const mediaItems = [];
+  const mediaItems = useMemo(() => {
+    const items = [];
 
-  if (video && video.url) {
-    // use first image as poster if available
-    const poster = imagesArr.length ? imagesArr[0].url : undefined;
-    mediaItems.push({
-      id: `video-${video.s3Key || "main"}`,
-      type: "video",
-      url: video.url,
-      poster,
-      caption: video.caption || space?.name || "space video",
-    });
-  }
+    if (video && video.url) {
+      items.push({
+        id: `video-${video.s3Key || 'main'}`,
+        type: 'video',
+        url: video.url,
+        poster: video.poster || '',
+        caption: video.caption || space?.name || 'space video',
+      });
+    }
 
-  imagesArr.forEach((img, idx) => {
-    mediaItems.push({
-      id: `img-${img._id || idx}`,
-      type: "image",
-      url: img.url,
-      alt: img.caption || img.altText || space?.name || `image ${idx + 1}`,
+    imagesArr.forEach((img, idx) => {
+      if (!img?.url) return;
+
+      items.push({
+        id: `img-${img._id || idx}`,
+        type: 'image',
+        url: img.url,
+        alt: img.caption || img.altText || space?.name || `image ${idx + 1}`,
+      });
     });
-  });
+
+    return items;
+  }, [video, imagesArr, space?.name]);
 
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [loadedMedia, setLoadedMedia] = useState({});
+  const [erroredMedia, setErroredMedia] = useState({});
 
-  // reset selected index when media changes
+  const mediaSignature = useMemo(() => {
+    return mediaItems.map((item) => `${item.id}:${item.url}:${item.poster || ''}`).join('|');
+  }, [mediaItems]);
+
   useEffect(() => {
     setSelectedIndex(0);
-  }, [space?.media]);
+    setLoadedMedia({});
+    setErroredMedia({});
+  }, [mediaSignature]);
 
-  // safety: if no media, render nothing (keeps UI clean)
   if (!mediaItems.length) return null;
 
+  const clampIndex = (index) => {
+    if (index < 0) return mediaItems.length - 1;
+    if (index >= mediaItems.length) return 0;
+    return index;
+  };
+
   const handlePrevious = () => {
-    setSelectedIndex((prev) => (prev === 0 ? mediaItems.length - 1 : prev - 1));
+    setSelectedIndex((prev) => clampIndex(prev - 1));
   };
 
   const handleNext = () => {
-    setSelectedIndex((prev) => (prev === mediaItems.length - 1 ? 0 : prev + 1));
+    setSelectedIndex((prev) => clampIndex(prev + 1));
   };
 
   const handleThumbnailClick = (index) => {
@@ -59,37 +136,51 @@ const ImageGallery = () => {
   };
 
   const handleFullscreenToggle = () => {
-    setIsFullscreen(!isFullscreen);
+    setIsFullscreen((prev) => !prev);
   };
 
   const current = mediaItems[selectedIndex];
+  const currentLoaded = !!loadedMedia[current.id];
+  const currentErrored = !!erroredMedia[current.id];
 
   return (
     <>
-      {/* Main Gallery */}
       <div className="space-y-4">
-        {/* Main Image / Video */}
         <div className="relative aspect-video overflow-hidden rounded-xl bg-muted sm:aspect-[16/9]">
-          {current.type === "image" ? (
-            <AppImage
-              src={current.url}
-              alt={current.alt}
-              className="h-full w-full object-cover"
-            />
+          {current.type === 'image' ? (
+            <>
+              {!currentLoaded && !currentErrored && <ImageSkeleton />}
+              <Image
+                key={`${current.id}-${current.url}`}
+                src={current.url}
+                alt={current.alt}
+                fill
+                sizes="(max-width: 768px) 100vw, 100vw"
+                className={`object-cover ${currentLoaded ? 'opacity-100' : 'opacity-0'}`}
+                priority
+                onLoadingComplete={() => {
+                  setLoadedMedia((prev) => ({ ...prev, [current.id]: true }));
+                }}
+                onError={() => {
+                  setErroredMedia((prev) => ({ ...prev, [current.id]: true }));
+                }}
+              />
+              {currentErrored && <ImageErrorState />}
+            </>
           ) : (
             <video
               src={current.url}
-              poster={current.poster}
+              poster={current.poster || undefined}
               controls
               className="h-full w-full object-contain"
             />
           )}
 
-          {/* Navigation Arrows */}
           <button
             onClick={handlePrevious}
             className="absolute left-2 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-card/90 text-foreground shadow-warm-lg transition-smooth hover:scale-110 hover:bg-card sm:left-4 sm:h-12 sm:w-12"
             aria-label="Previous image"
+            type="button"
           >
             <Icon name="ChevronLeftIcon" size={20} className="sm:h-6 sm:w-6" />
           </button>
@@ -98,94 +189,140 @@ const ImageGallery = () => {
             onClick={handleNext}
             className="absolute right-2 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-card/90 text-foreground shadow-warm-lg transition-smooth hover:scale-110 hover:bg-card sm:right-4 sm:h-12 sm:w-12"
             aria-label="Next image"
+            type="button"
           >
             <Icon name="ChevronRightIcon" size={20} className="sm:h-6 sm:w-6" />
           </button>
 
-          {/* Fullscreen Button */}
           <button
             onClick={handleFullscreenToggle}
             className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-lg bg-card/90 text-foreground shadow-warm-md transition-smooth hover:scale-110 hover:bg-card sm:right-4 sm:top-4 sm:h-10 sm:w-10"
             aria-label="View fullscreen"
+            type="button"
           >
             <Icon name="ArrowsPointingOutIcon" size={16} className="sm:h-5 sm:w-5" />
           </button>
 
-          {/* Image/Video Counter */}
           <div className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-card/90 px-3 py-1.5 font-caption text-xs font-medium text-foreground shadow-warm-md sm:bottom-4 sm:px-4 sm:py-2 sm:text-sm">
             {selectedIndex + 1} / {mediaItems.length}
           </div>
         </div>
 
-        {/* Thumbnail Grid */}
         <div className="grid grid-cols-4 gap-2 sm:gap-3 md:grid-cols-6 lg:grid-cols-8">
-          {mediaItems.map((item, index) => (
-            <button
-              key={item.id}
-              onClick={() => handleThumbnailClick(index)}
-              className={`relative aspect-square overflow-hidden rounded-lg transition-smooth hover:scale-105 ${
-                index === selectedIndex
-                  ? "ring-3 ring-primary ring-offset-2"
-                  : "opacity-70 hover:opacity-100"
-              }`}
-            >
-              {item.type === "image" ? (
-                <AppImage
-                  src={item.url}
-                  alt={item.alt || `Thumbnail ${index + 1}`}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <>
-                  {/* video thumbnail uses poster if available else first image or fallback */}
-                  <AppImage
-                    src={item.poster || item.url}
-                    alt={item.caption || "video thumbnail"}
-                    className="h-full w-full object-cover"
-                  />
-                  {/* play icon overlay */}
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <div className="rounded-full bg-black/40 p-2">
-                      <Icon name="PlayIcon" size={20} className="text-white" />
+          {mediaItems.map((item, index) => {
+            const thumbLoaded = !!loadedMedia[item.id];
+            const thumbErrored = !!erroredMedia[item.id];
+
+            return (
+              <button
+                key={item.id}
+                onClick={() => handleThumbnailClick(index)}
+                className={`relative aspect-square overflow-hidden rounded-lg transition-smooth hover:scale-105 ${
+                  index === selectedIndex
+                    ? 'ring-3 ring-primary ring-offset-2'
+                    : 'opacity-70 hover:opacity-100'
+                }`}
+                type="button"
+              >
+                {item.type === 'image' ? (
+                  <>
+                    {!thumbLoaded && !thumbErrored && <ImageSkeleton />}
+                    <Image
+                      key={`${item.id}-${item.url}`}
+                      src={item.url}
+                      alt={item.alt || `Thumbnail ${index + 1}`}
+                      fill
+                      sizes="(max-width: 768px) 25vw, 12vw"
+                      className={`object-cover ${thumbLoaded ? 'opacity-100' : 'opacity-0'}`}
+                      onLoadingComplete={() => {
+                        setLoadedMedia((prev) => ({ ...prev, [item.id]: true }));
+                      }}
+                      onError={() => {
+                        setErroredMedia((prev) => ({ ...prev, [item.id]: true }));
+                      }}
+                    />
+                    {thumbErrored && <ImageErrorState />}
+                  </>
+                ) : (
+                  <>
+                    {item.poster ? (
+                      <>
+                        {!thumbLoaded && !thumbErrored && <ImageSkeleton />}
+                        <Image
+                          key={`${item.id}-${item.poster}`}
+                          src={item.poster}
+                          alt={item.caption || 'video thumbnail'}
+                          fill
+                          sizes="(max-width: 768px) 25vw, 12vw"
+                          className={`object-cover ${thumbLoaded ? 'opacity-100' : 'opacity-0'}`}
+                          onLoadingComplete={() => {
+                            setLoadedMedia((prev) => ({ ...prev, [item.id]: true }));
+                          }}
+                          onError={() => {
+                            setErroredMedia((prev) => ({ ...prev, [item.id]: true }));
+                          }}
+                        />
+                        {thumbErrored && <VideoThumbnailPlaceholder label="Video" />}
+                      </>
+                    ) : (
+                      <VideoThumbnailPlaceholder label="Video" />
+                    )}
+
+                    <div className="absolute inset-0 flex items-center justify-center">
+                      <div className="rounded-full bg-black/40 p-2">
+                        <Icon name="PlayIcon" size={20} className="text-white" />
+                      </div>
                     </div>
-                  </div>
-                </>
-              )}
-            </button>
-          ))}
+                  </>
+                )}
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* Fullscreen Modal */}
       {isFullscreen && (
         <div className="fixed inset-0 z-[2000] bg-background">
           <div className="flex h-full flex-col">
-            {/* Header */}
             <div className="flex items-center justify-between border-b border-border bg-card px-6 py-4">
               <h3 className="font-heading text-xl font-semibold text-foreground">
-                {space?.name || "Space"}
+                {space?.name || 'Space'}
               </h3>
               <button
                 onClick={handleFullscreenToggle}
                 className="flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition-smooth hover:bg-muted hover:text-foreground"
                 aria-label="Close fullscreen"
+                type="button"
               >
                 <Icon name="XMarkIcon" size={24} />
               </button>
             </div>
 
-            {/* Fullscreen Content */}
             <div className="relative flex-1">
-              {current.type === "image" ? (
-                <AppImage
-                  src={current.url}
-                  alt={current.alt || space?.name}
-                  className="h-full w-full object-contain"
-                />
+              {current.type === 'image' ? (
+                <>
+                  {!currentLoaded && !currentErrored && <ImageSkeleton />}
+                  <Image
+                    key={`${current.id}-${current.url}-fullscreen`}
+                    src={current.url}
+                    alt={current.alt || space?.name}
+                    fill
+                    sizes="100vw"
+                    className={`object-contain ${currentLoaded ? 'opacity-100' : 'opacity-0'}`}
+                    priority
+                    onLoadingComplete={() => {
+                      setLoadedMedia((prev) => ({ ...prev, [current.id]: true }));
+                    }}
+                    onError={() => {
+                      setErroredMedia((prev) => ({ ...prev, [current.id]: true }));
+                    }}
+                  />
+                  {currentErrored && <ImageErrorState />}
+                </>
               ) : (
                 <video
                   src={current.url}
-                  poster={current.poster}
+                  poster={current.poster || undefined}
                   controls
                   autoPlay
                   className="h-full w-full object-contain"
@@ -196,6 +333,7 @@ const ImageGallery = () => {
                 onClick={handlePrevious}
                 className="absolute left-4 top-1/2 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-card/90 text-foreground shadow-warm-xl transition-smooth hover:scale-110 hover:bg-card sm:left-6 sm:h-14 sm:w-14"
                 aria-label="Previous"
+                type="button"
               >
                 <Icon name="ChevronLeftIcon" size={24} className="sm:h-7 sm:w-7" />
               </button>
@@ -204,6 +342,7 @@ const ImageGallery = () => {
                 onClick={handleNext}
                 className="absolute right-4 top-1/2 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full bg-card/90 text-foreground shadow-warm-xl transition-smooth hover:scale-110 hover:bg-card sm:right-6 sm:h-14 sm:w-14"
                 aria-label="Next"
+                type="button"
               >
                 <Icon name="ChevronRightIcon" size={24} className="sm:h-7 sm:w-7" />
               </button>

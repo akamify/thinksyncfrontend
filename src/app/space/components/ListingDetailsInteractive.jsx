@@ -1,43 +1,38 @@
-"use client";
+'use client';
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { fetchSpaceDetails } from "../../../api/spaceApi";
-import { useSpaceStore } from "../../../store/useSpaceStore";
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { fetchSpaceDetails } from '../../../api/spaceApi';
+import { useSpaceStore } from '../../../store/useSpaceStore';
 
-import {
-  CalendarDays,
-  ArrowRight,
-  Ticket,
-  Sparkles,
-} from "lucide-react";
+import { Ticket, Sparkles, X } from 'lucide-react';
 
-import ImageGallery from "./ImageGallery";
-import SpaceOverview from "./SpaceOverview";
-import AmenitiesSection from "./AmenitiesSection";
-import PricingTable from "./PricingTable";
-import AvailabilityCalendar from "./AvailabilityCalender";
-import ReviewsSection from "./ReviewSection";
-import BookingCard from "./BookingCard";
-import LocationMap from "./LocationMap";
-import Resources from "./Resources";
-import Shop from "./Shop";
-import BookingDrawer from "./BookingDrawer";
-import OffersDropdown from "./OffersDropdown";
-import PlatformSponsored from "./PlatformSponsored";
+import ImageGallery from './ImageGallery';
+import SpaceOverview from './SpaceOverview';
+import AmenitiesSection from './AmenitiesSection';
+import PricingTable from './PricingTable';
+import AvailabilityCalendar from './AvailabilityCalender';
+import ReviewsSection from './ReviewSection';
+import BookingCard from './BookingCard';
+import LocationMap from './LocationMap';
+import Resources from './Resources';
+import Shop from './Shop';
+import BookingDrawer from './BookingDrawer';
+import OffersDropdown from './OffersDropdown';
+import PlatformSponsored from './PlatformSponsored';
 
-function toNum(value) {
-  const n = Number(value);
-  return Number.isFinite(n) ? n : 0;
-}
+function isOfferActive(offer) {
+  if (!offer) return false;
+  if (!offer.isActive) return false;
 
-function resolvePositiveCapacity(entity) {
-  if (!entity) return 1;
-  const inventoryTotal = toNum(entity?.inventory?.total);
-  if (inventoryTotal > 0) return inventoryTotal;
-  const capacityMax = toNum(entity?.capacity?.max);
-  if (capacityMax > 0) return capacityMax;
-  return 1;
+  const now = new Date();
+  const from = offer.validFrom ? new Date(offer.validFrom) : null;
+  const till = offer.validTill ? new Date(offer.validTill) : null;
+
+  if (from && now < from) return false;
+  if (till && now > till) return false;
+
+  return true;
 }
 
 export default function ListingDetailsInteractive({ slug }) {
@@ -51,25 +46,21 @@ export default function ListingDetailsInteractive({ slug }) {
   } = useSpaceStore();
 
   const [selection, setSelection] = useState(null);
-  const [viewMode, setViewMode] = useState("workspace");
+  const viewMode = 'workspace';
 
   const [isDesktop, setIsDesktop] = useState(false);
-  const [desktopPanel, setDesktopPanel] = useState("offers");
+  const [desktopPanel, setDesktopPanel] = useState('sponsored');
   const [mobileBookingOpen, setMobileBookingOpen] = useState(false);
+  const [plansModalOpen, setPlansModalOpen] = useState(false);
 
   const calendarRef = useRef(null);
-  const openedSignatureRef = useRef("");
   const pricingRef = useRef(null);
 
   const { data, isLoading } = useQuery({
-    queryKey: ["space", slug],
+    queryKey: ['space', slug],
     queryFn: () => fetchSpaceDetails(slug),
     enabled: !selectedSpace,
   });
-
-  useEffect(() => {
-    console.log("Selected Resource:", selectedResourceId);
-  }, [selectedResourceId]);
 
   useEffect(() => {
     if (data) setSelectedSpace(data);
@@ -82,25 +73,45 @@ export default function ListingDetailsInteractive({ slug }) {
     setSelection(null);
   }, [slug, setSelectedResourceId]);
 
+  const activeOffers = useMemo(() => {
+    const offers = space?.offers || [];
+    return offers.filter(isOfferActive);
+  }, [space?.offers]);
+
+  const hasActiveOffers = activeOffers.length > 0;
+
   useEffect(() => {
-    const mq = window.matchMedia("(min-width: 1024px)");
+    const mq = window.matchMedia('(min-width: 1024px)');
+
     const sync = () => {
       setIsDesktop(mq.matches);
-      if (mq.matches) {
-        setMobileBookingOpen(false);
-        setDesktopPanel((prev) =>
-          prev === "booking" || prev === "offers" || prev === "sponsored"
-            ? prev
-            : "offers"
-        );
-      } else {
+      if (!mq.matches) {
         setMobileBookingOpen(false);
       }
     };
+
     sync();
-    mq.addEventListener?.("change", sync);
-    return () => mq.removeEventListener?.("change", sync);
+    mq.addEventListener?.('change', sync);
+
+    return () => mq.removeEventListener?.('change', sync);
   }, []);
+
+  useEffect(() => {
+    document.body.style.overflow = plansModalOpen ? 'hidden' : '';
+
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [plansModalOpen]);
+
+  useEffect(() => {
+    if (!space || !isDesktop) return;
+
+    setDesktopPanel((prev) => {
+      if (prev === 'booking') return prev;
+      return hasActiveOffers ? 'offers' : 'sponsored';
+    });
+  }, [space?._id, isDesktop, hasActiveOffers]);
 
   useEffect(() => {
     const onScrollToAvailability = (e) => {
@@ -109,15 +120,15 @@ export default function ListingDetailsInteractive({ slug }) {
       if (resourceId) {
         setSelectedResourceId(resourceId);
         setBookingTarget({
-          mode: "resource",
+          mode: 'resource',
           id: resourceId,
         });
       }
 
       setTimeout(() => {
-        document.getElementById("availability-calendar")?.scrollIntoView({
-          behavior: "smooth",
-          block: "start",
+        document.getElementById('availability-calendar')?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'start',
         });
       }, 150);
     };
@@ -125,57 +136,27 @@ export default function ListingDetailsInteractive({ slug }) {
     const onResetAvailability = () => {
       setSelectedResourceId(null);
       setBookingTarget({
-        mode: "space",
+        mode: 'space',
         id: space?._id || null,
         spaceType: space?.spaceType || null,
       });
     };
 
     const onOpenBookingDrawer = () => {
-      if (isDesktop) setDesktopPanel("booking");
+      if (isDesktop) setDesktopPanel('booking');
       else setMobileBookingOpen(true);
     };
 
-    window.addEventListener("space:scroll-to-availability", onScrollToAvailability);
-    window.addEventListener("space:reset-availability", onResetAvailability);
-    window.addEventListener("open-booking-drawer", onOpenBookingDrawer);
+    window.addEventListener('space:scroll-to-availability', onScrollToAvailability);
+    window.addEventListener('space:reset-availability', onResetAvailability);
+    window.addEventListener('open-booking-drawer', onOpenBookingDrawer);
 
     return () => {
-      window.removeEventListener("space:scroll-to-availability", onScrollToAvailability);
-      window.removeEventListener("space:reset-availability", onResetAvailability);
-      window.removeEventListener("open-booking-drawer", onOpenBookingDrawer);
+      window.removeEventListener('space:scroll-to-availability', onScrollToAvailability);
+      window.removeEventListener('space:reset-availability', onResetAvailability);
+      window.removeEventListener('open-booking-drawer', onOpenBookingDrawer);
     };
   }, [isDesktop, setSelectedResourceId, setBookingTarget, space]);
-
-  const selectedResource = useMemo(() => {
-    if (!space?.resources?.length || !selectedResourceId) return null;
-    return space.resources.find((r) => String(r._id) === String(selectedResourceId)) || null;
-  }, [space?.resources, selectedResourceId]);
-
-  const calendarCapacity = useMemo(() => {
-    if (selectedResource) return resolvePositiveCapacity(selectedResource);
-    return resolvePositiveCapacity(space);
-  }, [selectedResource, space]);
-
-  const selectionSignature = useMemo(() => {
-    if (!selection) return "";
-    return JSON.stringify({
-      date: selection?.selectedDate || null,
-      slot: selection?.selectedSlot?.label || null,
-      start: selection?.selectedSlot?.start || null,
-      end: selection?.selectedSlot?.end || null,
-      durationCount: selection?.durationCount || null,
-      quantity: selection?.quantity || null,
-      rangeStart: selection?.rangeStart || null,
-      rangeEnd: selection?.rangeEnd || null,
-      activeTab: selection?.activeTab || null,
-    });
-  }, [selection]);
-
-  useEffect(() => {
-    if (openedSignatureRef.current === selectionSignature) return;
-    openedSignatureRef.current = selectionSignature;
-  }, [selectionSignature]);
 
   const handleSelectionChange = (data) => {
     setSelection((prev) => {
@@ -189,44 +170,87 @@ export default function ListingDetailsInteractive({ slug }) {
 
     if (!bookingTarget) {
       setBookingTarget({
-        mode: "space",
+        mode: 'space',
         id: space._id,
         spaceType: space.spaceType,
       });
     }
   }, [space, bookingTarget, setBookingTarget]);
 
-  const openBooking = () => {
-    if (isDesktop) setDesktopPanel("booking");
+  const openPlansModal = () => {
+    setPlansModalOpen(true);
+  };
+
+  const closePlansModal = () => {
+    setPlansModalOpen(false);
+  };
+
+  const handlePlanSelected = () => {
+    if (!space) return;
+
+    setPlansModalOpen(false);
+    setSelectedResourceId(null);
+    setBookingTarget({
+      mode: 'space',
+      id: space._id,
+      spaceType: space.spaceType,
+    });
+
+    if (isDesktop) setDesktopPanel('booking');
     else setMobileBookingOpen(true);
 
     setTimeout(() => {
-      document.getElementById("availability-calendar")?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
+      document.getElementById('availability-calendar')?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
       });
     }, 120);
   };
 
-  const scrollToPlans = () => {
-    document.getElementById("pricing-plans")?.scrollIntoView({
-      behavior: "smooth",
-      block: "start",
-    });
-  };
-
   const closeBooking = () => {
-    if (isDesktop) setDesktopPanel("offers");
-    else setMobileBookingOpen(false);
+    if (isDesktop) {
+      setDesktopPanel(hasActiveOffers ? 'offers' : 'sponsored');
+    } else {
+      setMobileBookingOpen(false);
+    }
   };
 
   const closeOffers = () => {
-    if (isDesktop) setDesktopPanel("sponsored");
+    if (isDesktop) setDesktopPanel('sponsored');
   };
 
-  const showDesktopBooking = isDesktop && desktopPanel === "booking";
-  const showDesktopOffers = isDesktop && desktopPanel === "offers";
-  const showDesktopSponsored = isDesktop && desktopPanel === "sponsored";
+  const getDayName = (date) => date.toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase();
+
+  const getOperatingHoursForDate = (date) => {
+    if (!space?.operatingHours || !date) {
+      return { openingHour: 9, closingHour: 21 };
+    }
+
+    const dayName = getDayName(date);
+    const dayConfig = space.operatingHours.find((d) => d.day === dayName);
+
+    if (!dayConfig) {
+      return { openingHour: 9, closingHour: 21 };
+    }
+
+    return {
+      openingHour: Number(dayConfig.openTime?.split(':')?.[0] ?? 9),
+      closingHour: Number(dayConfig.closeTime?.split(':')?.[0] ?? 21),
+    };
+  };
+
+  const isDayClosed = (date) => {
+    if (!space?.operatingHours || !date) return false;
+
+    const dayName = getDayName(date);
+    const dayConfig = space.operatingHours.find((d) => d.day === dayName);
+
+    return Boolean(dayConfig && !dayConfig.isOpen);
+  };
+
+  const showDesktopBooking = isDesktop && desktopPanel === 'booking';
+  const showDesktopOffers = isDesktop && desktopPanel === 'offers';
+  const showDesktopSponsored = isDesktop && desktopPanel === 'sponsored';
   const showMobileBooking = !isDesktop && mobileBookingOpen;
 
   const bookingCard = useMemo(() => {
@@ -264,41 +288,30 @@ export default function ListingDetailsInteractive({ slug }) {
           </div>
 
           <h3 className="mt-3 text-lg font-semibold tracking-tight text-slate-900 sm:text-xl">
-            Ready to book this space?
+            Explore bookable plans first
           </h3>
 
           <p className="mt-1 text-sm text-slate-600">
-            Check live availability, pick a slot, and review popular plans before you continue.
+            The workspace page is a container only. Choose a pricing plan or a resource before
+            continuing to booking.
           </p>
         </div>
 
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <button
-            type="button"
-            onClick={openBooking}
-            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-orange-500 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-600"
-          >
-            <CalendarDays className="h-4 w-4" />
-            Book Now
-            <ArrowRight className="h-4 w-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={scrollToPlans}
-            className="inline-flex items-center justify-center gap-2 rounded-2xl border border-orange-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-orange-50"
-          >
-            <Ticket className="h-4 w-4" />
-            View Plans
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={openPlansModal}
+          className="inline-flex items-center justify-center gap-2 self-start rounded-2xl border border-orange-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-orange-50"
+        >
+          <Ticket className="h-4 w-4" />
+          View Plans
+        </button>
       </div>
     </div>
   );
 
   return (
     <div className="relative mx-auto max-w-9xl overflow-x-hidden px-4 py-8 md:px-6 lg:px-8">
-      {viewMode === "workspace" && (
+      {viewMode === 'workspace' && (
         <div className="relative">
           <div
             className="transition-[padding-right] duration-300 ease-in-out"
@@ -312,19 +325,17 @@ export default function ListingDetailsInteractive({ slug }) {
               <AmenitiesSection />
               <Resources />
 
-              <div id="availability-calendar" ref={calendarRef} key={selectedResourceId || "space"}>
+              <div id="availability-calendar" ref={calendarRef} key={selectedResourceId || 'space'}>
                 <AvailabilityCalendar
                   spaceId={space._id}
                   bookingTarget={bookingTarget}
-                  openingHour={9}
-                  closingHour={21}
+                  getOperatingHoursForDate={getOperatingHoursForDate}
+                  isDayClosed={isDayClosed}
                   onSelectionChange={handleSelectionChange}
                 />
               </div>
 
-              <div id="pricing-plans" ref={pricingRef}>
-                <PricingTable />
-              </div>
+            
 
               <Shop />
               <ReviewsSection />
@@ -343,16 +354,18 @@ export default function ListingDetailsInteractive({ slug }) {
             {bookingCard}
           </BookingDrawer>
 
-          <BookingDrawer
-            variant="desktop"
-            open={showDesktopOffers}
-            onClose={closeOffers}
-            title="Offers"
-            desktopWidth={300}
-            closable={true}
-          >
-            <OffersDropdown onContinueBooking={openBooking} />
-          </BookingDrawer>
+          {hasActiveOffers && (
+            <BookingDrawer
+              variant="desktop"
+              open={showDesktopOffers}
+              onClose={closeOffers}
+              title="Offers"
+              desktopWidth={300}
+              closable={true}
+            >
+              <OffersDropdown offers={activeOffers} />
+            </BookingDrawer>
+          )}
 
           <BookingDrawer
             variant="desktop"
@@ -362,7 +375,7 @@ export default function ListingDetailsInteractive({ slug }) {
             desktopWidth={260}
             closable={false}
           >
-            <PlatformSponsored onGoToBooking={openBooking} />
+            <PlatformSponsored onViewPlans={openPlansModal} />
           </BookingDrawer>
 
           <div className="lg:hidden">
@@ -379,7 +392,7 @@ export default function ListingDetailsInteractive({ slug }) {
         </div>
       )}
 
-      {viewMode === "stay" && (
+      {viewMode === 'stay' && (
         <div className="space-y-10">
           <ImageGallery />
 
@@ -406,21 +419,58 @@ export default function ListingDetailsInteractive({ slug }) {
 
           <div id="availability-calendar">
             <AvailabilityCalendar
-              key={selectedResourceId || "space"}
+              key={selectedResourceId || 'space'}
               spaceId={space._id}
-              resourceId={selectedResourceId || null}
-              capacity={calendarCapacity}
+              bookingTarget={bookingTarget}
+              getOperatingHoursForDate={getOperatingHoursForDate}
+              isDayClosed={isDayClosed}
               onSelectionChange={handleSelectionChange}
             />
           </div>
 
-          <div id="pricing-plans">
-            <PricingTable />
-          </div>
+        
 
           <Shop />
           <ReviewsSection />
           <LocationMap />
+        </div>
+      )}
+
+      {plansModalOpen && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 sm:p-6">
+          <div
+            className="absolute inset-0 bg-slate-950/45 backdrop-blur-sm"
+            onClick={closePlansModal}
+          />
+
+          <div className="relative z-[71] max-h-[90vh] w-full max-w-5xl overflow-hidden rounded-[32px] border border-white/50 bg-white shadow-[0_24px_80px_rgba(15,23,42,0.22)]">
+            <div className="flex items-start justify-between gap-4 border-b border-orange-100 bg-gradient-to-r from-white via-orange-50 to-white px-5 py-4 sm:px-6">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-orange-600">
+                  Pricing plans
+                </p>
+                <h3 className="mt-1 text-xl font-semibold text-slate-900">
+                  Choose a plan before booking
+                </h3>
+                <p className="mt-1 text-sm text-slate-600">
+                  Space-level booking is disabled. Select a plan or book a resource to continue.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={closePlansModal}
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-orange-100 bg-white text-slate-600 transition hover:bg-orange-50 hover:text-slate-900"
+                aria-label="Close plans"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="max-h-[calc(90vh-108px)] overflow-y-auto px-5 py-5 sm:px-6">
+              <PricingTable onSelectPlan={handlePlanSelected} />
+            </div>
+          </div>
         </div>
       )}
     </div>

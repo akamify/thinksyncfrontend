@@ -95,7 +95,7 @@ const Header = () => {
   const getAccountLabel = () => {
     if (!isLoggedIn) return "Login";
     if (isAdmin) return "Admin";
-    return "Profile";
+    return "Dashboard";
   };
 
   const handleLogout = () => {
@@ -166,11 +166,10 @@ const Header = () => {
   return (
     <>
       <header
-        className={`fixed top-0 left-0 right-0 z-[1000] transition-all duration-500 ${
-          isScrolled
+        className={`fixed top-0 left-0 right-0 z-[1000] transition-all duration-500 ${isScrolled
             ? "py-3 bg-white/70 dark:bg-slate-900/70 backdrop-blur-xl shadow-[0_8px_32px_0_rgba(31,38,135,0.07)] border-b border-white/20"
             : "py-5 bg-transparent"
-        }`}
+          }`}
       >
         <div className="max-w-7xl mx-auto px-4 md:px-8">
           <div className="flex items-center justify-between">
@@ -192,11 +191,10 @@ const Header = () => {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`px-5 py-2 rounded-full text-sm font-medium transition-all duration-300 flex items-center gap-2 ${
-                    isActive(item.href)
+                  className={`px-5 py-2 rounded-full text-sm font-medium transition-all duration-300 flex items-center gap-2 ${isActive(item.href)
                       ? "bg-white dark:bg-primary text-primary dark:text-white shadow-sm scale-105"
                       : "text-slate-600 dark:text-slate-300 hover:text-primary dark:hover:text-white hover:bg-white/50"
-                  }`}
+                    }`}
                 >
                   <Icon name={item.icon} size={16} />
                   {item.label}
@@ -221,25 +219,26 @@ const Header = () => {
                   }
                 }}
               >
-                <button
-                  type="button"
-                  onClick={() => setIsAccountOpen((prev) => !prev)}
-                  className={`flex items-center gap-2 px-5 py-2.5 rounded-full border border-gray-200 dark:border-white/10 font-semibold text-sm transition-all duration-300 hover:border-primary/50 hover:shadow-md active:scale-95 ${
-                    isAccountOpen ? "bg-gray-50 dark:bg-white/5" : "bg-white dark:bg-slate-800"
-                  }`}
-                  aria-expanded={isAccountOpen}
-                  aria-haspopup="menu"
-                >
-                  <Icon name="UserCircleIcon" size={18} className="text-primary" />
-                  <span>{getAccountLabel()}</span>
-                  {isLoggedIn && (
-                    <Icon
-                      name="ChevronDownIcon"
-                      size={14}
-                      className={`transition-transform duration-300 ${isAccountOpen ? "rotate-180" : ""}`}
-                    />
-                  )}
-                </button>
+                <Link href={"/dashboard"}>
+                  <button
+                    type="button"
+                    onClick={() => setIsAccountOpen((prev) => !prev)}
+                    className={`flex items-center gap-2 px-5 py-2.5 rounded-full border border-gray-200 dark:border-white/10 font-semibold text-sm transition-all duration-300 hover:border-primary/50 hover:shadow-md active:scale-95 ${isAccountOpen ? "bg-gray-50 dark:bg-white/5" : "bg-white dark:bg-slate-800"
+                      }`}
+                    aria-expanded={isAccountOpen}
+                    aria-haspopup="menu"
+                  >
+                    <Icon name="UserCircleIcon" size={18} className="text-primary" />
+                    <span>{getAccountLabel()}</span>
+                    {isLoggedIn && (
+                      <Icon
+                        name="ChevronDownIcon"
+                        size={14}
+                        className={`transition-transform duration-300 ${isAccountOpen ? "rotate-180" : ""}`}
+                      />
+                    )}
+                  </button>
+                </Link>
 
                 {isAccountOpen && (
                   <div
@@ -254,9 +253,8 @@ const Header = () => {
 
               <Link
                 href={cta.href}
-                className={`hidden sm:flex items-center px-6 py-2.5 bg-primary text-white rounded-full text-sm font-bold shadow-lg shadow-primary/25 hover:shadow-primary/40 hover:-translate-y-0.5 transition-all active:scale-95 ${
-                  cta.disabled ? "pointer-events-none opacity-60" : ""
-                }`}
+                className={`hidden sm:flex items-center px-6 py-2.5 bg-primary text-white rounded-full text-sm font-bold shadow-lg shadow-primary/25 hover:shadow-primary/40 hover:-translate-y-0.5 transition-all active:scale-95 ${cta.disabled ? "pointer-events-none opacity-60" : ""
+                  }`}
               >
                 {cta.text}
               </Link>

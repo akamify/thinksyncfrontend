@@ -182,6 +182,35 @@ export const getSpaceBookings = async (spaceId) => {
 
 
 
+export const getMyBookings = async (params = {}) => {
+  try {
+    const query = new URLSearchParams(params).toString();
+
+    const res = await api.get(`/payout/me/bookings?${query}`);
+
+    return res.data;
+  } catch (err) {
+    console.error("getMyBookings error:", err);
+    throw err;
+  }
+};
+
+export const cancelMyBooking = async (bookingId, reason = "") => {
+  try {
+    const res = await api.post(`/payout/me/bookings/${bookingId}/cancel`, {
+      reason,
+    });
+
+    return res.data;
+  } catch (err) {
+    console.error("cancelMyBooking error:", err);
+    throw err;
+  }
+};
+
+
+
+
 // ACCESS TOKEM
 export const getAccessToken = () => localStorage.getItem('accessToken');
 

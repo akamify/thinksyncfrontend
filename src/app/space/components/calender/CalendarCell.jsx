@@ -1,27 +1,28 @@
-import React from "react";
+import React from 'react';
 import {
   cx,
-  formatLongDate,
   isPastDate,
   isSameMonth,
-  isSameDay,
   isWithinRange,
   isRangeStart,
   isRangeEnd,
-} from "../../../../utils/calendar";
+  toDateKey,
+} from '../../../../utils/calendar';
 
 function Badge({ status, children }) {
   const styles =
-    status === "full"
-      ? "border-red-200 bg-red-50 text-red-700"
-      : status === "partial"
-        ? "border-amber-200 bg-amber-50 text-amber-700"
-        : "border-emerald-200 bg-emerald-50 text-emerald-700";
+    status === 'full'
+      ? 'border-red-200 bg-red-50 text-red-700'
+      : status === 'partial'
+        ? 'border-amber-200 bg-amber-50 text-amber-700'
+        : status === 'closed' || status === 'locked'
+          ? 'border-slate-200 bg-slate-100 text-slate-600'
+          : 'border-emerald-200 bg-emerald-50 text-emerald-700';
 
   return (
     <span
       className={cx(
-        "inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide",
+        'inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide',
         styles
       )}
     >
@@ -30,69 +31,73 @@ function Badge({ status, children }) {
   );
 }
 
-export default function CalendarCell({
+function CalendarCellComponent({
   day,
   currentMonth,
-  selectedDate,
+  selectedDateKeys,
+  continuousSelection = false,
   rangeStart,
   rangeEnd,
   onClick,
   meta,
 }) {
+  const key = toDateKey(day);
   const past = isPastDate(day);
   const inMonth = isSameMonth(day, currentMonth);
-  const selected = isSameDay(day, selectedDate);
-  const inRange = isWithinRange(day, rangeStart, rangeEnd);
+  const selected = Boolean(selectedDateKeys?.has?.(key));
+  const inRange = continuousSelection && isWithinRange(day, rangeStart, rangeEnd);
   const rangeStartCell = isRangeStart(day, rangeStart, rangeEnd);
   const rangeEndCell = isRangeEnd(day, rangeStart, rangeEnd);
 
-  const isPastCell = past || meta.status === "past";
+  const isPastCell = past || meta.status === 'past';
+  const isClosedCell = meta.status === 'closed';
+  const isLockedCell = meta.status === 'locked';
+  const isFullCell = meta.status === 'full';
+  const isDisabled = isPastCell || isClosedCell || isLockedCell || isFullCell;
 
-  const badge =
-    isPastCell
-      ? "Past"
-      : meta.status === "full"
-        ? "Full"
-        : meta.status === "partial"
-          ? `${meta.remaining} left`
-          : "Open";
+  const badge = isPastCell
+    ? 'Past'
+    : isClosedCell
+      ? 'Closed'
+      : isLockedCell
+        ? 'Window'
+        : meta.status === 'full'
+          ? 'Full'
+          : meta.status === 'partial'
+            ? `${meta.remaining} left`
+            : 'Open';
 
   return (
     <button
       type="button"
-      disabled={isPastCell}
+      disabled={isDisabled}
       onClick={onClick}
       className={cx(
-        "min-h-[96px] rounded-2xl border p-3 text-left transition sm:min-h-[108px]",
-        isPastCell
-          ? "cursor-not-allowed border-zinc-200 bg-zinc-100 opacity-45"
-          : "hover:scale-[0.99] hover:shadow-sm",
+        'min-h-[96px] rounded-2xl border p-3 text-left transition sm:min-h-[108px]',
+        isDisabled
+          ? 'cursor-not-allowed border-zinc-200 bg-zinc-100 opacity-45'
+          : 'hover:scale-[0.99] hover:shadow-sm',
         selected || rangeStartCell || rangeEndCell
-          ? "border-teal-400 bg-white text-slate-900 shadow-sm ring-2 ring-teal-200"
+          ? 'border-teal-400 bg-white text-slate-900 shadow-sm ring-2 ring-teal-200'
           : inRange
-            ? "border-teal-200 bg-teal-50 text-slate-900"
-            : "border-zinc-200 bg-white text-slate-900",
-        !inMonth && "opacity-40"
+            ? 'border-teal-200 bg-teal-50 text-slate-900'
+            : 'border-zinc-200 bg-white text-slate-900',
+        !inMonth && 'opacity-40'
       )}
     >
       <div className="flex items-start justify-between gap-2">
-        <div
-          className={cx(
-            "text-sm font-semibold",
-            selected ? "text-teal-600" : "text-slate-900"
-          )}
-        >
+        <div className={cx('text-sm font-semibold', selected ? 'text-teal-600' : 'text-slate-900')}>
           {day.getDate()}
         </div>
 
-        {!isPastCell ? (
-          meta.status !== "available" ? (
+        {!isDisabled ? (
+          meta.status !== 'available' ? (
             <Badge status={meta.status}>{meta.status}</Badge>
           ) : (
             <span className="text-[11px] font-medium text-emerald-600">Open</span>
           )
         ) : (
-          <span className="text-[11px] font-medium text-zinc-500">Past</span>
+          <span className="text-[11px] font-medium text-zinc-500">{badge}</span>
         )}
       </div>
 
@@ -100,9 +105,25 @@ export default function CalendarCell({
 
       {rangeStartCell || rangeEndCell ? (
         <div className="mt-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-teal-600">
-          {rangeStartCell && rangeEndCell ? "Range selected" : rangeStartCell ? "From" : "To"}
+          {rangeStartCell && rangeEndCell ? 'Range selected' : rangeStartCell ? 'From' : 'To'}
         </div>
       ) : null}
     </button>
   );
 }
+
+export default React.memo(CalendarCellComponent, (prev, next) => {
+  return (
+    prev.onClick === next.onClick &&
+    prev.continuousSelection === next.continuousSelection &&
+    toDateKey(prev.day) === toDateKey(next.day) &&
+    toDateKey(prev.currentMonth) === toDateKey(next.currentMonth) &&
+    prev.rangeStart?.getTime?.() === next.rangeStart?.getTime?.() &&
+    prev.rangeEnd?.getTime?.() === next.rangeEnd?.getTime?.() &&
+    prev.selectedDateKeys === next.selectedDateKeys &&
+    prev.meta.status === next.meta.status &&
+    prev.meta.remaining === next.meta.remaining &&
+    prev.meta.totalSlots === next.meta.totalSlots &&
+    prev.meta.bookedQuantity === next.meta.bookedQuantity
+  );
+});

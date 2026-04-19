@@ -1,7 +1,8 @@
-"use client";
+'use client';
 
-import React, { useMemo, useRef, useEffect, useState, useCallback } from "react";
-import { motion } from "framer-motion";
+import React, { useMemo, useRef, useEffect, useState, useCallback } from 'react';
+import Image from 'next/image';
+import { motion } from 'framer-motion';
 import {
   Plus,
   Users,
@@ -11,11 +12,36 @@ import {
   ArrowRight,
   ChevronRight,
   ChevronLeft,
-} from "lucide-react";
-import AppImage from "../../../components/ui/AppImage";
-import { useSpaceStore } from "../../../store/useSpaceStore";
+  ImageOff,
+} from 'lucide-react';
+import { useSpaceStore } from '../../../store/useSpaceStore';
 
-const RESOURCE_FOCUS_EVENT = "space:focus-resource";
+const RESOURCE_FOCUS_EVENT = 'space:focus-resource';
+
+function ImageSkeleton() {
+  return (
+    <div className="absolute inset-0 overflow-hidden bg-slate-200">
+      <div className="absolute inset-0 animate-pulse bg-gradient-to-r from-slate-200 via-slate-100 to-slate-200" />
+      <div className="absolute inset-0 flex items-center justify-center">
+        <div className="flex flex-col items-center gap-2 text-slate-400">
+          <ImageOff className="h-7 w-7 opacity-70" />
+          <span className="text-[10px] font-bold uppercase tracking-widest">Loading</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ImageErrorState() {
+  return (
+    <div className="absolute inset-0 flex items-center justify-center bg-slate-100">
+      <div className="flex flex-col items-center gap-2 text-slate-400">
+        <ImageOff className="h-7 w-7 opacity-70" />
+        <span className="text-[10px] font-bold uppercase tracking-widest">Image unavailable</span>
+      </div>
+    </div>
+  );
+}
 
 export default function Resources() {
   const space = useSpaceStore((s) => s.selectedSpace);
@@ -24,34 +50,43 @@ export default function Resources() {
   const clearBaseItem = useSpaceStore((s) => s.clearBaseItem);
   const clearCart = useSpaceStore((s) => s.clearCart);
   const clearSelectedBooking = useSpaceStore((s) => s.clearSelectedBooking);
-
-  // These two should exist in the store
   const setSelectedResourceId = useSpaceStore((s) => s.setSelectedResourceId);
-  const clearSelectedResourceId = useSpaceStore((s) => s.clearSelectedResourceId);
+  const setBookingTarget = useSpaceStore((s) => s.setBookingTarget);
 
   const scrollContainerRef = useRef(null);
   const cardRefs = useRef(new Map());
   const focusTimerRef = useRef(null);
-  const [activeResourceId, setActiveResourceId] = useState(null);
 
-  const bookingTarget = useSpaceStore((s) => s.bookingTarget);
-  const setBookingTarget = useSpaceStore((s) => s.setBookingTarget);
+  const [activeResourceId, setActiveResourceId] = useState(null);
+  const [loadedImages, setLoadedImages] = useState({});
+  const [erroredImages, setErroredImages] = useState({});
 
   const normalize = useCallback((value) => {
-    return (value || "")
+    return (value || '')
       .toString()
       .toLowerCase()
       .trim()
-      .replace(/[_-]+/g, " ")
-      .replace(/\s+/g, " ");
+      .replace(/[_-]+/g, ' ')
+      .replace(/\s+/g, ' ');
   }, []);
 
   const resources = useMemo(() => {
     const list = Array.isArray(space?.resources) ? space.resources : [];
     return list
-      .filter((r) => r && (r.type || "").toLowerCase() !== "food")
+      .filter((r) => r && (r.type || '').toLowerCase() !== 'food')
       .filter((r) => r.isActive !== false);
   }, [space?.resources]);
+
+  const resourcesSignature = useMemo(() => {
+    return resources
+      .map((r) => `${r?._id || r?.id || r?.name}:${r?.images?.[0]?.url || ''}:${r?.updatedAt || ''}`)
+      .join('|');
+  }, [resources]);
+
+  useEffect(() => {
+    setLoadedImages({});
+    setErroredImages({});
+  }, [resourcesSignature]);
 
   const findMatchingResource = useCallback(
     (query) => {
@@ -59,19 +94,17 @@ export default function Resources() {
       if (!normalizedQuery) return null;
 
       const aliasMap = {
-        "meeting room": ["meeting room", "meeting_room"],
-        "private cabin": ["private cabin", "private_cabin"],
-        "conference room": ["conference room", "conference_room", "conference area"],
-        "open desk": ["open desk", "open_desk"],
+        'meeting room': ['meeting room', 'meeting_room'],
+        'private cabin': ['private cabin', 'private_cabin'],
+        'conference room': ['conference room', 'conference_room', 'conference area'],
+        'open desk': ['open desk', 'open_desk'],
       };
 
       const aliases = aliasMap[normalizedQuery] || [normalizedQuery];
 
       return resources.find((res) => {
         const candidates = [res?._id, res?.name, res?.type].map(normalize);
-        return aliases.some((alias) =>
-          candidates.some((candidate) => candidate.includes(alias))
-        );
+        return aliases.some((alias) => candidates.some((candidate) => candidate.includes(alias)));
       });
     },
     [normalize, resources]
@@ -82,9 +115,9 @@ export default function Resources() {
     if (!el) return;
 
     el.scrollIntoView({
-      behavior: "smooth",
-      block: "nearest",
-      inline: "center",
+      behavior: 'smooth',
+      block: 'nearest',
+      inline: 'center',
     });
 
     setActiveResourceId(resourceId);
@@ -98,7 +131,7 @@ export default function Resources() {
 
   useEffect(() => {
     const onFocusResource = (event) => {
-      const query = event?.detail?.query || "";
+      const query = event?.detail?.query || '';
       const target = findMatchingResource(query);
 
       if (target?._id) {
@@ -114,8 +147,6 @@ export default function Resources() {
     };
   }, [findMatchingResource, focusResourceCard]);
 
-
-
   if (!resources || resources.length === 0) return null;
 
   const getPricing = (res) => ({
@@ -123,7 +154,7 @@ export default function Resources() {
     daily: Number(res.prices?.daily ?? res.meta?.prices?.daily ?? 0),
     weekly: Number(res.prices?.weekly ?? res.meta?.prices?.weekly ?? 0),
     monthly: Number(res.prices?.monthly ?? res.meta?.prices?.monthly ?? 0),
-    currency: res.prices?.currency || res.meta?.prices?.currency || "INR",
+    currency: res.prices?.currency || res.meta?.prices?.currency || 'INR',
     show: {
       hourly: true,
       daily: true,
@@ -132,17 +163,12 @@ export default function Resources() {
     },
   });
 
-  const getResourceUnitPrice = (res, plan = "daily") => {
+  const getResourceUnitPrice = (res, plan = 'daily') => {
     const pricing = getPricing(res);
-    if (res.type === "food") return Number(res.foodPrice || 0);
+    if (res.type === 'food') return Number(res.foodPrice || 0);
 
     return Number(
-      pricing[plan] ||
-      pricing.daily ||
-      pricing.hourly ||
-      pricing.weekly ||
-      pricing.monthly ||
-      0
+      pricing[plan] || pricing.daily || pricing.hourly || pricing.weekly || pricing.monthly || 0
     );
   };
 
@@ -152,11 +178,11 @@ export default function Resources() {
     clearSelectedBooking?.();
 
     const pricing = getPricing(res);
-    const unitPrice = getResourceUnitPrice(res, "daily");
+    const unitPrice = getResourceUnitPrice(res, 'daily');
 
     const item = {
       id: res._id,
-      source: "resource",
+      source: 'resource',
       name: res.name,
       type: res.type,
       unitPrice,
@@ -169,37 +195,35 @@ export default function Resources() {
     };
 
     setBaseItem(item);
-    addToCart(item);
 
-    // ✅ exact calendar scope
     setSelectedResourceId?.(res._id);
     setBookingTarget?.({
-      mode: "resource",
+      mode: 'resource',
       id: res._id,
       name: res.name,
       type: res.type,
     });
 
     window.dispatchEvent(
-      new CustomEvent("space:scroll-to-availability", {
+      new CustomEvent('space:scroll-to-availability', {
         detail: { resourceId: res._id },
       })
     );
 
     window.dispatchEvent(
-      new CustomEvent("open-booking-drawer", {
-        detail: { source: "resource", resourceId: res._id },
+      new CustomEvent('open-booking-drawer', {
+        detail: { source: 'resource', resourceId: res._id },
       })
     );
   };
 
   const handleAddOn = (res) => {
     const pricing = getPricing(res);
-    const unitPrice = getResourceUnitPrice(res, "daily");
+    const unitPrice = getResourceUnitPrice(res, 'daily');
 
     addToCart({
       id: res._id,
-      source: "resource",
+      source: 'resource',
       name: res.name,
       type: res.type,
       unitPrice,
@@ -212,18 +236,18 @@ export default function Resources() {
     });
 
     window.dispatchEvent(
-      new CustomEvent("open-booking-drawer", {
-        detail: { source: "addon", resourceId: res._id },
+      new CustomEvent('open-booking-drawer', {
+        detail: { source: 'addon', resourceId: res._id },
       })
     );
   };
 
   const scroll = (direction) => {
     if (scrollContainerRef.current) {
-      const scrollAmount = direction === "left" ? -420 : 420;
+      const scrollAmount = direction === 'left' ? -420 : 420;
       scrollContainerRef.current.scrollBy({
         left: scrollAmount,
-        behavior: "smooth",
+        behavior: 'smooth',
       });
     }
   };
@@ -233,8 +257,7 @@ export default function Resources() {
       <div className="mb-8 flex flex-col justify-between gap-4 md:flex-row md:items-end">
         <div className="space-y-2">
           <h2 className="text-3xl font-extrabold tracking-tight text-slate-900 md:text-4xl">
-            Workspace{" "}
-            <span className="font-serif italic text-[#d97706]">Essentials</span>
+            Workspace <span className="font-serif italic text-[#d97706]">Essentials</span>
           </h2>
           <p className="max-w-md text-base text-slate-500">
             High-performance tools and spaces designed for the modern professional.
@@ -249,14 +272,14 @@ export default function Resources() {
             View all amenities <ArrowRight className="h-4 w-4" />
           </button>
           <button
-            onClick={() => scroll("left")}
+            onClick={() => scroll('left')}
             className="rounded-full border border-slate-200 bg-white p-2 text-slate-600 shadow-sm transition-all hover:bg-slate-50 hover:text-slate-900"
             type="button"
           >
             <ChevronLeft className="h-5 w-5" />
           </button>
           <button
-            onClick={() => scroll("right")}
+            onClick={() => scroll('right')}
             className="rounded-full border border-slate-200 bg-white p-2 text-slate-600 shadow-sm transition-all hover:bg-slate-50 hover:text-slate-900"
             type="button"
           >
@@ -271,13 +294,14 @@ export default function Resources() {
           className="grid grid-flow-col gap-6 overflow-x-auto pb-8 scroll-smooth snap-x snap-mandatory [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden auto-cols-[85%] sm:auto-cols-[55%] md:auto-cols-[48%] lg:auto-cols-[42%] xl:auto-cols-[38%]"
         >
           {resources.map((res, index) => {
-            const imageUrl = (res.images && res.images[0]?.url) || "/placeholder.png";
+            const imageUrl = res?.images?.[0]?.url || '';
             const displayPrice =
-              (res.prices &&
-                (res.prices.hourly ?? res.prices.daily ?? res.prices.monthly)) ??
-              0;
+              (res.prices && (res.prices.hourly ?? res.prices.daily ?? res.prices.monthly)) ?? 0;
 
             const isActive = activeResourceId === res._id;
+            const isLoaded = !!loadedImages[res._id];
+            const isErrored = !!erroredImages[res._id];
+            const hasImage = Boolean(imageUrl);
 
             return (
               <motion.div
@@ -292,25 +316,56 @@ export default function Resources() {
                 initial={{ opacity: 0, x: 20 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ duration: 0.4, delay: index * 0.05 }}
-                className={`group relative w-full min-w-0 snap-start rounded-[1.5rem] border bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md ${isActive
-                  ? "border-[#d97706] ring-2 ring-[#d97706]/20 shadow-lg"
-                  : "border-slate-100"
-                  }`}
+                className={`group relative w-full min-w-0 snap-start rounded-[1.5rem] border bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md ${
+                  isActive
+                    ? 'border-[#d97706] ring-2 ring-[#d97706]/20 shadow-lg'
+                    : 'border-slate-100'
+                }`}
               >
                 <div className="relative aspect-[4/3] w-full overflow-hidden rounded-t-[1.5rem] bg-slate-100">
-                  <AppImage
-                    src={imageUrl}
-                    alt={res.name}
-                    className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
-                  />
+                  {!hasImage ? (
+                    <ImageErrorState />
+                  ) : (
+                    <>
+                      {!isLoaded && !isErrored && <ImageSkeleton />}
+
+                      <Image
+                        key={`${res._id}-${imageUrl}`}
+                        src={imageUrl}
+                        alt={res.name}
+                        fill
+                        sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                        className={`object-cover transition-transform duration-700 ease-out group-hover:scale-105 ${
+                          isLoaded ? 'opacity-100' : 'opacity-0'
+                        }`}
+                        priority={index === 0}
+                        onLoadingComplete={() => {
+                          setLoadedImages((prev) => ({
+                            ...prev,
+                            [res._id]: true,
+                          }));
+                        }}
+                        onError={() => {
+                          setErroredImages((prev) => ({
+                            ...prev,
+                            [res._id]: true,
+                          }));
+                        }}
+                      />
+
+                      {isErrored && <ImageErrorState />}
+                    </>
+                  )}
+
                   <div className="absolute right-4 top-4 min-w-[80px] rounded-xl border border-slate-100 bg-white px-3 py-1.5 shadow-lg">
                     <span className="mb-0.5 block text-[9px] font-bold uppercase tracking-widest text-slate-500">
                       Starts At
                     </span>
                     <span className="text-lg font-black leading-none text-slate-900">
-                      ₹{Number(displayPrice).toLocaleString("en-IN")}
+                      ₹{Number(displayPrice).toLocaleString('en-IN')}
                     </span>
                   </div>
+
                   <div className="absolute bottom-4 left-4">
                     <div className="flex items-center gap-1.5 rounded-full border border-white/10 bg-slate-900/80 px-3 py-1.5 text-xs font-semibold text-white shadow-sm backdrop-blur-md">
                       <Shield className="h-3.5 w-3.5 text-emerald-400" />
@@ -323,16 +378,14 @@ export default function Resources() {
                   <div className="mb-2 flex items-start justify-between">
                     <div>
                       <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-widest text-[#d97706]">
-                        {res.type ? String(res.type).replace(/_/g, " ") : "Specialty"}
+                        {res.type ? String(res.type).replace(/_/g, ' ') : 'Specialty'}
                       </span>
-                      <h3 className="line-clamp-1 text-xl font-bold text-slate-900">
-                        {res.name}
-                      </h3>
+                      <h3 className="line-clamp-1 text-xl font-bold text-slate-900">{res.name}</h3>
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-1">
                       <Users className="h-3.5 w-3.5 text-slate-400" />
                       <span className="text-xs font-bold text-slate-700">
-                        {res.capacity?.max ?? res.capacity ?? "1"}
+                        {res.capacity?.max ?? res.capacity ?? '1'}
                       </span>
                     </div>
                   </div>
