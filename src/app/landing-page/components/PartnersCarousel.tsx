@@ -39,7 +39,7 @@ const PartnersCarousel = () => {
       {/* Background Accent */}
       <div className="absolute top-0 left-1/2 -z-10 h-[400px] w-full -translate-x-1/2 bg-[radial-gradient(50%_50%_at_50%_0%,rgba(var(--primary-rgb),0.05)_0%,transparent_100%)]" />
 
-      <div className="mx-auto max-w-7xl px-4">
+      <div className="mx-auto max-w-8xl px-4">
         {/* Section Header */}
         <div className="mb-16 text-center">
           <motion.span

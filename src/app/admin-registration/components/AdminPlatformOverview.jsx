@@ -79,7 +79,7 @@ export default function AdminPlatformOverview() {
         <div className="absolute bottom-0 right-1/4 w-[400px] h-[400px] bg-blue-100/40 blur-[140px] rounded-full"></div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-6">
+      <div className="max-w-8xl mx-auto px-8">
         {/* Header Section */}
         <div className="max-w-3xl mx-auto text-center mb-20 lg:mb-32">
           <h2 className="text-sm font-bold tracking-[0.2em] uppercase text-orange-600 mb-6">

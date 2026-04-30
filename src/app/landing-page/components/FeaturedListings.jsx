@@ -17,7 +17,7 @@ export default function FeaturedListings() {
   if (isLoading) {
     return (
       <section className="relative overflow-hidden bg-background px-4 py-20 lg:py-28">
-        <div className="mx-auto max-w-7xl">
+        <div className="mx-auto max-w-8xl">
           <p>Loading...</p>
         </div>
       </section>
@@ -27,7 +27,7 @@ export default function FeaturedListings() {
   if (isError) {
     return (
       <section className="relative overflow-hidden bg-background px-4 py-20 lg:py-28">
-        <div className="mx-auto max-w-7xl">
+        <div className="mx-auto max-w-8xl">
           <p>Failed to load listings</p>
         </div>
       </section>
@@ -40,7 +40,7 @@ export default function FeaturedListings() {
     <section className="relative overflow-hidden bg-background px-4 py-20 lg:py-28">
       <div className="absolute top-0 left-1/2 -z-10 h-64 w-full -translate-x-1/2 bg-gradient-to-b from-primary/5 to-transparent opacity-50" />
 
-      <div className="mx-auto max-w-7xl">
+      <div className="mx-auto max-w-8xl">
         {/* Header */}
         <div className="mb-12 text-center md:mb-16">
           <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-4 py-1.5 backdrop-blur-sm">

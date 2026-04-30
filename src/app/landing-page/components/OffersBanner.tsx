@@ -77,7 +77,7 @@ const OffersBanner = () => {
          <div className="absolute bottom-0 left-0 h-64 w-64 rounded-full bg-purple-400" />
       </div>
 
-      <div className="relative mx-auto max-w-7xl">
+      <div className="relative mx-auto max-w-8xl">
         {/* Main Banner */}
         <div className={`relative min-h-[400px] overflow-hidden rounded-[2rem] bg-gradient-to-br ${currentOffer.color} shadow-2xl`}>
           {/* Animated Background Pattern */}

@@ -34,7 +34,7 @@ export default function Differentiators() {
       {/* Background Accents */}
       <div className="absolute top-0 right-0 -translate-y-1/2 translate-x-1/2 w-96 h-96 bg-orange-50 blur-[120px] rounded-full pointer-events-none opacity-60"></div>
 
-      <div className="max-w-7xl mx-auto px-6">
+      <div className="max-w-8xl mx-auto px-6">
         {/* Header Section */}
         <div className="max-w-3xl mb-16">
           <h2 className="text-4xl md:text-5xl font-black text-slate-900 leading-tight">

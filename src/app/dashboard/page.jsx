@@ -611,7 +611,7 @@ export default function DashboardPage() {
   const contactLabel = getContactLabel(profile);
 
   return (
-    <div className="mx-auto max-w-7xl space-y-8 pb-10 font-sans">
+    <div className="mx-auto max-w-8xl space-y-8 pb-10 font-sans">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}

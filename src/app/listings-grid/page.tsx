@@ -17,7 +17,7 @@ export default function ListingsGridPage() {
       <main className="min-h-screen bg-background">
         {/* Hero Section with Search */}
         <section className="bg-gradient-to-br from-primary/5 via-background to-secondary/5 py-12">
-          <div className="mx-auto max-w-9xl px-4 md:px-6 lg:px-8">
+          <div className="mx-auto max-w-8xl px-4 md:px-6 lg:px-8">
             <Breadcrumb />
             
             <div className="mb-8 space-y-3 text-center">

@@ -279,7 +279,7 @@ const ListingsGridInteractive = () => {
 
   if (!isHydrated) {
     return (
-      <div className="mx-auto max-w-9xl px-4 py-8 md:px-6 lg:px-8">
+      <div className="mx-auto max-w-8xl px-4 py-8 md:px-6 lg:px-8">
         <div className="grid gap-6 md:grid-cols-[280px,1fr]">
           <div className="hidden md:block">
             <div className="h-96 animate-pulse rounded-xl bg-muted" />
@@ -298,7 +298,7 @@ const ListingsGridInteractive = () => {
   }
 
   return (
-    <div className="mx-auto max-w-9xl px-4 py-8 md:px-6 lg:px-8">
+    <div className="mx-auto max-w-8xl px-4 py-8 md:px-6 lg:px-8">
       <div className="grid gap-6 lg:grid-cols-[280px,1fr]"> 
        {/* Desktop Filter Panel */}
         <FilterPanel

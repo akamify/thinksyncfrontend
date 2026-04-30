@@ -1,25 +1,59 @@
-'use client';
+"use client";
 
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { fetchSpaceDetails } from '../../../api/spaceApi';
-import { useSpaceStore } from '../../../store/useSpaceStore';
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
+import {
+  X,
+  CalendarClock,
+  Users,
+  MapPin,
+  ChevronDown,
+} from "lucide-react";
 
-import { Ticket, Sparkles, X } from 'lucide-react';
+import { fetchSpaceDetails } from "../../../api/spaceApi";
+import { useSpaceStore } from "../../../store/useSpaceStore";
+import { useAuth } from "../../../context/AuthContext";
 
-import ImageGallery from './ImageGallery';
-import SpaceOverview from './SpaceOverview';
-import AmenitiesSection from './AmenitiesSection';
-import PricingTable from './PricingTable';
-import AvailabilityCalendar from './AvailabilityCalender';
-import ReviewsSection from './ReviewSection';
-import BookingCard from './BookingCard';
-import LocationMap from './LocationMap';
-import Resources from './Resources';
-import Shop from './Shop';
-import BookingDrawer from './BookingDrawer';
-import OffersDropdown from './OffersDropdown';
-import PlatformSponsored from './PlatformSponsored';
+import {
+  buildChargeBreakdown,
+  getPlanPricingMap,
+  normalizePlan,
+  normalizePricing,
+} from "../../../utils/booking";
+
+import ImageGallery from "./ImageGallery";
+import SpaceOverview from "./SpaceOverview";
+import AmenitiesSection from "./AmenitiesSection";
+import PricingTable from "./PricingTable";
+import AvailabilityCalendar from "./AvailabilityCalender";
+import ReviewsSection from "./ReviewSection";
+import BookingCard from "./BookingCard";
+import LocationMap from "./LocationMap";
+import Resources from "./Resources";
+import Shop from "./Shop";
+import BookingDrawer from "./BookingDrawer";
+import OffersDropdown from "./OffersDropdown";
+import PlatformSponsored from "./PlatformSponsored";
+import PricingPlanBtn from "./PricingPlanBtn";
+import PrivateOfficeEnquiry from "./PrivateOfficeEnquiry";
+import PrivateOfficeSponsoredCard from "./PrivateOfficeSponsoredCard";
+import Enquiry from "./Enquiry";
+
+function getUIVisibility(spaceType, accountType) {
+  const isPrivate = spaceType === "private_office";
+  const isEmployee = accountType === "employee";
+
+  return {
+    resources: !isPrivate || isEmployee,
+    calendar: !isPrivate || isEmployee,
+    booking: !isPrivate || isEmployee,
+    shop: !isPrivate || isEmployee,
+    pricing: !isPrivate,
+    offers: !isEmployee,
+    sponsored: true,
+  };
+}
 
 function isOfferActive(offer) {
   if (!offer) return false;
@@ -35,7 +69,39 @@ function isOfferActive(offer) {
   return true;
 }
 
+function createBookingTarget(space, resourceId = null) {
+  if (!space) return null;
+
+  return {
+    id: resourceId || space._id || null,
+    resourceId: resourceId || null,
+    spaceType: space.spaceType || null,
+  };
+}
+
+function formatMoney(value) {
+  return Number(Math.round(Number(value || 0))).toLocaleString("en-IN");
+}
+
+function InlineCard({ title, subtitle, children }) {
+  return (
+    <section className="rounded-[28px] border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="mb-4">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-orange-600">
+          {subtitle}
+        </p>
+        <h3 className="mt-1 text-xl font-semibold tracking-tight text-slate-900">
+          {title}
+        </h3>
+      </div>
+      {children}
+    </section>
+  );
+}
+
 export default function ListingDetailsInteractive({ slug }) {
+  const router = useRouter();
+
   const {
     selectedSpace,
     setSelectedSpace,
@@ -43,35 +109,54 @@ export default function ListingDetailsInteractive({ slug }) {
     setSelectedResourceId,
     bookingTarget,
     setBookingTarget,
+    baseItem,
+    setSelectedBooking,
   } = useSpaceStore();
 
-  const [selection, setSelection] = useState(null);
-  const viewMode = 'workspace';
+  const auth = useAuth() || {};
+  const role = auth.role || null;
+  const accountType = auth.accountType || null;
+  const isEmployee = accountType === "employee" || auth.isEmployee === true;
 
+  const [selection, setSelection] = useState(null);
   const [isDesktop, setIsDesktop] = useState(false);
-  const [desktopPanel, setDesktopPanel] = useState('sponsored');
-  const [mobileBookingOpen, setMobileBookingOpen] = useState(false);
+  const [desktopPanel, setDesktopPanel] = useState("sponsored");
   const [plansModalOpen, setPlansModalOpen] = useState(false);
+  const [openEnquiry, setOpenEnquiry] = useState(false);
+  const [mobileSummaryOpen, setMobileSummaryOpen] = useState(false);
 
   const calendarRef = useRef(null);
-  const pricingRef = useRef(null);
 
   const { data, isLoading } = useQuery({
-    queryKey: ['space', slug],
+    queryKey: ["space", slug],
     queryFn: () => fetchSpaceDetails(slug),
-    enabled: !selectedSpace,
+    enabled: !!slug,
   });
 
   useEffect(() => {
     if (data) setSelectedSpace(data);
   }, [data, setSelectedSpace]);
 
-  const space = selectedSpace || data || null;
+  const space = data || selectedSpace || null;
+  const spaceType = space?.spaceType || null;
+
+  const ui = useMemo(
+    () => getUIVisibility(spaceType, accountType),
+    [spaceType, accountType],
+  );
+
+  const isPrivateOffice = spaceType === "private_office";
+  const isCompanyAdmin = accountType === "company_admin";
+
+  const showPrivateOfficePublicLayout =
+    isPrivateOffice && !isEmployee && !isCompanyAdmin;
 
   useEffect(() => {
     setSelectedResourceId(null);
     setSelection(null);
-  }, [slug, setSelectedResourceId]);
+    setBookingTarget(null);
+    setMobileSummaryOpen(false);
+  }, [slug, setSelectedResourceId, setBookingTarget, setSelectedSpace]);
 
   const activeOffers = useMemo(() => {
     const offers = space?.offers || [];
@@ -81,82 +166,108 @@ export default function ListingDetailsInteractive({ slug }) {
   const hasActiveOffers = activeOffers.length > 0;
 
   useEffect(() => {
-    const mq = window.matchMedia('(min-width: 1024px)');
+    const mq = window.matchMedia("(min-width: 1024px)");
 
     const sync = () => {
       setIsDesktop(mq.matches);
-      if (!mq.matches) {
-        setMobileBookingOpen(false);
-      }
+      if (mq.matches) setMobileSummaryOpen(false);
     };
 
     sync();
-    mq.addEventListener?.('change', sync);
+    mq.addEventListener?.("change", sync);
 
-    return () => mq.removeEventListener?.('change', sync);
+    return () => mq.removeEventListener?.("change", sync);
   }, []);
 
   useEffect(() => {
-    document.body.style.overflow = plansModalOpen ? 'hidden' : '';
+    document.body.style.overflow = plansModalOpen ? "hidden" : "";
 
     return () => {
-      document.body.style.overflow = '';
+      document.body.style.overflow = "";
     };
   }, [plansModalOpen]);
 
   useEffect(() => {
     if (!space || !isDesktop) return;
+    if (showPrivateOfficePublicLayout) return;
 
     setDesktopPanel((prev) => {
-      if (prev === 'booking') return prev;
-      return hasActiveOffers ? 'offers' : 'sponsored';
+      if (prev === "booking") return prev;
+      if (hasActiveOffers) return "offers";
+      return "sponsored";
     });
-  }, [space?._id, isDesktop, hasActiveOffers]);
+  }, [space?._id, isDesktop, hasActiveOffers, showPrivateOfficePublicLayout]);
+
+  const scrollToResources = () => {
+    document.getElementById("resources-section")?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+  };
+
+  const scrollToAvailability = () => {
+    document.getElementById("availability-calendar")?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+  };
 
   useEffect(() => {
     const onScrollToAvailability = (e) => {
+      if (!ui.calendar) return;
+
       const resourceId = e?.detail?.resourceId || null;
 
       if (resourceId) {
         setSelectedResourceId(resourceId);
-        setBookingTarget({
-          mode: 'resource',
-          id: resourceId,
-        });
+        setBookingTarget(createBookingTarget(space, resourceId));
       }
 
       setTimeout(() => {
-        document.getElementById('availability-calendar')?.scrollIntoView({
-          behavior: 'smooth',
-          block: 'start',
-        });
+        scrollToAvailability();
       }, 150);
     };
 
     const onResetAvailability = () => {
+      if (!ui.calendar) return;
       setSelectedResourceId(null);
-      setBookingTarget({
-        mode: 'space',
-        id: space?._id || null,
-        spaceType: space?.spaceType || null,
-      });
+      setBookingTarget(createBookingTarget(space));
+      setMobileSummaryOpen(false);
     };
 
     const onOpenBookingDrawer = () => {
-      if (isDesktop) setDesktopPanel('booking');
-      else setMobileBookingOpen(true);
+      if (!ui.booking) return;
+
+      if (isDesktop) {
+        setDesktopPanel("booking");
+      } else {
+        if (!selectedResourceId) {
+          scrollToResources();
+        } else if (!selection?.canBook) {
+          scrollToAvailability();
+        }
+      }
     };
 
-    window.addEventListener('space:scroll-to-availability', onScrollToAvailability);
-    window.addEventListener('space:reset-availability', onResetAvailability);
-    window.addEventListener('open-booking-drawer', onOpenBookingDrawer);
+    window.addEventListener("space:scroll-to-availability", onScrollToAvailability);
+    window.addEventListener("space:reset-availability", onResetAvailability);
+    window.addEventListener("open-booking-drawer", onOpenBookingDrawer);
 
     return () => {
-      window.removeEventListener('space:scroll-to-availability', onScrollToAvailability);
-      window.removeEventListener('space:reset-availability', onResetAvailability);
-      window.removeEventListener('open-booking-drawer', onOpenBookingDrawer);
+      window.removeEventListener("space:scroll-to-availability", onScrollToAvailability);
+      window.removeEventListener("space:reset-availability", onResetAvailability);
+      window.removeEventListener("open-booking-drawer", onOpenBookingDrawer);
     };
-  }, [isDesktop, setSelectedResourceId, setBookingTarget, space]);
+  }, [
+    isDesktop,
+    selection?.canBook,
+    selectedResourceId,
+    setSelectedResourceId,
+    setBookingTarget,
+    space,
+    ui.calendar,
+    ui.booking,
+  ]);
 
   const handleSelectionChange = (data) => {
     setSelection((prev) => {
@@ -169,15 +280,12 @@ export default function ListingDetailsInteractive({ slug }) {
     if (!space) return;
 
     if (!bookingTarget) {
-      setBookingTarget({
-        mode: 'space',
-        id: space._id,
-        spaceType: space.spaceType,
-      });
+      setBookingTarget(createBookingTarget(space));
     }
   }, [space, bookingTarget, setBookingTarget]);
 
   const openPlansModal = () => {
+    if (!ui.pricing) return;
     setPlansModalOpen(true);
   };
 
@@ -186,40 +294,34 @@ export default function ListingDetailsInteractive({ slug }) {
   };
 
   const handlePlanSelected = () => {
-    if (!space) return;
+    if (!space || !ui.booking) return;
 
     setPlansModalOpen(false);
     setSelectedResourceId(null);
-    setBookingTarget({
-      mode: 'space',
-      id: space._id,
-      spaceType: space.spaceType,
-    });
+    setBookingTarget(createBookingTarget(space));
 
-    if (isDesktop) setDesktopPanel('booking');
-    else setMobileBookingOpen(true);
+    if (isDesktop) setDesktopPanel("booking");
 
     setTimeout(() => {
-      document.getElementById('availability-calendar')?.scrollIntoView({
-        behavior: 'smooth',
-        block: 'start',
-      });
+      scrollToAvailability();
     }, 120);
   };
 
   const closeBooking = () => {
+    if (!ui.booking) return;
+
     if (isDesktop) {
-      setDesktopPanel(hasActiveOffers ? 'offers' : 'sponsored');
-    } else {
-      setMobileBookingOpen(false);
+      if (hasActiveOffers && !showPrivateOfficePublicLayout) setDesktopPanel("offers");
+      else setDesktopPanel("sponsored");
     }
   };
 
   const closeOffers = () => {
-    if (isDesktop) setDesktopPanel('sponsored');
+    if (isDesktop) setDesktopPanel("sponsored");
   };
 
-  const getDayName = (date) => date.toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase();
+  const getDayName = (date) =>
+    date.toLocaleDateString("en-US", { weekday: "long" }).toLowerCase();
 
   const getOperatingHoursForDate = (date) => {
     if (!space?.operatingHours || !date) {
@@ -234,8 +336,8 @@ export default function ListingDetailsInteractive({ slug }) {
     }
 
     return {
-      openingHour: Number(dayConfig.openTime?.split(':')?.[0] ?? 9),
-      closingHour: Number(dayConfig.closeTime?.split(':')?.[0] ?? 21),
+      openingHour: Number(dayConfig.openTime?.split(":")?.[0] ?? 9),
+      closingHour: Number(dayConfig.closeTime?.split(":")?.[0] ?? 21),
     };
   };
 
@@ -248,13 +350,24 @@ export default function ListingDetailsInteractive({ slug }) {
     return Boolean(dayConfig && !dayConfig.isOpen);
   };
 
-  const showDesktopBooking = isDesktop && desktopPanel === 'booking';
-  const showDesktopOffers = isDesktop && desktopPanel === 'offers';
-  const showDesktopSponsored = isDesktop && desktopPanel === 'sponsored';
-  const showMobileBooking = !isDesktop && mobileBookingOpen;
+  const showDesktopBooking = isDesktop && ui.booking && desktopPanel === "booking";
+
+  const showDesktopOffers =
+    isDesktop &&
+    ui.offers &&
+    !showPrivateOfficePublicLayout &&
+    hasActiveOffers &&
+    desktopPanel === "offers";
+
+  const showDesktopSponsored =
+    isDesktop &&
+    ui.sponsored &&
+    !showPrivateOfficePublicLayout &&
+    desktopPanel === "sponsored";
 
   const bookingCard = useMemo(() => {
-    if (!space) return null;
+    if (!space || !ui.booking) return null;
+
     return (
       <BookingCard
         spaceName={space.name}
@@ -263,7 +376,158 @@ export default function ListingDetailsInteractive({ slug }) {
         className="h-full"
       />
     );
-  }, [space, selection]);
+  }, [space, selection, ui.booking]);
+
+  const activeResourceId =
+    selectedResourceId || selection?.resourceId || bookingTarget?.resourceId || baseItem?.id || null;
+
+  const hasSelectedResource = Boolean(activeResourceId);
+  const hasBookableSelection = Boolean(selection?.canBook);
+
+  const spacePricing = useMemo(() => {
+    return getPlanPricingMap(space, space?.listingPrices?.daily || 500);
+  }, [space]);
+
+  const resourcePricing = useMemo(() => {
+    return normalizePricing(
+      baseItem?.pricing || baseItem?.meta?.pricing || baseItem?.meta?.prices,
+      0,
+    );
+  }, [baseItem]);
+
+  const activePricing = useMemo(() => {
+    const isResourceBooking = baseItem?.source === "resource" && baseItem?.type !== "food";
+    return isResourceBooking ? resourcePricing : spacePricing;
+  }, [baseItem?.source, baseItem?.type, resourcePricing, spacePricing]);
+
+  const selectionSummary = useMemo(() => {
+    if (!selection?.canBook || !Array.isArray(selection?.chargeLines)) return null;
+
+    const normalizedLines = selection.chargeLines
+      .map((line) => ({
+        ...line,
+        planType: normalizePlan(line?.planType),
+        units: Math.max(0, Number(line?.units || 0)),
+      }))
+      .filter((line) => line.units > 0);
+
+    if (!normalizedLines.length) return null;
+
+    const breakdown = buildChargeBreakdown(activePricing, normalizedLines);
+
+    return {
+      lines: normalizedLines,
+      subtotal: Number(breakdown?.subtotal || 0),
+      gstAmount: Number(breakdown?.gstAmount || 0),
+      total: Number(breakdown?.total || 0),
+      summaryLabel: selection?.summaryLabel || "Selected slot",
+      bookingType: selection?.bookingType || null,
+    };
+  }, [activePricing, selection]);
+
+  useEffect(() => {
+    if (!selection?.canBook) {
+      setSelectedBooking(null);
+      return;
+    }
+
+    const selectedSlots = Array.isArray(selection?.selectedSlots) ? selection.selectedSlots : [];
+    const firstSlot = selectedSlots[0] || null;
+    const lastSlot = selectedSlots[selectedSlots.length - 1] || firstSlot;
+    const bookingType = normalizePlan(selection?.bookingType || "daily");
+
+    setSelectedBooking({
+      date: selection?.selectedDate
+        ? new Date(selection.selectedDate).toISOString().slice(0, 10)
+        : selection?.selectedDateKeys?.[0] || null,
+      startTime: selection?.startDateTime
+        ? new Date(selection.startDateTime).toTimeString().slice(0, 5)
+        : firstSlot?.start
+          ? new Date(firstSlot.start).toTimeString().slice(0, 5)
+          : null,
+      endTime: selection?.endDateTime
+        ? new Date(selection.endDateTime).toTimeString().slice(0, 5)
+        : lastSlot?.end
+          ? new Date(lastSlot.end).toTimeString().slice(0, 5)
+          : null,
+      bookingType,
+      durationCount: Number(selection.durationCount || 1),
+      quantity: 1,
+      resourceId: activeResourceId || null,
+      spaceId: space?._id || null,
+      startDateTime: selection?.startDateTime || (firstSlot?.start ? new Date(firstSlot.start).toISOString() : null),
+      endDateTime: selection?.endDateTime || (lastSlot?.end ? new Date(lastSlot.end).toISOString() : null),
+      displayStart: selection?.displayStart || null,
+      displayEnd: selection?.displayEnd || null,
+      summaryLabel: selection?.summaryLabel || null,
+      chargeLines: selection?.chargeLines || [],
+      bookingSegments: selection?.bookingSegments || [],
+      selectedDateKeys: selection?.selectedDateKeys || [],
+      selectedSlots: selectedSlots.map((slot) => ({
+        id: slot.id,
+        label: slot.label,
+        start: slot.start ? new Date(slot.start).toISOString() : null,
+        end: slot.end ? new Date(slot.end).toISOString() : null,
+      })),
+    });
+  }, [activeResourceId, selection, setSelectedBooking, space?._id]);
+
+  const handleMobilePrimaryAction = () => {
+    if (showPrivateOfficePublicLayout) {
+      setOpenEnquiry(true);
+      return;
+    }
+
+    if (!hasSelectedResource) {
+      scrollToResources();
+      return;
+    }
+
+    if (!hasBookableSelection) {
+      scrollToAvailability();
+      return;
+    }
+
+    router.push("/checkout");
+  };
+
+  const mobileStickyState = useMemo(() => {
+    if (!space) return null;
+
+    if (showPrivateOfficePublicLayout) {
+      return {
+        mode: "enquiry",
+        icon: Users,
+      };
+    }
+
+    if (!ui.booking) return null;
+
+    if (!hasSelectedResource) {
+      return {
+        mode: "need-resource",
+        icon: MapPin,
+      };
+    }
+
+    if (!hasBookableSelection) {
+      return {
+        mode: "need-timeslot",
+        icon: CalendarClock,
+      };
+    }
+
+    return {
+      mode: "ready",
+      icon: CalendarClock,
+    };
+  }, [hasBookableSelection, hasSelectedResource, showPrivateOfficePublicLayout, space, ui.booking]);
+
+  const showMobileStickyBar = !isDesktop && Boolean(mobileStickyState);
+
+  useEffect(() => {
+    if (!hasBookableSelection) setMobileSummaryOpen(false);
+  }, [hasBookableSelection]);
 
   if (isLoading && !space) return <p className="p-6">Loading...</p>;
   if (!space) return <p className="p-6">Space not found</p>;
@@ -274,87 +538,145 @@ export default function ListingDetailsInteractive({ slug }) {
       : showDesktopOffers
         ? 300
         : showDesktopSponsored
-          ? 260
+          ? 400
           : 0
     : 0;
 
-  const BookingCTA = () => (
-    <div className="rounded-[28px] border border-orange-100 bg-gradient-to-r from-white via-orange-50 to-white p-4 shadow-sm sm:p-5">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="max-w-2xl">
-          <div className="inline-flex items-center gap-2 rounded-full bg-orange-100 px-3 py-1 text-[11px] font-semibold text-orange-700">
-            <Sparkles className="h-3.5 w-3.5" />
-            Quick action
-          </div>
+  const leftContent = (
+    <main className="min-w-0 space-y-12">
+      <ImageGallery
+        space={space}
+        spaceType={spaceType}
+        role={role}
+        variant={spaceType}
+      />
 
-          <h3 className="mt-3 text-lg font-semibold tracking-tight text-slate-900 sm:text-xl">
-            Explore bookable plans first
-          </h3>
+      <SpaceOverview
+        space={space}
+        spaceType={spaceType}
+        role={role}
+        variant={spaceType}
+      />
 
-          <p className="mt-1 text-sm text-slate-600">
-            The workspace page is a container only. Choose a pricing plan or a resource before
-            continuing to booking.
-          </p>
+      {ui.pricing && <PricingPlanBtn openPlansModal={openPlansModal} />}
+
+      <AmenitiesSection
+        space={space}
+        spaceType={spaceType}
+        role={role}
+        variant={spaceType}
+      />
+
+      {showPrivateOfficePublicLayout && ui.offers && (
+        <div className="space-y-6">
+          <InlineCard subtitle="Offers" title="Current offers">
+            <OffersDropdown offers={activeOffers} />
+          </InlineCard>
+
+          {ui.sponsored && <PrivateOfficeSponsoredCard />}
         </div>
+      )}
 
-        <button
-          type="button"
-          onClick={openPlansModal}
-          className="inline-flex items-center justify-center gap-2 self-start rounded-2xl border border-orange-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-orange-50"
+      {ui.resources && (
+        <div id="resources-section">
+          <Resources
+            space={space}
+            spaceType={spaceType}
+            role={role}
+            variant={spaceType}
+          />
+        </div>
+      )}
+
+      {ui.calendar && (
+        <div
+          id="availability-calendar"
+          ref={calendarRef}
+          key={selectedResourceId || "space"}
         >
-          <Ticket className="h-4 w-4" />
-          View Plans
-        </button>
-      </div>
-    </div>
+          <AvailabilityCalendar
+            spaceId={space._id}
+            bookingTarget={bookingTarget}
+            getOperatingHoursForDate={getOperatingHoursForDate}
+            isDayClosed={isDayClosed}
+            onSelectionChange={handleSelectionChange}
+            spaceType={spaceType}
+            role={role}
+          />
+        </div>
+      )}
+
+      {ui.shop && (
+        <Shop
+          space={space}
+          spaceType={spaceType}
+          role={role}
+          variant={spaceType}
+        />
+      )}
+
+      <ReviewsSection
+        space={space}
+        spaceType={spaceType}
+        role={role}
+        variant={spaceType}
+      />
+
+      <LocationMap
+        space={space}
+        spaceType={spaceType}
+        role={role}
+        variant={spaceType}
+      />
+    </main>
   );
 
   return (
-    <div className="relative mx-auto max-w-9xl overflow-x-hidden px-4 py-8 md:px-6 lg:px-8">
-      {viewMode === 'workspace' && (
+    <div
+      className={[
+        "relative mx-auto max-w-8xl px-4 py-4 md:px-6 lg:px-8",
+        showMobileStickyBar ? "pb-28" : "",
+        showPrivateOfficePublicLayout ? "lg:pb-0" : "",
+      ].join(" ")}
+    >
+      {showPrivateOfficePublicLayout ? (
+        <>
+          <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
+            <div>{leftContent}</div>
+
+            <div className="hidden lg:block">
+              <div className="fixed top-24">
+                <PrivateOfficeEnquiry
+                  space={space}
+                  onEnquire={() => setOpenEnquiry(true)}
+                />
+              </div>
+            </div>
+          </div>
+        </>
+      ) : (
         <div className="relative">
           <div
             className="transition-[padding-right] duration-300 ease-in-out"
             style={{ paddingRight: `${desktopPanelWidth}px` }}
           >
-            <main className="min-w-0 space-y-12">
-              <ImageGallery />
-              <SpaceOverview />
-              <BookingCTA />
-
-              <AmenitiesSection />
-              <Resources />
-
-              <div id="availability-calendar" ref={calendarRef} key={selectedResourceId || 'space'}>
-                <AvailabilityCalendar
-                  spaceId={space._id}
-                  bookingTarget={bookingTarget}
-                  getOperatingHoursForDate={getOperatingHoursForDate}
-                  isDayClosed={isDayClosed}
-                  onSelectionChange={handleSelectionChange}
-                />
-              </div>
-
-            
-
-              <Shop />
-              <ReviewsSection />
-              <LocationMap />
-            </main>
+            {leftContent}
           </div>
 
-          <BookingDrawer
-            variant="desktop"
-            open={showDesktopBooking}
-            onClose={closeBooking}
-            title="My Booking"
-            desktopWidth={420}
-            closable={true}
-          >
-            {bookingCard}
-          </BookingDrawer>
+          {ui.booking && (
+            <BookingDrawer
+              variant="desktop"
+              open={showDesktopBooking}
+              onClose={closeBooking}
+              title="My Booking"
+              desktopWidth={420}
+              closable={true}
+            >
+              {bookingCard}
+            </BookingDrawer>
+          )}
 
-          {hasActiveOffers && (
+          {showDesktopOffers && ui.offers && (
             <BookingDrawer
               variant="desktop"
               open={showDesktopOffers}
@@ -367,76 +689,143 @@ export default function ListingDetailsInteractive({ slug }) {
             </BookingDrawer>
           )}
 
-          <BookingDrawer
-            variant="desktop"
-            open={showDesktopSponsored}
-            onClose={() => {}}
-            title="Sponsored"
-            desktopWidth={260}
-            closable={false}
-          >
-            <PlatformSponsored onViewPlans={openPlansModal} />
-          </BookingDrawer>
-
-          <div className="lg:hidden">
+          {showDesktopSponsored && ui.sponsored && (
             <BookingDrawer
-              variant="mobile"
-              open={showMobileBooking}
-              onClose={closeBooking}
-              title="My Booking"
-              closable={true}
+              variant="desktop"
+              open={showDesktopSponsored}
+              onClose={() => {}}
+              title="Sponsored"
+              desktopWidth={400}
+              closable={false}
             >
-              {bookingCard}
+              <PlatformSponsored onViewPlans={openPlansModal} />
             </BookingDrawer>
-          </div>
+          )}
         </div>
       )}
 
-      {viewMode === 'stay' && (
-        <div className="space-y-10">
-          <ImageGallery />
+      {showMobileStickyBar && (
+        <div className="fixed inset-x-0 bottom-0 z-[80] lg:hidden">
+          <div className="w-full border-t border-slate-200 bg-white shadow-[0_-16px_50px_rgba(15,23,42,0.16)]">
+            <div className="px-3 pb-[calc(env(safe-area-inset-bottom)+0.55rem)] pt-3">
+              <div className="rounded-t-[22px] border border-b-0 border-slate-200 bg-white px-3 pb-3 pt-3 shadow-[0_-8px_30px_rgba(15,23,42,0.06)]">
+                {mobileStickyState?.mode !== "ready" && (
+                  <div className="flex items-start gap-3">
+                    <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-purple-600 to-indigo-600 text-white shadow-md">
+                      {(() => {
+                        const Icon = mobileStickyState.icon || CalendarClock;
+                        return <Icon className="h-4 w-4" />;
+                      })()}
+                    </div>
 
-          <div className="grid gap-10 lg:grid-cols-[2fr,1fr]">
-            <div className="space-y-10">
-              <SpaceOverview />
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-purple-600">
+                        Booking available
+                      </p>
 
-              <BookingCTA />
+                      {mobileStickyState?.mode === "need-resource" ? (
+                        <p className="mt-1 text-[12px] font-medium leading-5 text-slate-700">
+                          Please select a resource to get price
+                        </p>
+                      ) : (
+                        <p className="mt-1 text-[12px] font-medium leading-5 text-slate-700">
+                          Please select a time slot
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
 
-              <AmenitiesSection />
-              <Resources />
-            </div>
+                {mobileStickyState?.mode === "ready" && (
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setMobileSummaryOpen((v) => !v)}
+                      className="absolute right-0 top-0 grid h-8 w-8 place-items-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:bg-slate-50"
+                      aria-label="Toggle booking summary"
+                    >
+                      <ChevronDown
+                        className={`h-4 w-4 transition-transform ${mobileSummaryOpen ? "rotate-180" : ""}`}
+                      />
+                    </button>
 
-            <div className="hidden lg:block">
-              <div className="sticky top-24">
-                <BookingCard
-                  spaceName={space.name}
-                  basePrice={space.listingPrices?.daily || 500}
-                  selection={selection}
-                />
+                    <div className="flex items-center gap-3 pr-10">
+                      <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-purple-600 to-indigo-600 text-white shadow-md">
+                        <CalendarClock className="h-4 w-4" />
+                      </div>
+
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-purple-600">
+                          Total price
+                        </p>
+                        <p className="mt-1 text-[15px] font-bold leading-none text-slate-900">
+                          ₹{formatMoney(selectionSummary?.total || 0)}
+                        </p>
+                      </div>
+                    </div>
+
+                    {mobileSummaryOpen && (
+                      <div className="mt-3 rounded-2xl border border-slate-200 bg-slate-50 p-3">
+                        <div className="space-y-2 max-h-40 overflow-y-auto pr-1">
+                          {(selectionSummary?.lines || []).map((line, index) => (
+                            <div
+                              key={`${line.planType}-${index}`}
+                              className="flex items-center justify-between gap-3 text-[12px]"
+                            >
+                              <span className="truncate text-slate-600">
+                                {line.units} {line.planType}
+                              </span>
+                              <span className="shrink-0 font-semibold text-slate-900">
+                                {line.label || `₹${formatMoney(line.unitPrice || 0)}`}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+
+                        <div className="mt-3 flex items-center justify-between rounded-xl bg-white px-3 py-2 shadow-sm">
+                          <span className="text-[12px] font-medium text-slate-600">
+                            Total
+                          </span>
+                          <span className="text-[15px] font-bold text-slate-900">
+                            ₹{formatMoney(selectionSummary?.total || 0)}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div
+                  className={[
+                    "mt-3 flex gap-2",
+                    mobileStickyState?.mode === "ready" ? "items-stretch" : "items-center",
+                  ].join(" ")}
+                >
+                  <button
+                    type="button"
+                    onClick={handleMobilePrimaryAction}
+                    className="flex-1 rounded-full bg-gradient-to-r from-purple-600 to-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-md transition hover:opacity-95 active:scale-[0.99]"
+                  >
+                    Book Now
+                  </button>
+
+                  {!showPrivateOfficePublicLayout && ui.pricing && (
+                    <button
+                      type="button"
+                      onClick={openPlansModal}
+                      className="rounded-full border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                    >
+                      View Plans
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           </div>
-
-          <div id="availability-calendar">
-            <AvailabilityCalendar
-              key={selectedResourceId || 'space'}
-              spaceId={space._id}
-              bookingTarget={bookingTarget}
-              getOperatingHoursForDate={getOperatingHoursForDate}
-              isDayClosed={isDayClosed}
-              onSelectionChange={handleSelectionChange}
-            />
-          </div>
-
-        
-
-          <Shop />
-          <ReviewsSection />
-          <LocationMap />
         </div>
       )}
 
-      {plansModalOpen && (
+      {plansModalOpen && ui.pricing && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 sm:p-6">
           <div
             className="absolute inset-0 bg-slate-950/45 backdrop-blur-sm"
@@ -473,6 +862,12 @@ export default function ListingDetailsInteractive({ slug }) {
           </div>
         </div>
       )}
+
+      <Enquiry
+        open={openEnquiry}
+        onClose={() => setOpenEnquiry(false)}
+        spaceId={space?._id}
+      />
     </div>
   );
 }

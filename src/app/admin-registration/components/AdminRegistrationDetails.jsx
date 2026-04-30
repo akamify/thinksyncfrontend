@@ -52,7 +52,7 @@ export default function AdminRegistrationDetails() {
       </div>
 
       {/* Hero Section with Integrated Form */}
-      <section className="max-w-7xl mx-auto px-6 pt-4 lg:pt-10">
+      <section className="max-w-8xl mx-auto px-6 pt-4 lg:pt-10">
         <div className="grid lg:grid-cols-12 gap-12 items-start">
           
           {/* Left: Text Content */}
@@ -110,7 +110,7 @@ export default function AdminRegistrationDetails() {
         </section>
 
       {/* Features Section */}
-      <section className="max-w-7xl mx-auto px-6 mt-32">
+      <section className="max-w-8xl mx-auto px-6 mt-32">
         <h2 className="text-3xl font-black mb-12 text-center">Why partner with Think Sync?</h2>
         <div className="grid md:grid-cols-3 gap-8">
           {features.map((f, i) => (

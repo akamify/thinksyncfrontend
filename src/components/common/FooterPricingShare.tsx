@@ -46,7 +46,7 @@ const Footer = () => {
       {/* Soft Top Glow */}
       <div className="absolute top-0 left-1/2 -z-10 h-px w-1/2 -translate-x-1/2 bg-gradient-to-r from-transparent via-indigo-500/20 to-transparent" />
 
-      <div className="mx-auto max-w-7xl px-6 lg:px-8">
+      <div className="mx-auto max-w-8xl px-6 lg:px-8">
         <div className="flex flex-col items-center justify-between gap-12 lg:flex-row lg:items-start">
           
           {/* Brand & Social Column */}

@@ -93,7 +93,7 @@ const MembershipPackages = () => {
       <div className="absolute -left-20 -top-20 h-64 w-64 rounded-full bg-primary/5 blur-3xl" />
       <div className="absolute -right-20 bottom-0 h-96 w-96 rounded-full bg-secondary/5 blur-3xl" />
 
-      <div className="relative mx-auto max-w-7xl">
+      <div className="relative mx-auto max-w-8xl">
         {/* Section Header */}
         <div className="mb-16 text-center">
           <motion.div 

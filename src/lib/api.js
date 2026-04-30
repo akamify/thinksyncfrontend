@@ -1,3 +1,5 @@
+
+
 import api from './centralapi';
 
 // REGISTER ADMIN OTP
@@ -209,6 +211,33 @@ export const cancelMyBooking = async (bookingId, reason = "") => {
 };
 
 
+export const createEnquiry = async (payload) => {
+  try {
+    const res = await api.post("/enquiries", {
+      name: payload.name,
+      email: payload.email,
+      phoneNumber: payload.phoneNumber,
+      companyName: payload.companyName || "",
+      budget: payload.budget || "",
+      details: payload.details || "",
+      spaceId: payload.spaceId || null,
+    });
+
+    return res.data;
+  } catch (error) {
+    console.error("Create Enquiry Error:", error);
+
+    // Clean error return
+    return {
+      success: false,
+      message:
+        error?.response?.data?.message ||
+        error.message ||
+        "Something went wrong",
+    };
+  }
+};
+
 
 
 // ACCESS TOKEM
@@ -216,3 +245,5 @@ export const getAccessToken = () => localStorage.getItem('accessToken');
 
 // CLEAR ACCESS TOKEN
 export const clearAccessToken = () => localStorage.removeItem('accessToken');
+
+

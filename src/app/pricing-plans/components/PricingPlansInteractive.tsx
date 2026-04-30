@@ -505,7 +505,7 @@ const PricingPlansInteractive = () => {
   if (!isHydrated) {
     return (
       <div className="min-h-screen bg-background">
-        <div className="mx-auto max-w-9xl px-4 py-12 md:px-6 lg:px-8">
+        <div className="mx-auto max-w-8xl px-4 py-12 md:px-6 lg:px-8">
           <div className="h-96 animate-pulse rounded-xl bg-muted/50" />
         </div>
       </div>
@@ -516,7 +516,7 @@ const PricingPlansInteractive = () => {
     <div className="space-y-16 lg:space-y-24">
       {/* Pricing Plans Grid */}
       <section className="bg-background py-20">
-        <div className="mx-auto max-w-7xl">
+        <div className="mx-auto max-w-8xl">
           <div className="mb-16 text-center">
             <h2 className="mb-4 text-sm font-bold uppercase tracking-[0.3em] text-primary">
               Pricing & Memberships

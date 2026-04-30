@@ -1,130 +1,220 @@
 'use client';
 
-import React from 'react';
-import Icon from '../../../components/ui/AppIcon';
+import React, { useMemo } from 'react';
 import { useSpaceStore } from '../../../store/useSpaceStore';
 
-
-const buildDetailsFromSpace = (space) => {
-  if (!space) return null;
-
-  // location: prefer full street, then city,state
-  const addr = space.address || {};
-  const street = addr.street ? `${addr.street}` : '';
-  const cityState = (addr.city || addr.state) ? `${addr.city || ''}${addr.city && addr.state ? ', ' : ''}${addr.state || ''}` : '';
-  const location = street ? `${street}${cityState ? ', ' + cityState : ''}` : cityState || '-';
-
-  // capacity: from capacity.min/max or fallback to '-'
-  let capacity = '-';
-  if (space.capacity && (space.capacity.min || space.capacity.max)) {
-    const min = space.capacity.min ?? '-';
-    const max = space.capacity.max ?? '-';
-    capacity = `${min}${min !== '-' && max !== '-' ? '-' + max : ''} people`;
-  } else if (space.listingPrices && space.listingPrices.capacity) {
-    capacity = String(space.listingPrices.capacity);
-  }
-
-  // operatingHours: build a readable string from operatingHours array
-  let operatingHours = '-';
-  if (Array.isArray(space.operatingHours) && space.operatingHours.length) {
-    // try to detect 24/7
-    const allOpen24x7 = space.operatingHours.every((d) => d.isOpen && (d.openTime === '00:00' || d.openTime === '00:00:00') && (d.closeTime === '23:59' || d.closeTime === '24:00' || d.closeTime === '23:59:59'));
-    if (allOpen24x7 || space.access24x7) {
-      operatingHours = '24/7 Access Available';
-    } else {
-      // build compact string: "mon-fri 09:00-18:00" where possible, else list first 3 days
-      try {
-        const openDays = space.operatingHours.filter((d) => d.isOpen);
-        if (openDays.length === 7) {
-          operatingHours = 'Open daily';
-        } else {
-          // find common open times
-          const groups = {};
-          openDays.forEach((d) => {
-            const time = `${d.openTime || '09:00'}-${d.closeTime || '18:00'}`;
-            groups[time] = groups[time] || [];
-            groups[time].push(d.day);
-          });
-          // build strings from groups (limited to two entries for brevity)
-          const parts = Object.keys(groups).slice(0, 2).map((time) => {
-            const days = groups[time];
-            // show like "mon-wed 09:00-18:00" or "mon,tue 09:00-18:00"
-            if (days.length >= 3) {
-              return `${days[0]} - ${days[days.length - 1]} ${time}`;
-            }
-            return `${days.join(', ')} ${time}`;
-          });
-          operatingHours = parts.join(' • ');
-        }
-      } catch (e) {
-        operatingHours = '-';
-      }
-    }
-  }
-
-  // spaceType & area
-  const spaceType = space.spaceType || space.tagline || '-';
-  const area = space.totalArea ? `${space.totalArea} sq ft` : (space.area ? `${space.area} sq ft` : '-');
-
-  return {
-    location,
-    capacity,
-    operatingHours,
-    spaceType,
-    area,
-  };
+const formatNumber = (value) => {
+  if (value === null || value === undefined || value === '') return '-';
+  const num = Number(value);
+  if (Number.isNaN(num)) return String(value);
+  return new Intl.NumberFormat('en-IN').format(num);
 };
 
-const SpaceOverview = ({ details: propDetails, description: propDescription }) => {
+const formatText = (value) => {
+  if (value === null || value === undefined || value === '') return '-';
+  return String(value)
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (m) => m.toUpperCase());
+};
+
+const formatMonths = (value) => {
+  if (value === null || value === undefined || value === '') return '-';
+  const num = Number(value);
+  if (Number.isNaN(num)) return String(value);
+  return `${num} month${num === 1 ? '' : 's'}`;
+};
+
+const buildFloorConfigurationInfo = (value) => {
+  if (!value) return undefined;
+
+  if (value === '2B+G+10') {
+    return '2 Basements + Ground + 10 Floors above ground = Total 13 floors';
+  }
+
+  return undefined;
+};
+
+const detectBuildingType = (space) => {
+  const description = `${space?.longDescription || ''} ${space?.shortDescription || ''}`;
+  const candidates = [
+    space?.buildingType,
+    space?.privateOfficeDetails?.buildingType,
+    space?.buildingInfo?.type,
+    space?.category,
+    space?.subCategory,
+    description,
+  ].filter(Boolean);
+
+  for (const value of candidates) {
+    const text = String(value);
+    if (/IT\/?ITeS/i.test(text)) return 'IT/ITeS';
+    if (/ITeS/i.test(text)) return 'IT/ITeS';
+    if (/IT\b/i.test(text)) return 'IT';
+  }
+
+  return formatText(space?.spaceType || '-');
+};
+
+const getOwnerPartner = (space) => {
+  if (space?.ownerPartner) return formatText(space.ownerPartner);
+  if (space?.ownerType) return formatText(space.ownerType);
+  if (space?.owner && typeof space.owner === 'string') return 'Single';
+  return '-';
+};
+
+const getBuildingStatus = (space) => {
+  const status = String(
+    space?.privateOfficeDetails?.availabilityStatus || space?.status || ''
+  ).toLowerCase();
+
+  if (status === 'available' || status === 'published') return 'Operational';
+  if (status === 'unavailable') return 'Unavailable';
+  if (status === 'inactive') return 'Inactive';
+
+  return formatText(space?.privateOfficeDetails?.availabilityStatus || space?.status || '-');
+};
+
+const DetailField = ({ label, value, info }) => {
+  return (
+    <div className="min-w-0">
+      <div className="flex items-center gap-1.5">
+        <p className="text-[11px] font-normal leading-none text-slate-700 sm:text-[12px]">
+          {label}
+        </p>
+
+        {info ? (
+          <button
+            type="button"
+            title={info}
+            aria-label={info}
+            className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-slate-500/70 text-[10px] leading-none text-slate-700"
+          >
+            i
+          </button>
+        ) : null}
+      </div>
+
+      <p className="mt-1 text-[15px] font-semibold leading-tight text-slate-950 sm:text-[16px]">
+        {value || '-'}
+      </p>
+    </div>
+  );
+};
+
+const SectionTitle = ({ title }) => (
+  <div className="mb-5">
+    <h2 className="text-[18px] font-semibold tracking-tight text-slate-950 sm:text-[20px]">
+      {title}
+    </h2>
+    <div className="mt-2 h-[4px] w-14 rounded-full bg-indigo-700" />
+  </div>
+);
+
+const SpaceOverview = ({
+  space: propSpace,
+  spaceType: propSpaceType,
+  description: propDescription,
+}) => {
   const selectedSpace = useSpaceStore((s) => s.selectedSpace);
 
-  // prefer props; else derive from store selectedSpace
-  const derivedDetails = propDetails ?? buildDetailsFromSpace(selectedSpace);
-  const derivedDescription = propDescription ?? (selectedSpace?.longDescription || selectedSpace?.shortDescription || '');
+  // props-first, store fallback only
+  const space = propSpace ?? selectedSpace ?? null;
+  const isPrivateOffice = (propSpaceType || space?.spaceType) === 'private_office';
 
-  // if neither props nor store give us anything, render nothing (keeps UI consistent)
-  if (!derivedDetails) return null;
+  const overview = useMemo(() => {
+    if (!space || !isPrivateOffice) return null;
 
-  const overviewItems = [
-    { icon: 'MapPinIcon', label: 'Location', value: derivedDetails.location || '-' },
-    { icon: 'UsersIcon', label: 'Capacity', value: derivedDetails.capacity || '-' },
-    { icon: 'ClockIcon', label: 'Operating Hours', value: derivedDetails.operatingHours || '-' },
-    { icon: 'BuildingOfficeIcon', label: 'Space Type', value: derivedDetails.spaceType || '-' },
-    { icon: 'Square3Stack3DIcon', label: 'Area', value: derivedDetails.area || '-' },
-  ];
+    const privateDetails = space?.privateOfficeDetails || {};
+    const building = space?.buildingInfo || {};
+
+    const floorSize =
+      privateDetails.floorSize || space?.totalArea || space?.area || null;
+
+    const floorConfig = privateDetails.floorConfiguration || '-';
+
+    return {
+      centerTitle: 'CENTER DETAILS',
+      sectionTitle: 'General Details',
+      fields: [
+        {
+          label: 'Floor size',
+          value: floorSize ? `${formatNumber(floorSize)} sq. ft` : '-',
+        },
+        {
+          label: 'Floor configuration',
+          value: formatText(floorConfig),
+          info: buildFloorConfigurationInfo(floorConfig),
+        },
+        {
+          label: 'Building grade',
+          value: formatText(privateDetails.buildingGrade),
+        },
+        {
+          label: 'Expected lock-in',
+          value: formatMonths(privateDetails.lockInPeriodMonths),
+        },
+        {
+          label: 'Building type',
+          value: detectBuildingType(space),
+        },
+        {
+          label: 'Furnishing level',
+          value: formatText(privateDetails.furnishing),
+        },
+        {
+          label: 'Year built',
+          value:
+            building.yearBuilt !== undefined && building.yearBuilt !== null
+              ? formatNumber(building.yearBuilt)
+              : '-',
+        },
+        {
+          label: 'Owner partner',
+          value: getOwnerPartner(space),
+        },
+        {
+          label: 'Building status',
+          value: getBuildingStatus(space),
+        },
+      ],
+    };
+  }, [space, isPrivateOffice]);
+
+  if (!overview) return null;
+
+  const spaceDescription =
+    propDescription ??
+    space?.longDescription ??
+    space?.shortDescription ??
+    '';
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="mb-4 font-heading text-2xl font-semibold text-foreground">
-          Space Overview
-        </h2>
-        <p className="font-body text-base leading-relaxed text-muted-foreground">
-          {derivedDescription}
-        </p>
+    <section className="rounded-[22px] border border-slate-200 bg-white p-5 sm:p-6">
+      <SectionTitle title={overview.centerTitle} />
+
+      <div className="mb-5">
+        <h3 className="text-[17px] font-medium tracking-tight text-slate-950 sm:text-[18px]">
+          {overview.sectionTitle}
+        </h3>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {overviewItems.map((item) => (
-          <div
+      {spaceDescription ? (
+        <p className="mb-6 max-w-4xl text-[13px] leading-6 text-slate-600 sm:text-[14px]">
+          {spaceDescription}
+        </p>
+      ) : null}
+
+      <div className="grid gap-x-10 gap-y-7 sm:grid-cols-2 lg:grid-cols-4">
+        {overview.fields.map((item) => (
+          <DetailField
             key={item.label}
-            className="flex items-start space-x-3 rounded-lg bg-muted/50 p-4"
-          >
-            <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-primary/10">
-              <Icon name={item.icon} size={20} className="text-primary" />
-            </div>
-            <div className="flex-1">
-              <p className="font-caption text-sm font-medium text-muted-foreground">
-                {item.label}
-              </p>
-              <p className="mt-1 font-body text-base font-medium text-foreground">
-                {item.value}
-              </p>
-            </div>
-          </div>
+            label={item.label}
+            value={item.value}
+            info={item.info}
+          />
         ))}
       </div>
-    </div>
+    </section>
   );
 };
 

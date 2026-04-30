@@ -28,7 +28,7 @@ const HeroSection = ({ onSearch }: HeroSectionProps) => {
         />
       </div>
 
-      <div className="relative mx-auto max-w-7xl">
+      <div className="relative mx-auto max-w-8xl">
         <div className="flex flex-col items-center text-center">
           
           {/* 2. Floating Badge */}

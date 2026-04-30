@@ -22,7 +22,7 @@ export default function ContactFormPage() {
 
       {/* Breadcrumb */}
       <div className="border-b border-border bg-card">
-        <div className="mx-auto max-w-7xl px-4 md:px-6 lg:px-8">
+        <div className="mx-auto max-w-8xl px-4 md:px-6 lg:px-8">
           <Breadcrumb />
         </div>
       </div>
@@ -33,7 +33,7 @@ export default function ContactFormPage() {
 
       {/* Main Content */}
       <section className="py-12 lg:py-16">
-        <div className="mx-auto max-w-7xl px-4 md:px-6 lg:px-8">
+        <div className="mx-auto max-w-8xl px-4 md:px-6 lg:px-8">
           <div className="grid gap-8 lg:grid-cols-2">
             {/* Left Column - Contact Form */}
             <div>
@@ -51,7 +51,7 @@ export default function ContactFormPage() {
 
       {/* Location Map Section */}
       <section className="border-t border-border bg-muted/30 py-12 lg:py-16">
-        <div className="mx-auto max-w-7xl px-4 md:px-6 lg:px-8">
+        <div className="mx-auto max-w-8xl px-4 md:px-6 lg:px-8">
           <LocationMap />
         </div>
       </section>
@@ -68,7 +68,7 @@ export default function ContactFormPage() {
         {/* Background Decorative Element */}
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_bottom_left,_var(--tw-gradient-stops))] from-indigo-50/50 via-transparent to-transparent opacity-70" />
 
-        <div className="mx-auto max-w-7xl px-6 lg:px-8">
+        <div className="mx-auto max-w-8xl px-6 lg:px-8">
           <div className="relative overflow-hidden rounded-[2.5rem] border border-white/40 bg-slate-50/50 p-8 backdrop-blur-xl shadow-sm md:p-10">
 
             {/* Shimmer Effect */}

@@ -5,7 +5,6 @@ import {
   getAccessToken,
   getKycConfigAndStatus,
   getUserProfile,
-  setAccessToken,
   clearAccessToken,
 } from "../lib/api";
 
@@ -15,6 +14,9 @@ export const AuthProvider = ({ children }) => {
   const [auth, setAuth] = useState({
     loading: true,
     role: null,
+    accountType: null,
+    isEmployee: false,
+    isCompanyAdmin: false,
     status: null,
     customRoles: [],
     user: null,
@@ -29,6 +31,9 @@ export const AuthProvider = ({ children }) => {
           setAuth({
             loading: false,
             role: null,
+            accountType: null,
+            isEmployee: false,
+            isCompanyAdmin: false,
             status: null,
             customRoles: [],
             user: null,
@@ -42,10 +47,15 @@ export const AuthProvider = ({ children }) => {
         ]);
 
         const u = userRes?.user || userRes;
+        const accountType = kycRes?.accountType || null;
 
         setAuth({
           loading: false,
           role: kycRes?.role || null,
+          accountType,
+          isEmployee: accountType === "employee" || kycRes?.isEmployee === true,
+          isCompanyAdmin:
+            accountType === "company_admin" || kycRes?.isCompanyAdmin === true,
           status: kycRes?.status || null,
           customRoles: kycRes?.customRoles || [],
           user: {
@@ -59,6 +69,9 @@ export const AuthProvider = ({ children }) => {
         setAuth({
           loading: false,
           role: null,
+          accountType: null,
+          isEmployee: false,
+          isCompanyAdmin: false,
           status: null,
           customRoles: [],
           user: null,
@@ -69,11 +82,22 @@ export const AuthProvider = ({ children }) => {
     init();
   }, []);
 
-  const setAuthData = ({ role, status, customRoles = [], user = null }) => {
+  const setAuthData = ({
+    role,
+    accountType,
+    isEmployee = false,
+    isCompanyAdmin = false,
+    status,
+    customRoles = [],
+    user = null,
+  }) => {
     setAuth((prev) => ({
       ...prev,
       loading: false,
       role: role ? String(role).toLowerCase() : null,
+      accountType: accountType || null,
+      isEmployee: Boolean(isEmployee),
+      isCompanyAdmin: Boolean(isCompanyAdmin),
       status: status || null,
       customRoles,
       user,
@@ -95,6 +119,9 @@ export const AuthProvider = ({ children }) => {
     setAuth({
       loading: false,
       role: null,
+      accountType: null,
+      isEmployee: false,
+      isCompanyAdmin: false,
       status: null,
       customRoles: [],
       user: null,

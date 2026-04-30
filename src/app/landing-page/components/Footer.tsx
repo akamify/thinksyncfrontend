@@ -61,7 +61,7 @@ const Footer = () => {
       {/* Decorative Radial Glow */}
       <div className="absolute top-0 left-1/2 -z-10 h-px w-full max-w-4xl -translate-x-1/2 bg-gradient-to-r from-transparent via-primary/50 to-transparent" />
 
-      <div className="mx-auto max-w-7xl px-6 pt-16 pb-8">
+      <div className="mx-auto max-w-8xl px-6 pt-16 pb-8">
         <div className="grid gap-12 lg:grid-cols-6 lg:gap-8">
           
           {/* Brand Identity Section */}

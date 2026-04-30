@@ -102,10 +102,7 @@ export default function OffersDropdown({ offers: offersProp = [] }) {
         ))}
       </div>
 
-      {/* CTA */}
-      <button className="w-full rounded-full bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600">
-        View All Offers
-      </button>
+   
     </div>
   );
 }

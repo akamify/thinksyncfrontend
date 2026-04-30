@@ -12,7 +12,7 @@ const ContactHero = () => {
         <div className="absolute left-1/2 top-0 h-[500px] w-[800px] -translate-x-1/2 -rotate-12 rounded-[3rem] border border-slate-100 bg-white/20 backdrop-blur-3xl" />
       </div>    
 
-      <div className="mx-auto max-w-7xl px-6 lg:px-8">
+      <div className="mx-auto max-w-8xl px-6 lg:px-8">
         <div className="relative mx-auto max-w-3xl text-center">
           
           {/* --- Floating Badge --- */}

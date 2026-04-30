@@ -78,7 +78,7 @@ const BlogPreview = () => {
       {/* Decorative Blur Background */}
       <div className="absolute -top-24 right-0 -z-10 h-64 w-64 bg-primary/10 blur-[100px]" />
       
-      <div className="mx-auto max-w-7xl px-4">
+      <div className="mx-auto max-w-8xl px-4">
         {/* Section Header */}
         <div className="mb-12 flex flex-col items-end justify-between gap-6 md:flex-row md:items-center">
           <div className="max-w-xl text-left">

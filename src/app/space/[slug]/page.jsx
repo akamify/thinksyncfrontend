@@ -18,7 +18,7 @@ export default function ListingDetailsPage({ params }) {
       <Header />
 
       <main className="min-h-screen bg-background">
-        <div className="mx-auto max-w-9xl px-4 md:px-6 lg:px-8">
+        <div className="mx-auto max-w-8xl px-4 md:px-6 lg:px-8">
           <Breadcrumb
             items={[
               { label: "Home", href: "/landing-page" },

@@ -298,7 +298,7 @@ export default function ListingDetailsPage() {
     <>
       <Header />
       <main className="min-h-screen bg-background">
-        <div className="mx-auto max-w-9xl px-4 md:px-6 lg:px-8">
+        <div className="mx-auto max-w-8xl px-4 md:px-6 lg:px-8">
           <Breadcrumb
             items={[
               { label: 'Home', href: '/landing-page' },
@@ -309,7 +309,7 @@ export default function ListingDetailsPage() {
         </div>
 
         <div className="border-b border-border bg-card py-6">
-          <div className="mx-auto max-w-9xl px-4 md:px-6 lg:px-8">
+          <div className="mx-auto max-w-8xl px-4 md:px-6 lg:px-8">
             <div className="flex flex-col space-y-4 md:flex-row md:items-center md:justify-between md:space-y-0">
               <div>
                 <h1 className="mb-2 font-heading text-3xl font-bold text-foreground md:text-4xl">

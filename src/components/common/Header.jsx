@@ -171,7 +171,7 @@ const Header = () => {
             : "py-5 bg-transparent"
           }`}
       >
-        <div className="max-w-7xl mx-auto px-4 md:px-8">
+        <div className="max-w-8xl mx-auto px-4 md:px-8">
           <div className="flex items-center justify-between">
             <Link href="/landing-page" className="group flex items-center gap-2">
               <div className="relative overflow-hidden rounded-lg transition-transform duration-300 group-hover:scale-105">

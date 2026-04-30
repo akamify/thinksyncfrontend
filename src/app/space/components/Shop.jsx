@@ -77,7 +77,7 @@ export default function Shop() {
   }
 
   return (
-    <section className="mx-auto max-w-7xl px-4 py-12">
+    <section className="mx-auto max-w-8xl px-4 py-12">
       <div className="mb-12 flex flex-col justify-between gap-6 md:flex-row md:items-center">
         <div className="space-y-2">
           <div className="flex items-center gap-2">

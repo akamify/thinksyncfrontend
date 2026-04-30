@@ -309,7 +309,7 @@ export default function OffersAndCouponsPage() {
     <div className="min-h-screen bg-background">
       <Header />
       
-      <main className="mx-auto max-w-9xl px-4 py-8 md:px-2 lg:px-8">
+      <main className="mx-auto max-w-8xl px-4 py-8 md:px-2 lg:px-8">
         <Breadcrumb />
         
         {/* Page Header */}

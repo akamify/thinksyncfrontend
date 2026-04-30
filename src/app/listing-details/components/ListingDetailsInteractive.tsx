@@ -130,7 +130,7 @@ const ListingDetailsInteractive: React.FC<ListingDetailsInteractiveProps> = ({
   };
 
   return (
-    <div className="mx-auto max-w-9xl px-4 py-8 md:px-6 lg:px-8">
+    <div className="mx-auto max-w-8xl px-4 py-8 md:px-6 lg:px-8">
       <div className="grid gap-8 lg:grid-cols-[1fr,400px]">
         <div className="space-y-12">
           <ImageGallery images={images} spaceName={spaceName} />
