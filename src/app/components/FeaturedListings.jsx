@@ -5,8 +5,8 @@ import React from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import Icon from "@/components/ui/AppIcon";
-import SpaceCard from "../../../app/landing-page/components/SpaceCard";
-import { fetchSpaces } from "../../../api/spaceApi";
+import SpaceCard from "./SpaceCard";
+import { fetchSpaces } from "@/lib/api";
 
 export default function FeaturedListings() {
   const { data, isLoading, isError } = useQuery({

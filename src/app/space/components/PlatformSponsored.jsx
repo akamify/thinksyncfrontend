@@ -30,7 +30,7 @@ export default function PlatformSponsored({ onViewPlans, media }) {
   return (
     <section className="w-full space-y-4">
       {/* Media Card */}
-      <div className="overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-[28px] border border-slate-200 bg-white">
         <div className="relative w-full aspect-video bg-slate-100">
           {media?.type === 'video' ? (
             <iframe
@@ -49,7 +49,7 @@ export default function PlatformSponsored({ onViewPlans, media }) {
           ) : (
             <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-purple-100 via-white to-indigo-100">
               <div className="text-center">
-                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-white shadow-lg">
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-white ">
                   <Play className="h-6 w-6 text-purple-600" />
                 </div>
                 <p className="mt-3 text-sm font-semibold text-slate-900">
@@ -72,7 +72,7 @@ export default function PlatformSponsored({ onViewPlans, media }) {
       {/* Main Content */}
       <div className="rounded-[28px] border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex items-start gap-3">
-          <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-purple-600 to-indigo-600 text-white shadow-md">
+          <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-purple-600 to-indigo-600 text-white ">
             <Sparkles className="h-5 w-5" />
           </div>
 

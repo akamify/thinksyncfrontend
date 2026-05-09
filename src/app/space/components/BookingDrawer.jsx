@@ -37,7 +37,7 @@ export default function BookingDrawer({
         }}
         aria-hidden={!open}
       >
-        <div className="flex h-full flex-col overflow-hidden rounded-l-[28px] border border-slate-100 bg-white shadow-[0_24px_70px_rgba(15,23,42,0.14)]">
+        <div className="flex h-full flex-col overflow-hidden rounded-l-[28px] border border-slate-100 bg-white">
           <div className="flex items-center justify-between border-b border-orange-100 bg-white px-4 py-3">
             <div>
               <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
@@ -107,7 +107,7 @@ export default function BookingDrawer({
         </div>
 
         <div
-          className={`overflow-y-auto px-4 py-4 ${
+          className={`oxverflow-y-auto py-4 ${
             title === "Offers"
               ? "h-[calc(52dvh-72px)]"
               : title === "Sponsored"

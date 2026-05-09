@@ -32,7 +32,6 @@ const Breadcrumb = ({ items, className = '' }) => {
     ];
 
     const routeLabels = {
-      'landing-page': 'Home',
       'listings-grid': 'Browse Spaces',
       'listing-details': 'Space Details',
       'pricing-plans': 'Pricing',

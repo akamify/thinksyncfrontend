@@ -201,7 +201,7 @@ function PriceBreakupPopover({ space, anchorRef, open, onClose }) {
 }
     
 // --- Main Component ---
-export default function PrivateOfficeEnquiry({ space, onEnquire, onSiteVisit, mobile = false }) {
+export default function EnquiryCard({ space, onEnquire, onSiteVisit, mobile = false }) {
     const [showPriceBreakup, setShowPriceBreakup] = useState(false);
     const infoButtonRef = useRef(null);
 

@@ -1,15 +1,19 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   productionBrowserSourceMaps: true,
+
   distDir: process.env.DIST_DIR || ".next",
+
   typescript: {
-    ignoreBuildErrors: true,
+    ignoreBuildErrors: true, // ⚠️ production me false rakhna better
   },
+
   eslint: {
-    ignoreDuringBuilds: true,
+    ignoreDuringBuilds: true, // ⚠️ production me false rakhna better
   },
+
   images: {
-    domains: ["my-app-images-0565.s3.eu-north-1.amazonaws.com"],
+    // ✅ domains removed (deprecated)
     remotePatterns: [
       {
         protocol: "https",
@@ -30,15 +34,12 @@ const nextConfig = {
       },
     ],
   },
+
+  // ❌ REMOVE redirect (VERY IMPORTANT)
   async redirects() {
-    return [
-      {
-        source: "/",
-        destination: "/landing-page",
-        permanent: false,
-      },
-    ];
+    return [];
   },
+
   webpack(config) {
     config.module.rules.push({
       test: /\.(jsx|tsx)$/,
@@ -49,6 +50,7 @@ const nextConfig = {
         },
       ],
     });
+
     return config;
   },
 };

@@ -1,6 +1,75 @@
-
-
 import api from './centralapi';
+
+/* listing */
+export const fetchSpaces = async ({ queryKey }) => {
+  const [, filters] = queryKey;
+
+  const params = {};
+
+  // =========================
+  // BASIC FILTERS
+  // =========================
+  if (filters?.city) {
+    params.city = filters.city;
+  }
+
+  if (filters?.spaceType) {
+    params.spaceType = filters.spaceType;
+  }
+
+  // =========================
+  // LISTING MODES
+  // =========================
+  if (filters?.longTerm) {
+    params.longTerm = true;
+  }
+
+  if (filters?.shortTerm) {
+    params.shortTerm = true;
+  }
+
+  // =========================
+  // UI FILTERS
+  // =========================
+  if (filters?.featuredOnly) {
+    params.featured = true;
+  }
+
+  if (filters?.sort) {
+    params.sort = filters.sort;
+  }
+
+  if (filters?.search) {
+    params.search = filters.search;
+  }
+
+  try {
+    const { data } = await api.get('/spaces', {
+      params,
+    });
+
+    console.log('SPACES API RESPONSE', data);
+
+    return data?.data || [];
+  } catch (error) {
+    console.error('[fetchSpaces]', error);
+
+    throw error?.response?.data || error;
+  }
+};
+
+/* detail */
+export const fetchSpaceDetails = async (slug) => {
+  const { data } = await api.get(`/space/${slug}`);
+
+  return data.data;
+};
+
+/* ✅ BOOKING (FINAL ADD) */
+export const createBooking = async (payload) => {
+  const { data } = await api.post('/payout/booking', payload);
+  return data;
+};
 
 // REGISTER ADMIN OTP
 export const registerAdminOtp = async (username, identifier) => {
@@ -15,8 +84,8 @@ export const sendOtp = async (payload) => {
   return res.data; // return data directly
 };
 
-export const sendAdminOtp = async (identifier, intent = "admin") => {
-  const res = await api.post("/send-otp", { 
+export const sendAdminOtp = async (identifier, intent = 'admin') => {
+  const res = await api.post('/send-otp', {
     identifier,
     intent,
   });
@@ -102,18 +171,18 @@ export const getKycConfigAndStatus = async () => {
 
 // get user kyc status
 export const getUserKycStatus = async () => {
-  const res = await api.get("/kyc/status");
+  const res = await api.get('/kyc/status');
   return res.data?.data || res.data;
 };
 
 function getUserKycDecision(user, config = {}) {
   const aadhaarOk = user?.kyc?.aadhaar?.ocr?.verified === true;
-  const panOk = user?.kyc?.pan?.status === "verified";
+  const panOk = user?.kyc?.pan?.status === 'verified';
   const faceOk = !config.requireFaceMatch || user?.kyc?.faceMatch?.matched === true;
 
-  if (!user?.kyc?.aadhaar) return "not_submitted";
-  if (!aadhaarOk || !panOk || !faceOk) return "pending";
-  return "approved";
+  if (!user?.kyc?.aadhaar) return 'not_submitted';
+  if (!aadhaarOk || !panOk || !faceOk) return 'pending';
+  return 'approved';
 }
 
 export const verifyPan = async (pan, name) => {
@@ -172,7 +241,7 @@ export const verifyCompanyPan = async (pan, name) => {
 };
 
 export const validateOffer = async (payload) => {
-  const res = await api.post("/offers/validate", payload);
+  const res = await api.post('/offers/validate', payload);
   return res.data;
 };
 
@@ -180,9 +249,6 @@ export const getSpaceBookings = async (spaceId) => {
   const res = await api.get(`/payout/space/${spaceId}/bookings`);
   return res.data;
 };
-
-
-
 
 export const getMyBookings = async (params = {}) => {
   try {
@@ -192,12 +258,12 @@ export const getMyBookings = async (params = {}) => {
 
     return res.data;
   } catch (err) {
-    console.error("getMyBookings error:", err);
+    console.error('getMyBookings error:', err);
     throw err;
   }
 };
 
-export const cancelMyBooking = async (bookingId, reason = "") => {
+export const cancelMyBooking = async (bookingId, reason = '') => {
   try {
     const res = await api.post(`/payout/me/bookings/${bookingId}/cancel`, {
       reason,
@@ -205,45 +271,47 @@ export const cancelMyBooking = async (bookingId, reason = "") => {
 
     return res.data;
   } catch (err) {
-    console.error("cancelMyBooking error:", err);
+    console.error('cancelMyBooking error:', err);
     throw err;
   }
 };
 
-
 export const createEnquiry = async (payload) => {
   try {
-    const res = await api.post("/enquiries", {
+    const res = await api.post('/enquiries', {
       name: payload.name,
       email: payload.email,
       phoneNumber: payload.phoneNumber,
-      companyName: payload.companyName || "",
-      budget: payload.budget || "",
-      details: payload.details || "",
+      companyName: payload.companyName || '',
+      budget: payload.budget || '',
+      details: payload.details || '',
       spaceId: payload.spaceId || null,
     });
 
     return res.data;
   } catch (error) {
-    console.error("Create Enquiry Error:", error);
+    console.error('Create Enquiry Error:', error);
 
     // Clean error return
     return {
       success: false,
-      message:
-        error?.response?.data?.message ||
-        error.message ||
-        "Something went wrong",
+      message: error?.response?.data?.message || error.message || 'Something went wrong',
     };
   }
 };
 
+export async function getCities() {
+  try {
+    const res = await api.get('/location/getCity');
 
+    return res.data.data; // { popular: [], others: [] }
+  } catch (err) {
+    _handleAxiosError(err, 'Failed to fetch cities');
+  }
+}
 
 // ACCESS TOKEM
 export const getAccessToken = () => localStorage.getItem('accessToken');
 
 // CLEAR ACCESS TOKEN
 export const clearAccessToken = () => localStorage.removeItem('accessToken');
-
-

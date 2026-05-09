@@ -11,7 +11,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 
-import { fetchSpaceDetails } from "../../../api/spaceApi";
+import { fetchSpaceDetails } from "../../../lib/api";
 import { useSpaceStore } from "../../../store/useSpaceStore";
 import { useAuth } from "../../../context/AuthContext";
 
@@ -36,9 +36,9 @@ import BookingDrawer from "./BookingDrawer";
 import OffersDropdown from "./OffersDropdown";
 import PlatformSponsored from "./PlatformSponsored";
 import PricingPlanBtn from "./PricingPlanBtn";
-import PrivateOfficeEnquiry from "./PrivateOfficeEnquiry";
 import PrivateOfficeSponsoredCard from "./PrivateOfficeSponsoredCard";
 import Enquiry from "./Enquiry";
+import EnquiryCard from "./EnquiryCard"
 
 function getUIVisibility(spaceType, accountType) {
   const isPrivate = spaceType === "private_office";
@@ -646,7 +646,7 @@ export default function ListingDetailsInteractive({ slug }) {
 
             <div className="hidden lg:block">
               <div className="fixed top-24">
-                <PrivateOfficeEnquiry
+                <EnquiryCard
                   space={space}
                   onEnquire={() => setOpenEnquiry(true)}
                 />

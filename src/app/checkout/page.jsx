@@ -3,10 +3,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSpaceStore } from '../../store/useSpaceStore';
-import { createBooking } from '../../api/spaceApi';
 import CheckoutUI from './components/CheckoutUI';
 import { loadCashfreeSdk } from '../../lib/checkoutUtils';
-import { verifyRazorpayPayment } from '../../lib/api';
+import { createBooking, verifyRazorpayPayment } from '../../lib/api';
 import OfferApplyCard from './components/OfferApplyCard';
 import { useAuth } from '../../context/AuthContext';
 import { getPlanIdForSpace, getPlanQuantityLabel, normalizePlan } from '../../utils/booking';

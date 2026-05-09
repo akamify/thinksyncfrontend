@@ -27,7 +27,7 @@ const Header = () => {
   const isLoggedIn = Boolean(role);
 
   const navigationItems = [
-    { label: "Home", href: "/landing-page", icon: "HomeIcon" },
+    { label: "Home", href: "/", icon: "HomeIcon" },
     { label: "Browse", href: "/listings-grid", icon: "BuildingOfficeIcon" },
     { label: "Pricing", href: "/pricing-plans", icon: "CurrencyRupeeIcon" },
     { label: "Offers", href: "/offers-and-coupons", icon: "TagIcon" },
@@ -111,7 +111,7 @@ const Header = () => {
     }
 
     setIsAccountOpen(false);
-    router.replace("/landing-page");
+    router.replace("/");
   };
 
   const renderDropdown = () => {
@@ -173,7 +173,7 @@ const Header = () => {
       >
         <div className="max-w-8xl mx-auto px-4 md:px-8">
           <div className="flex items-center justify-between">
-            <Link href="/landing-page" className="group flex items-center gap-2">
+            <Link href="/" className="group flex items-center gap-2">
               <div className="relative overflow-hidden rounded-lg transition-transform duration-300 group-hover:scale-105">
                 <Image
                   src="/thinkSyncLogo.png"
