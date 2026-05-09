@@ -535,7 +535,7 @@ function CoworkingImageGallery({ space }) {
 }
 
 export default function ImageGallery({ space, spaceType, variant }) {
-  const isPrivateOffice = (variant || spaceType) === "private_office";
+  const isPrivateOffice = ["private_office", "managed_office"].includes(variant || spaceType);
 
   if (isPrivateOffice) {
     return <PrivateOfficeImageGallery space={space} />;

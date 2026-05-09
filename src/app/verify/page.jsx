@@ -1,14 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { verifyAdminOtp, setAccessToken, getAdminProfile, clearAccessToken } from "../../lib/api";
 
 export default function AdminVerifyOtp() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const identifierFromUrl = searchParams?.get("identifier");
-  const intent = searchParams?.get("intent") || null;
+  const [identifierFromUrl, setIdentifierFromUrl] = useState("");
 
   const [identifier, setIdentifier] = useState(identifierFromUrl || "");
   const [otp, setOtp] = useState("");
@@ -20,6 +18,13 @@ export default function AdminVerifyOtp() {
   useEffect(() => {
     clearAccessToken();
   }, []); 
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const params = new URLSearchParams(window.location.search);
+    setIdentifierFromUrl(params.get("identifier") || "");
+  }, []);
 
   // Ensure identifier is present — otherwise send back to login.
   useEffect(() => {

@@ -1,14 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { verifyUserOtp, setAccessToken, sendOtp } from "../../lib/api";
 import { useAuth } from "../../context/AuthContext";
 
 export default function UserVerifyOtp() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const identifierFromUrl = searchParams?.get("identifier");
+  const [identifierFromUrl, setIdentifierFromUrl] = useState("");
 
   const [identifier, setIdentifier] = useState(identifierFromUrl || "");
   const [otp, setOtp] = useState("");
@@ -20,6 +19,13 @@ export default function UserVerifyOtp() {
 
   const { setAuthData } = useAuth();
   const timerRef = useRef(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const params = new URLSearchParams(window.location.search);
+    setIdentifierFromUrl(params.get("identifier") || "");
+  }, []);
 
   useEffect(() => {
     if (!identifierFromUrl) {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { getAccessToken, getKycConfigAndStatus } from "../lib/api";
 
 
@@ -82,20 +82,21 @@ export const useRequireIdentifier = (identifier) => {
 
 
 export default function useUserRedirectIfLoggedIn({ redirectUrl = "http://localhost:4028/landing-page" } = {}) {
-  const searchParams = useSearchParams();
-
   useEffect(() => {
     try {
       const token = getAccessToken();
       if (!token) return;
 
-      const intent = searchParams?.get?.("intent");
+      const params =
+        typeof window !== "undefined"
+          ? new URLSearchParams(window.location.search)
+          : null;
+      const intent = params?.get("intent");
       if (intent) return; 
       window.location.replace(redirectUrl);
     } catch (e) {
       console.log(e)
     
     }
-    // re-run when search params string changes
-  }, [searchParams?.toString?.()]);
+  }, [redirectUrl]);
 }

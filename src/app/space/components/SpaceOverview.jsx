@@ -119,7 +119,9 @@ const SpaceOverview = ({
 
   // props-first, store fallback only
   const space = propSpace ?? selectedSpace ?? null;
-  const isPrivateOffice = (propSpaceType || space?.spaceType) === 'private_office';
+  const isPrivateOffice = ['private_office', 'managed_office'].includes(
+    propSpaceType || space?.spaceType
+  );
 
   const overview = useMemo(() => {
     if (!space || !isPrivateOffice) return null;

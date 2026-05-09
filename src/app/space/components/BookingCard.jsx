@@ -5,7 +5,7 @@ import { ChevronDown, Trash2 } from 'lucide-react';
 import { useSpaceStore } from '../../../store/useSpaceStore';
 import { useQuery } from '@tanstack/react-query';
 import axios from 'axios';
-import { useSearchParams, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import {
   buildChargeBreakdown,
   createBookingSignature,
@@ -19,16 +19,16 @@ import {
 
 const GST_RATE = 0.18;
 
-const getSlugFromUrl = (searchParams) => {
+const getSlugFromUrl = () => {
   try {
-    const qSlug = searchParams?.get('slug') || searchParams?.get('id');
+    if (typeof window === 'undefined') return null;
+
+    const searchParams = new URLSearchParams(window.location.search);
+    const qSlug = searchParams.get('slug') || searchParams.get('id');
     if (qSlug) return qSlug;
 
-    if (typeof window !== 'undefined') {
-      const parts = window.location.pathname.split('/').filter(Boolean);
-      return parts.length ? parts[parts.length - 1] : null;
-    }
-    return null;
+    const parts = window.location.pathname.split('/').filter(Boolean);
+    return parts.length ? parts[parts.length - 1] : null;
   } catch {
     return null;
   }
@@ -102,8 +102,7 @@ export default function BookingCard({
   className = '',
 }) {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const slug = getSlugFromUrl(searchParams);
+  const [slug, setSlug] = useState(null);
 
   const selectedSpace = useSpaceStore((s) => s.selectedSpace);
   const setSelectedSpace = useSpaceStore((s) => s.setSelectedSpace);
@@ -119,6 +118,10 @@ export default function BookingCard({
   const [localError, setLocalError] = useState('');
   const [addonsOpen, setAddonsOpen] = useState(false);
   const dropdownRef = useRef(null);
+
+  useEffect(() => {
+    setSlug(getSlugFromUrl());
+  }, []);
 
   const { data: fetchedSpace } = useQuery({
     queryKey: ['space', slug],

@@ -1,131 +1,175 @@
 "use client";
 
-import { useState } from "react";
-import { X, CheckCircle } from "lucide-react";
-import { createEnquiry } from "../../../lib/api"; // adjust path
+import { useEffect, useState } from "react";
+import { CheckCircle, ShieldCheck, Sparkles, X } from "lucide-react";
+
+import { createEnquiry } from "../../../lib/api";
+
+const INITIAL_FORM = {
+  name: "",
+  email: "",
+  phoneNumber: "",
+  companyName: "",
+  budget: "",
+  details: "",
+};
 
 export default function Enquiry({ open, onClose, spaceId }) {
-  const [form, setForm] = useState({
-    name: "",
-    email: "",
-    phoneNumber: "",
-    companyName: "",
-    budget: "",
-    details: "",
-  });
-
+  const [form, setForm] = useState(INITIAL_FORM);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
 
+  useEffect(() => {
+    if (!open) return;
+
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) {
+      setForm(INITIAL_FORM);
+      setLoading(false);
+      setSuccess(false);
+    }
+  }, [open]);
+
   if (!open) return null;
 
-  const handleChange = (e) => {
-    setForm({ ...form, [e.target.name]: e.target.value });
+  const handleChange = (event) => {
+    setForm((previous) => ({
+      ...previous,
+      [event.target.name]: event.target.value,
+    }));
   };
 
   const handleSubmit = async () => {
     if (!form.name || !form.email || !form.phoneNumber) {
-      alert("Please fill required fields");
+      alert("Please fill the required details.");
       return;
     }
 
     setLoading(true);
 
-    const res = await createEnquiry({
+    const response = await createEnquiry({
       ...form,
       spaceId,
     });
 
     setLoading(false);
 
-    if (res.success) {
+    if (response.success) {
       setSuccess(true);
     } else {
-      alert(res.message);
+      alert(response.message);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60">
-      <div className="w-full max-w-5xl bg-white rounded-2xl overflow-hidden flex shadow-2xl relative">
-        
-        {/* CLOSE */}
+    <div className="fixed inset-0 z-[9999] flex items-end justify-center bg-slate-950/55 p-0 sm:items-center sm:p-4">
+      <button
+        type="button"
+        aria-label="Close enquiry modal"
+        onClick={onClose}
+        className="absolute inset-0"
+      />
+
+      <div className="relative z-[10000] flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-t-[28px] bg-white shadow-2xl sm:max-h-[88dvh] sm:rounded-[32px] lg:flex-row">
         <button
+          type="button"
           onClick={onClose}
-          className="absolute top-4 right-4 z-10 bg-black/70 text-white rounded-full p-2"
+          className="absolute right-4 top-4 z-10 grid h-10 w-10 place-items-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm"
         >
-          <X size={18} />
+          <X className="h-4 w-4" />
         </button>
 
-        {/* LEFT PANEL */}
-        <div className="w-1/2 bg-[#f5f7ff] p-8 hidden md:flex flex-col justify-between">
-          <div>
-            <h3 className="text-lg font-semibold mb-6">
-              Trusted by 5,000+ clients
-            </h3>
-
-            <ul className="space-y-2 text-sm text-gray-700">
-              <li>✔ Zero brokerage</li>
-              <li>✔ Dedicated workspace experts</li>
-              <li>✔ Verified listings</li>
-              <li>✔ Fast onboarding</li>
-            </ul>
+        <div className="hidden w-full bg-[radial-gradient(circle_at_top_left,#fff7ed,transparent_35%),linear-gradient(160deg,#111827,#1f2937)] p-8 text-white lg:block lg:w-[42%]">
+          <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-orange-200">
+            <Sparkles className="h-3.5 w-3.5" />
+            Workspace support
           </div>
 
-          <div className="text-sm text-gray-500">
-            © Your Platform
+          <h3 className="mt-5 text-3xl font-semibold tracking-tight">
+            Tell us what you need
+          </h3>
+          <p className="mt-3 text-sm leading-6 text-slate-200">
+            Our team will help you compare pricing, shortlist the right layout, and line up the next steps quickly.
+          </p>
+
+          <div className="mt-8 space-y-4">
+            {[
+              "Zero brokerage guidance",
+              "Verified listings and plans",
+              "Fast response from our team",
+            ].map((item) => (
+              <div key={item} className="flex items-center gap-3 text-sm text-slate-100">
+                <ShieldCheck className="h-4 w-4 text-emerald-300" />
+                <span>{item}</span>
+              </div>
+            ))}
           </div>
         </div>
 
-        {/* RIGHT PANEL */}
-        <div className="w-full md:w-1/2 p-8">
+        <div className="flex-1 overflow-y-auto p-5 sm:p-6 lg:p-8">
           {!success ? (
             <>
-              <h2 className="text-2xl font-bold mb-4">
-                Get Office Space
-              </h2>
+              <div className="lg:hidden">
+                <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-slate-200" />
+                <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-orange-700">
+                  Quick enquiry
+                </p>
+              </div>
 
-              {/* INPUTS */}
-              <div className="space-y-4">
+              <h2 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
+                Get workspace assistance
+              </h2>
+              <p className="mt-2 text-sm leading-6 text-slate-500">
+                Share the basics and we will get back with relevant pricing, availability, and recommendations.
+              </p>
+
+              <div className="mt-6 grid gap-4 sm:grid-cols-2">
                 <input
                   name="name"
-                  placeholder="Your Name *"
+                  placeholder="Your name *"
                   value={form.name}
                   onChange={handleChange}
-                  className="w-full border rounded-lg p-3"
-                />
-
-                <input
-                  name="email"
-                  placeholder="Work Email *"
-                  value={form.email}
-                  onChange={handleChange}
-                  className="w-full border rounded-lg p-3"
+                  className="h-12 rounded-2xl border border-slate-200 px-4 text-sm outline-none transition focus:border-orange-300 focus:ring-2 focus:ring-orange-100"
                 />
 
                 <input
                   name="phoneNumber"
-                  placeholder="Phone Number *"
+                  placeholder="Phone number *"
                   value={form.phoneNumber}
                   onChange={handleChange}
-                  className="w-full border rounded-lg p-3"
+                  className="h-12 rounded-2xl border border-slate-200 px-4 text-sm outline-none transition focus:border-orange-300 focus:ring-2 focus:ring-orange-100"
+                />
+
+                <input
+                  name="email"
+                  placeholder="Work email *"
+                  value={form.email}
+                  onChange={handleChange}
+                  className="h-12 rounded-2xl border border-slate-200 px-4 text-sm outline-none transition focus:border-orange-300 focus:ring-2 focus:ring-orange-100 sm:col-span-2"
                 />
 
                 <input
                   name="companyName"
-                  placeholder="Company Name"
+                  placeholder="Company name"
                   value={form.companyName}
                   onChange={handleChange}
-                  className="w-full border rounded-lg p-3"
+                  className="h-12 rounded-2xl border border-slate-200 px-4 text-sm outline-none transition focus:border-orange-300 focus:ring-2 focus:ring-orange-100"
                 />
 
                 <select
                   name="budget"
                   value={form.budget}
                   onChange={handleChange}
-                  className="w-full border rounded-lg p-3"
+                  className="h-12 rounded-2xl border border-slate-200 px-4 text-sm outline-none transition focus:border-orange-300 focus:ring-2 focus:ring-orange-100"
                 >
-                  <option value="">Select Budget</option>
+                  <option value="">Select budget</option>
                   <option value="0-2500">0 - 2,500</option>
                   <option value="2500-5000">2,500 - 5,000</option>
                   <option value="5000-10000">5,000 - 10,000</option>
@@ -134,35 +178,47 @@ export default function Enquiry({ open, onClose, spaceId }) {
 
                 <textarea
                   name="details"
-                  placeholder="Additional requirements"
+                  placeholder="Tell us your requirement"
                   value={form.details}
                   onChange={handleChange}
-                  className="w-full border rounded-lg p-3"
+                  rows={5}
+                  className="rounded-2xl border border-slate-200 px-4 py-3 text-sm outline-none transition focus:border-orange-300 focus:ring-2 focus:ring-orange-100 sm:col-span-2"
                 />
               </div>
 
-              {/* BUTTON */}
-              <button
-                onClick={handleSubmit}
-                disabled={loading}
-                className="w-full mt-6 bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 transition"
-              >
-                {loading ? "Submitting..." : "Submit Enquiry"}
-              </button>
+              <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+                <button
+                  type="button"
+                  onClick={handleSubmit}
+                  disabled={loading}
+                  className="inline-flex h-12 flex-1 items-center justify-center rounded-2xl bg-slate-900 px-5 text-sm font-semibold text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-70"
+                >
+                  {loading ? "Submitting..." : "Submit enquiry"}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="inline-flex h-12 items-center justify-center rounded-2xl border border-slate-200 px-5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+              </div>
             </>
           ) : (
-            <div className="flex flex-col items-center justify-center h-full text-center">
-              <CheckCircle className="text-blue-600 mb-4" size={50} />
-              <h2 className="text-2xl font-bold mb-2">
-                Thank You!
+            <div className="flex min-h-[420px] flex-col items-center justify-center text-center">
+              <CheckCircle className="h-14 w-14 text-emerald-600" />
+              <h2 className="mt-5 text-3xl font-semibold tracking-tight text-slate-900">
+                Thank you
               </h2>
-              <p className="text-gray-600">
-                Our team will contact you within 24 hours.
+              <p className="mt-2 max-w-md text-sm leading-6 text-slate-500">
+                Your enquiry is in. Our team will get in touch with relevant options shortly.
               </p>
 
               <button
+                type="button"
                 onClick={onClose}
-                className="mt-6 bg-black text-white px-6 py-2 rounded-lg"
+                className="mt-6 inline-flex h-12 items-center justify-center rounded-2xl bg-slate-900 px-6 text-sm font-semibold text-white transition hover:bg-orange-600"
               >
                 Close
               </button>
