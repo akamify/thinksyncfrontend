@@ -2,12 +2,11 @@
 
 import React, { use, useEffect, useMemo, useRef, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { MapPinned, MessageSquareMore } from "lucide-react";
-
+import { MapPinned, MessageSquareMore, Search, Sparkles } from "lucide-react";
 import Header from "@/components/common/Header";
 import ListingLeadPanel from "@/app/components/ListingLeadPanel";
 import ListingOffersStrip from "@/app/components/ListingOffersStrip";
-import ShortTermDiscoveryMap from "@/app/components/ShortTermDiscoveryMap";
+import RealDiscoveryMap from "@/app/components/ShortTermDiscoveryMap";
 import SpaceCard from "@/app/components/SpaceCard";
 import SpacesFilters from "@/app/components/SpacesFilters";
 import Enquiry from "@/app/space/components/Enquiry";
@@ -53,26 +52,48 @@ function buildCityOptions(cityPayload, currentCity) {
     value: city?.slug || slugifyText(city?.name),
     label: city?.name || humanizeLabel(city?.slug),
   }));
-
   if (currentCity && !list.some((c) => c.value === currentCity)) {
     list.unshift({ value: currentCity, label: formatCityName(currentCity) });
   }
-
   return [{ value: "all", label: "All cities" }, ...list];
 }
 
 function MobileEnquiryBar({ onClick, label = "Enquire now" }) {
   return (
     <div className="fixed inset-x-0 bottom-0 z-50 xl:hidden">
-      <div className="border-t border-slate-200 bg-white/95 px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 backdrop-blur">
+      <div className="border-t border-slate-200 bg-white/95 px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 backdrop-blur-xl shadow-2xl">
         <button
           onClick={onClick}
-          className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-slate-900 px-4 text-sm font-semibold text-white shadow-lg transition hover:bg-orange-600"
+          className="flex h-14 w-full items-center justify-center gap-3 rounded-3xl bg-gradient-to-r from-indigo-600 to-blue-600 px-6 text-base font-semibold text-white shadow-xl transition-all active:scale-[0.97]"
         >
-          <MessageSquareMore className="h-4 w-4" />
+          <MessageSquareMore className="h-5 w-5" />
           {label}
         </button>
       </div>
+    </div>
+  );
+}
+
+function ListingSkeleton() {
+  return (
+    <div className="space-y-6">
+      {[1, 2, 3].map((i) => (
+        <div
+          key={i}
+          className="flex flex-col overflow-hidden rounded-3xl border border-slate-100 bg-white p-4 shadow-sm sm:flex-row animate-pulse"
+        >
+          <div className="h-52 w-full rounded-2xl bg-slate-200 sm:h-auto sm:w-72" />
+          <div className="flex-1 p-5">
+            <div className="h-4 w-24 rounded bg-slate-200" />
+            <div className="mt-3 h-6 w-3/4 rounded bg-slate-200" />
+            <div className="mt-2 h-4 w-1/2 rounded bg-slate-200" />
+            <div className="mt-6 grid grid-cols-2 gap-3">
+              <div className="h-9 rounded-2xl bg-slate-200" />
+              <div className="h-9 rounded-2xl bg-slate-200" />
+            </div>
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
@@ -100,7 +121,6 @@ export default function ListingPage({ params }) {
   const [mapEnabled, setMapEnabled] = useState(routeListingMode === "short-term");
   const [hoveredSlug, setHoveredSlug] = useState(null);
   const [activeSlug, setActiveSlug] = useState(null);
-  const [leadSpace, setLeadSpace] = useState(null);
   const [enquiryOpen, setEnquiryOpen] = useState(false);
   const [isDesktopWide, setIsDesktopWide] = useState(false);
   const [showStickyFilters, setShowStickyFilters] = useState(false);
@@ -109,7 +129,6 @@ export default function ListingPage({ params }) {
 
   useEffect(() => setFilters(defaults), [defaults]);
 
-  // Desktop detection
   useEffect(() => {
     const mq = window.matchMedia("(min-width: 1280px)");
     const sync = () => {
@@ -122,18 +141,15 @@ export default function ListingPage({ params }) {
     return () => mq.removeEventListener("change", sync);
   }, []);
 
-  // Sticky Filters Observer
   useEffect(() => {
     const observer = new IntersectionObserver(
       ([entry]) => setShowStickyFilters(!entry.isIntersecting),
       { threshold: 0, rootMargin: "-85px 0px 0px 0px" }
     );
-
     if (filterTriggerRef.current) observer.observe(filterTriggerRef.current);
     return () => observer.disconnect();
   }, []);
 
-  // Map logic
   useEffect(() => {
     if (filters.listingMode === "short-term" && isDesktopWide) {
       setMapEnabled(true);
@@ -142,15 +158,18 @@ export default function ListingPage({ params }) {
     }
   }, [filters.listingMode, isDesktopWide]);
 
-  const backendFilters = useMemo(() => ({
-    city: filters.city === "all" ? undefined : filters.city,
-    spaceType: filters.spaceType === "all" ? undefined : filters.spaceType,
-    longTerm: filters.listingMode === "long-term",
-    shortTerm: filters.listingMode === "short-term",
-    featuredOnly: filters.featuredOnly,
-    sort: filters.sort,
-    search: filters.search,
-  }), [filters]);
+  const backendFilters = useMemo(
+    () => ({
+      city: filters.city === "all" ? undefined : filters.city,
+      spaceType: filters.spaceType === "all" ? undefined : filters.spaceType,
+      longTerm: filters.listingMode === "long-term",
+      shortTerm: filters.listingMode === "short-term",
+      featuredOnly: filters.featuredOnly,
+      sort: filters.sort,
+      search: filters.search,
+    }),
+    [filters]
+  );
 
   const { data: listingData, isLoading, isError } = useQuery({
     queryKey: ["spaces", backendFilters],
@@ -172,23 +191,25 @@ export default function ListingPage({ params }) {
     );
   }, [listingData, filters]);
 
-  const activeSpace = displaySpaces.find(s => s.slug === hoveredSlug) ||
-    displaySpaces.find(s => s.slug === activeSlug) ||
-    displaySpaces[0] || null;
+  const activeSpace = displaySpaces.find((s) => s.slug === hoveredSlug) ||
+    displaySpaces.find((s) => s.slug === activeSlug) ||
+    null;
 
-  const cityOptions = useMemo(() => buildCityOptions(cityPayload, city), [cityPayload, city]);
+  const cityOptions = useMemo(
+    () => buildCityOptions(cityPayload, city),
+    [cityPayload, city]
+  );
 
   const isShortTermLayout = filters.listingMode === "short-term";
   const showRightPanel = !isShortTermLayout || mapEnabled;
 
   const openEnquiryFor = (space) => {
-    setLeadSpace(space || activeSpace);
     setEnquiryOpen(true);
   };
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      {/* Main Header - Hides when sticky filters appear */}
+    <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white">
+      {/* Sticky header area */}
       <div
         className={[
           "transition-all duration-300",
@@ -196,34 +217,25 @@ export default function ListingPage({ params }) {
             ? "pointer-events-none -translate-y-full opacity-0"
             : "translate-y-0 opacity-100",
         ].join(" ")}
-      >        {!showStickyFilters && <Header />}
+      >
+        {!showStickyFilters && <Header />}
       </div>
 
-      {/* Sticky Filter Bar (Replaces Header) */}
       {showStickyFilters && (
-        <div
-          className={[
-            "fixed inset-x-0 top-0 z-[110] transition-all duration-300",
-            showStickyFilters
-              ? "translate-y-0 opacity-100"
-              : "-translate-y-full opacity-0 pointer-events-none",
-          ].join(" ")}
-        >
-          <div className="border-b border-slate-200/70 bg-white/80 backdrop-blur-xl shadow-[0_4px_20px_rgba(15,23,42,0.06)]">
-            <SpacesFilters
-              value={filters}
-              onChange={setFilters}
-              defaults={defaults}
-              resultCount={displaySpaces.length}
-              cities={cityOptions}
-            />
-          </div>
+        <div className="fixed inset-x-0 top-0 z-[110] border-b border-slate-100 bg-white/90 backdrop-blur-2xl shadow-lg">
+          <SpacesFilters
+            value={filters}
+            onChange={setFilters}
+            defaults={defaults}
+            resultCount={displaySpaces.length}
+            cities={cityOptions}
+          />
         </div>
       )}
 
-      <main className="mx-auto max-w-[1480px] px-4 pt-5 pb-28 lg:px-6 xl:pb-12">
-        {/* Filter Trigger Point */}
-        <div ref={filterTriggerRef}>
+      <main className="mx-auto max-w-screen-2xl px-4 pt-6 pb-24 lg:px-8 xl:pb-12">
+        {/* Filters */}
+        <div ref={filterTriggerRef} className="mb-8">
           <SpacesFilters
             value={filters}
             onChange={setFilters}
@@ -233,71 +245,78 @@ export default function ListingPage({ params }) {
           />
         </div>
 
-        <div className="mt-4">
+        {/* Offers strip */}
+        <div className="mb-8">
           <ListingOffersStrip spaces={displaySpaces} shortTerm={isShortTermLayout} />
         </div>
 
+        {/* Map toggle for short-term */}
         {isShortTermLayout && (
-          <div className="flex justify-end mt-3">
+          <div className="mb-6 flex items-center justify-end">
             <button
               onClick={() => setMapEnabled((v) => !v)}
-              className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              className="inline-flex items-center gap-x-3 rounded-3xl border border-slate-200 bg-white px-6 py-3 text-sm font-semibold text-slate-700 shadow-sm transition-all hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700 active:scale-95"
             >
               <MapPinned className="h-4 w-4" />
-              {mapEnabled ? "Hide map" : "Show map"}
+              {mapEnabled ? "Hide live map" : "Show live map"}
+              <div className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
             </button>
           </div>
         )}
 
-        <div className="mt-6 grid gap-6 xl:grid-cols-[1fr_auto]">
-          {/* Listings */}
-          <section className="min-w-0 space-y-5">
+        {/* Main content grid */}
+        <div className="grid gap-8 xl:grid-cols-[1fr_400px]">
+          {/* Listings section - fully responsive */}
+          <section className="min-w-0 space-y-6">
             {isLoading ? (
-              <div className="rounded-3xl border border-slate-200 bg-white p-8 text-center text-slate-500">
-                Loading workspaces...
-              </div>
+              <ListingSkeleton />
             ) : isError ? (
-              <div className="rounded-3xl border border-red-200 bg-red-50 p-8 text-red-700">
-                Failed to load listings.
+              <div className="rounded-3xl border border-red-100 bg-red-50 p-12 text-center">
+                <Sparkles className="mx-auto mb-4 h-12 w-12 text-red-400" />
+                <p className="text-lg font-semibold text-red-700">Failed to load workspaces</p>
+                <p className="mt-1 text-sm text-red-500">Please refresh or try again later</p>
               </div>
             ) : displaySpaces.length === 0 ? (
-              <div className="rounded-3xl border border-slate-200 bg-white p-8 text-center text-slate-500">
-                No spaces found. Try changing filters.
+              <div className="rounded-3xl border border-slate-100 bg-white p-12 text-center">
+                <Search className="mx-auto mb-4 h-12 w-12 text-slate-300" />
+                <p className="text-lg font-semibold text-slate-700">No matching workspaces found</p>
+                <p className="mt-2 text-slate-500">Try adjusting your filters</p>
               </div>
             ) : (
               displaySpaces.map((space) => (
                 <SpaceCard
                   key={space._id}
                   listing={space}
+                  onHoverStart={(s) => setHoveredSlug(s?.slug || null)}
+                  onHoverEnd={() => setHoveredSlug(null)}
+                  onSelect={(s) => setActiveSlug(s?.slug || null)}
                   isMapInteractive={isShortTermLayout}
                   isActive={space.slug === hoveredSlug || space.slug === activeSlug}
-                  onHoverStart={(s) => isShortTermLayout && setHoveredSlug(s?.slug || null)}
-                  onHoverEnd={() => isShortTermLayout && setHoveredSlug(null)}
-                  onSelect={(s) => isShortTermLayout && setActiveSlug(s?.slug || null)}
                 />
               ))
             )}
           </section>
 
-          {/* Right Sticky Sidebar */}
+          {/* Sidebar - modern & sticky */}
           {showRightPanel && (
-            <aside className="hidden xl:block w-[360px] xl:w-[380px]">
+            <aside className="hidden xl:block">
               <div
-                className="sticky overflow-y-auto rounded-3xl border border-slate-100 bg-white shadow-sm"
-                style={{ top: "100px", maxHeight: "calc(100vh - 110px)" }}
+                className="sticky top-6 rounded-3xl border border-slate-100 bg-white shadow-xl"
+                style={{ maxHeight: "calc(100vh - 110px)" }}
               >
                 {isShortTermLayout ? (
-                  <ShortTermDiscoveryMap
+                  <RealDiscoveryMap
                     spaces={displaySpaces}
-                    activeSlug={activeSlug}
                     hoveredSlug={hoveredSlug}
-                    onSelectSpace={(space) => setActiveSlug(space?.slug)}
+                    activeSlug={activeSlug}
+                    onSelectSpace={(space) => setActiveSlug(space?.slug || null)}
                   />
                 ) : (
                   <ListingLeadPanel
-                    space={activeSpace}
-                    onPrimaryAction={() => openEnquiryFor(activeSpace)}
-                    onSecondaryAction={() => openEnquiryFor(activeSpace)}
+                    space={null}
+                    staticMode
+                    onPrimaryAction={() => openEnquiryFor(null)}
+                    onSecondaryAction={() => openEnquiryFor(null)}
                   />
                 )}
               </div>
@@ -306,15 +325,17 @@ export default function ListingPage({ params }) {
         </div>
       </main>
 
+      {/* Mobile enquiry bar */}
       <MobileEnquiryBar
         onClick={() => openEnquiryFor(activeSpace)}
-        label={`Enquire for ${getSpaceVariant(activeSpace) === "virtual_office" ? "plans" : "workspace"}`}
+        label="Enquire now"
       />
 
+      {/* Enquiry modal */}
       <Enquiry
         open={enquiryOpen}
         onClose={() => setEnquiryOpen(false)}
-        spaceId={leadSpace?._id || null}
+        spaceId={activeSpace?._id || null}
       />
     </div>
   );

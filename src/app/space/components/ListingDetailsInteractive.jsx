@@ -690,7 +690,7 @@ export default function ListingDetailsInteractive({ slug }) {
           <div>{leftContent}</div>
 
           <div className="hidden lg:block">
-            <div className="sticky top-24">
+            <div className="fixed top-24">
               <ListingLeadPanel
                 space={space}
                 onPrimaryAction={() => setOpenEnquiry(true)}

@@ -1,6 +1,5 @@
 import Header from "@/components/common/Header";
 import HeroSection from "../components/HeroSection";
-import FeaturedListings from "../components/FeaturedListings";
 import MembershipPackages from "../components/MembershipPackages";
 import OffersBanner from "../components/OffersBanner";
 import PartnersCarousel from "../components/PartnersCarousel";
@@ -42,7 +41,6 @@ export default function CityPage({ params }) {
             <Header />
             <main>
                 <HeroSection city={cityName} />
-                <FeaturedListings city={city} />
                 <MembershipPackages />
                 <OffersBanner />
                 

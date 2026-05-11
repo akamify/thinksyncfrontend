@@ -13,19 +13,42 @@ import {
   getVirtualOfficeStartingPrice,
 } from "@/utils/workspaceExperience";
 
-function getPanelCopy(space) {
+function getStaticPanelCopy() {
+  return {
+    kicker: "myHQ consultant",
+    title: "Upgrade your office with expert support",
+    description:
+      "Get guidance on location, layout, pricing, and the right workspace setup for your team.",
+    bullets: [
+      "Guidance on location & setup",
+      "Curated workspace tours",
+      "Design & layout assistance",
+      "End-to-end deal support",
+    ],
+    price: null,
+    ctaLabel: "Connect with us",
+  };
+}
+
+function getPanelCopy(space, staticMode = false) {
+  if (staticMode || !space) {
+    return getStaticPanelCopy();
+  }
+
   const variant = getSpaceVariant(space);
 
   if (variant === "virtual_office") {
     return {
       kicker: "Virtual office expert",
       title: "Need the right registration setup?",
-      description: "Compare GST registration, company registration, and business address plans with one callback.",
+      description:
+        "Compare GST registration, company registration, and business address plans with one callback.",
       bullets: ["Plan matching", "Fast quote support", "Compliance-ready inventory"],
       price: {
         amount: getVirtualOfficeStartingPrice(space),
         unit: "/ month",
       },
+      ctaLabel: "Get Best Quote",
     };
   }
 
@@ -35,12 +58,14 @@ function getPanelCopy(space) {
     return {
       kicker: "Workspace advisor",
       title: "Get the best monthly seat quote",
-      description: "We surface the lowest backend seating option first and help you compare the rest before you enquire.",
+      description:
+        "We surface the lowest backend seating option first and help you compare the rest before you enquire.",
       bullets: ["Seat mix guidance", "Lease negotiation support", "Site visit coordination"],
       price: {
         amount: Number(seat?.pricing?.amount || 0),
         unit: seat?.pricing?.unit === "per_cabin" ? "/ cabin / month" : "/ desk / month",
       },
+      ctaLabel: "Get Best Price",
     };
   }
 
@@ -49,23 +74,31 @@ function getPanelCopy(space) {
   return {
     kicker: "Enterprise workspace help",
     title: `Shortlist the right ${getDisplaySpaceTypeLabel(space).toLowerCase()}`,
-    description: "Talk to a workplace specialist for pricing, fit-out, move-in timelines, and commercial terms.",
+    description:
+      "Talk to a workplace specialist for pricing, fit-out, move-in timelines, and commercial terms.",
     bullets: ["Verified inventory", "Commercial support", "Tour assistance"],
     price: {
       amount: Number(commercialPrice?.amount || 0),
       unit: commercialPrice?.unit || "/ month",
     },
+    ctaLabel: getLeadCtaLabel(space || {}),
   };
 }
 
 export default function ListingLeadPanel({
   space,
+  staticMode = false,
   onPrimaryAction,
   onSecondaryAction,
 }) {
-  const copy = getPanelCopy(space || {});
+  const copy = getPanelCopy(space || null, staticMode);
   const variant = getSpaceVariant(space || {});
-  const ctaLabel = variant === "private_office" ? "Get Best Price" : getLeadCtaLabel(space || {});
+  const ctaLabel =
+    staticMode || !space
+      ? copy.ctaLabel || "Connect with us"
+      : variant === "private_office"
+        ? "Get Best Price"
+        : getLeadCtaLabel(space || {});
   const contactPhone = space?.contact?.managerPhone || space?.contact?.phone || "";
 
   return (
@@ -80,18 +113,25 @@ export default function ListingLeadPanel({
       </h3>
       <p className="mt-2 text-sm leading-6 text-slate-600">{copy.description}</p>
 
-      {space?.name ? (
+      {space?.name && !staticMode ? (
         <div className="mt-4 rounded-[22px] border border-slate-200 bg-slate-50 p-4">
           <p className="text-sm font-semibold text-slate-900">{space.name}</p>
           <p className="mt-1 text-sm text-slate-500">{getLocationLabel(space)}</p>
-          {copy.price.amount > 0 ? (
+          {copy.price?.amount > 0 ? (
             <p className="mt-3 text-2xl font-bold tracking-tight text-slate-900">
               {formatCurrency(copy.price.amount)}
               <span className="text-sm font-medium text-slate-500"> {copy.price.unit}</span>
             </p>
           ) : null}
         </div>
-      ) : null}
+      ) : (
+        <div className="mt-4 rounded-[22px] border border-slate-200 bg-slate-50 p-4">
+          <p className="text-sm font-semibold text-slate-900">Talk to our workspace consultant</p>
+          <p className="mt-1 text-sm text-slate-500">
+            We will recommend the best office options based on your budget and team size.
+          </p>
+        </div>
+      )}
 
       <div className="mt-5 space-y-2">
         {copy.bullets.map((item) => (
@@ -130,7 +170,9 @@ export default function ListingLeadPanel({
           <div>
             <p className="text-sm font-semibold text-slate-900">Dedicated workspace support</p>
             <p className="text-xs text-slate-500">
-              {contactPhone ? `Call available on ${contactPhone}` : "Zero-brokerage guidance from shortlist to close"}
+              {contactPhone
+                ? `Call available on ${contactPhone}`
+                : "Zero-brokerage guidance from shortlist to close"}
             </p>
           </div>
         </div>

@@ -1,227 +1,306 @@
 "use client";
 
-import { useMemo } from "react";
-import { LocateFixed, MapPinned, MoveUpRight } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, useCallback } from "react";
+import { GoogleMap, MarkerF, useJsApiLoader } from "@react-google-maps/api";
+import { AlertCircle, LocateFixed, MapPinned, MoveUpRight, RefreshCw } from "lucide-react";
 
-import { getLocationLabel, getSpaceCoordinates } from "@/utils/workspaceExperience";
+const DEFAULT_CENTER = { lat: 28.6139, lng: 77.209 };
+const MAP_CONTAINER_STYLE = { width: "100%", height: "100%" };
+
+const MODERN_MAP_STYLES = [
+  { featureType: "all", elementType: "geometry", stylers: [{ color: "#f8f9fa" }] },
+  { featureType: "all", elementType: "labels.text.fill", stylers: [{ color: "#374151" }] },
+  { featureType: "road", elementType: "geometry", stylers: [{ color: "#e2e8f0" }] },
+  { featureType: "water", elementType: "geometry", stylers: [{ color: "#bae6fd" }] },
+  { featureType: "poi", stylers: [{ visibility: "off" }] },
+  { featureType: "transit", stylers: [{ visibility: "off" }] },
+];
+
+function extractCoordinates(space) {
+  const locCandidates = [
+    space?.address?.location?.coordinates?.coordinates,
+    space?.address?.location?.coordinates,
+    space?.location?.coordinates?.coordinates,
+    space?.location?.coordinates,
+    space?.geo?.coordinates?.coordinates,
+    space?.geo?.coordinates,
+  ];
+  for (const candidate of locCandidates) {
+    if (Array.isArray(candidate) && candidate.length === 2) {
+      const [lng, lat] = candidate.map(Number);
+      if (Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0)) {
+        return { lat, lng };
+      }
+    }
+  }
+  const lat = Number(space?.lat ?? space?.latitude ?? space?.location?.lat);
+  const lng = Number(space?.lng ?? space?.longitude ?? space?.location?.lng);
+  if (Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0)) {
+    return { lat, lng };
+  }
+  return null;
+}
 
 function buildMapLink(space) {
-  const coords = getSpaceCoordinates(space);
-
+  const coords = extractCoordinates(space);
   if (coords) {
-    return `https://maps.google.com/maps?q=${coords.lat},${coords.lng}`;
+    return `https://www.google.com/maps?q=${coords.lat},${coords.lng}`;
   }
-
-  return `https://maps.google.com/maps?q=${encodeURIComponent(getLocationLabel(space) || space?.name || "workspace")}`;
+  const label = space?.location?.addressLine || space?.location?.street || space?.name || "workspace";
+  return `https://www.google.com/maps?q=${encodeURIComponent(label)}`;
 }
 
-function hashSeed(value) {
-  let hash = 0;
-
-  for (let index = 0; index < value.length; index += 1) {
-    hash = (hash << 5) - hash + value.charCodeAt(index);
-    hash |= 0;
-  }
-
-  return Math.abs(hash);
+function getMarkerLabel(space) {
+  return space?.name?.charAt(0)?.toUpperCase() || "W";
 }
 
-function fallbackPoint(space, index, total) {
-  const seed = hashSeed(`${space?.slug || space?.name || index}`);
-  const spread = Math.max(total, 1);
-  const arcBase = (index + 1) / (spread + 1);
-
-  return {
-    x: 18 + ((seed % 57) + arcBase * 24) % 64,
-    y: 18 + (((Math.floor(seed / 17) % 51) + arcBase * 28) % 64),
-    hasPreciseCoordinates: false,
-  };
-}
-
-function buildPoints(spaces = []) {
-  const withCoordinates = spaces
-    .map((space, index) => ({
-      space,
-      coords: getSpaceCoordinates(space),
-      index,
-    }))
-    .filter((item) => item.coords);
-
-  const uniqueLatitudes = new Set(withCoordinates.map((item) => item.coords.lat));
-  const uniqueLongitudes = new Set(withCoordinates.map((item) => item.coords.lng));
-  const canNormalize = uniqueLatitudes.size > 1 || uniqueLongitudes.size > 1;
-
-  if (!canNormalize) {
-    return spaces.map((space, index) => ({
-      space,
-      ...fallbackPoint(space, index, spaces.length),
-    }));
-  }
-
-  const latitudes = withCoordinates.map((item) => item.coords.lat);
-  const longitudes = withCoordinates.map((item) => item.coords.lng);
-  const minLat = Math.min(...latitudes);
-  const maxLat = Math.max(...latitudes);
-  const minLng = Math.min(...longitudes);
-  const maxLng = Math.max(...longitudes);
-
-  return spaces.map((space, index) => {
-    const coords = getSpaceCoordinates(space);
-
-    if (!coords) {
-      return {
-        space,
-        ...fallbackPoint(space, index, spaces.length),
-      };
-    }
-
-    const lngRange = maxLng - minLng || 1;
-    const latRange = maxLat - minLat || 1;
-
-    return {
-      space,
-      x: 18 + ((coords.lng - minLng) / lngRange) * 64,
-      y: 78 - ((coords.lat - minLat) / latRange) * 58,
-      hasPreciseCoordinates: true,
-    };
-  });
-}
-
-export default function ShortTermDiscoveryMap({
+export default function RealDiscoveryMap({
   spaces = [],
   activeSlug = null,
   hoveredSlug = null,
   onSelectSpace,
 }) {
-  const points = useMemo(() => buildPoints(spaces), [spaces]);
-  const activePoint = useMemo(() => {
+  const mapRef = useRef(null);
+  const hasInitialFitRef = useRef(false);
+  const [mapError, setMapError] = useState("");
+  const [mapCenter, setMapCenter] = useState(DEFAULT_CENTER);
+  const [mapZoom, setMapZoom] = useState(13);
+
+  const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+
+  const { isLoaded, loadError } = useJsApiLoader({
+    googleMapsApiKey: apiKey || "",
+    id: "google-map-script",
+  });
+
+  const validPoints = useMemo(() => {
+    return (spaces || [])
+      .map((space) => ({
+        space,
+        coords: extractCoordinates(space),
+      }))
+      .filter((item) => item.coords);
+  }, [spaces]);
+
+  const focusedPoint = useMemo(() => {
     return (
-      points.find((point) => point.space?.slug === hoveredSlug) ||
-      points.find((point) => point.space?.slug === activeSlug) ||
-      points[0] ||
+      validPoints.find((p) => p.space?.slug === hoveredSlug) ||
+      validPoints.find((p) => p.space?.slug === activeSlug) ||
       null
     );
-  }, [activeSlug, hoveredSlug, points]);
+  }, [validPoints, hoveredSlug, activeSlug]);
 
-  if (!spaces.length) {
+  const focusedCoords = focusedPoint?.coords || null;
+
+  const handleMapLoad = useCallback((map) => {
+    mapRef.current = map;
+  }, []);
+
+  const handleMapUnmount = useCallback(() => {
+    mapRef.current = null;
+  }, []);
+
+  // Hover / active focus
+  useEffect(() => {
+    if (!focusedCoords || !mapRef.current || !isLoaded) return;
+    mapRef.current.panTo(focusedCoords);
+    mapRef.current.setZoom(16);
+  }, [focusedCoords, isLoaded]);
+
+  // Initial center & zoom
+  useEffect(() => {
+    if (!validPoints.length) {
+      setMapCenter(DEFAULT_CENTER);
+      setMapZoom(13);
+      return;
+    }
+    if (validPoints.length === 1) {
+      setMapCenter(validPoints[0].coords);
+      setMapZoom(15);
+      return;
+    }
+    const lats = validPoints.map((p) => p.coords.lat);
+    const lngs = validPoints.map((p) => p.coords.lng);
+    const avgLat = lats.reduce((a, b) => a + b, 0) / lats.length;
+    const avgLng = lngs.reduce((a, b) => a + b, 0) / lngs.length;
+    setMapCenter({ lat: avgLat, lng: avgLng });
+    setMapZoom(12);
+  }, [validPoints]);
+
+  // Reset initial fit flag when spaces change
+  useEffect(() => {
+    hasInitialFitRef.current = false;
+  }, [spaces]);
+
+  // Auto-fit bounds on load
+  useEffect(() => {
+    if (!mapRef.current || !window.google || hasInitialFitRef.current) return;
+    if (validPoints.length < 2) return;
+
+    const bounds = new window.google.maps.LatLngBounds();
+    validPoints.forEach(({ coords }) => bounds.extend(coords));
+    mapRef.current.fitBounds(bounds);
+    hasInitialFitRef.current = true;
+  }, [validPoints, isLoaded]);
+
+  // Reset view handler
+  const resetView = useCallback(() => {
+    if (!mapRef.current || !validPoints.length) return;
+    if (validPoints.length === 1) {
+      mapRef.current.setCenter(validPoints[0].coords);
+      mapRef.current.setZoom(15);
+    } else {
+      const bounds = new window.google.maps.LatLngBounds();
+      validPoints.forEach(({ coords }) => bounds.extend(coords));
+      mapRef.current.fitBounds(bounds);
+    }
+  }, [validPoints]);
+
+  if (!apiKey) {
     return (
-      <div className="rounded-[28px] border border-slate-200 bg-white p-5 shadow-sm">
-        <p className="text-sm text-slate-500">Map becomes available once short-term inventory loads.</p>
+      <div className="flex min-h-[380px] items-center justify-center rounded-3xl border border-amber-100 bg-amber-50 p-6 text-center">
+        <div>
+          <AlertCircle className="mx-auto mb-3 h-6 w-6 text-amber-600" />
+          <p className="text-sm font-medium text-amber-700">
+            Google Maps API key missing. Add <code>NEXT_PUBLIC_GOOGLE_MAPS_API_KEY</code>.
+          </p>
+        </div>
       </div>
     );
   }
 
-  const activeLocation = activePoint?.space || spaces[0];
-  const panX = activePoint ? (50 - activePoint.x) * 0.6 : 0;
-  const panY = activePoint ? (50 - activePoint.y) * 0.45 : 0;
+  if (loadError || mapError) {
+    return (
+      <div className="flex min-h-[380px] items-center justify-center rounded-3xl border border-red-100 bg-red-50 p-6 text-center">
+        <div>
+          <AlertCircle className="mx-auto mb-3 h-6 w-6 text-red-600" />
+          <p className="text-sm font-medium text-red-700">Map failed to load.</p>
+          <p className="mt-1 text-xs text-red-600">{loadError?.message || mapError}</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isLoaded) {
+    return (
+      <div className="flex min-h-[380px] items-center justify-center rounded-3xl border border-slate-200 bg-white">
+        <div className="flex items-center gap-3 text-sm font-medium text-slate-500">
+          <div className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-indigo-600" />
+          Loading interactive map...
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="rounded-[28px] border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <div className="inline-flex items-center gap-2 rounded-full bg-sky-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-sky-700">
-            <MapPinned className="h-3.5 w-3.5" />
-            Discovery Map
+    <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl">
+      {/* Modern Header */}
+      <div className="flex items-center justify-between border-b border-slate-100 bg-gradient-to-r from-slate-900 to-indigo-700 px-5 py-4 text-white">
+        <div className="flex items-center gap-3">
+          <div className="flex h-8 w-8 items-center justify-center rounded-2xl bg-white/10 backdrop-blur-md">
+            <MapPinned className="h-5 w-5" />
           </div>
-          <h3 className="mt-3 text-xl font-semibold tracking-tight text-slate-900">
-            Browse by neighbourhood
-          </h3>
-          <p className="mt-1 text-sm text-slate-500">
-            Hover cards to focus the matching marker. Click a marker to keep it active.
-          </p>
+          <div>
+            <div className="text-xs font-semibold uppercase tracking-[1px] text-sky-300">Live Discovery</div>
+            <h3 className="text-lg font-semibold tracking-tight">Workspaces near you</h3>
+          </div>
         </div>
 
-        {activePoint?.hasPreciseCoordinates ? (
-          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-100 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
-            <LocateFixed className="h-3.5 w-3.5" />
-            Geo-matched
+        <div className="flex items-center gap-2">
+          <div className="rounded-2xl bg-white/10 px-3 py-1 text-xs font-medium backdrop-blur-md">
+            {validPoints.length} spaces
+          </div>
+          <button
+            onClick={resetView}
+            className="flex h-9 w-9 items-center justify-center rounded-2xl bg-white/10 text-white transition hover:bg-white/20 active:scale-95"
+            aria-label="Reset map view"
+          >
+            <RefreshCw className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* Responsive Map Container */}
+      <div className="relative h-[380px] w-full sm:h-[460px] lg:h-[520px]">
+        <GoogleMap
+          mapContainerStyle={MAP_CONTAINER_STYLE}
+          center={mapCenter}
+          zoom={mapZoom}
+          onLoad={handleMapLoad}
+          onUnmount={handleMapUnmount}
+          options={{
+            styles: MODERN_MAP_STYLES,
+            streetViewControl: false,
+            mapTypeControl: false,
+            fullscreenControl: false,
+            clickableIcons: false,
+            zoomControl: true,
+            zoomControlOptions: { position: 9 }, // TOP_RIGHT
+            gestureHandling: "greedy",
+            disableDefaultUI: false,
+          }}
+        >
+          {validPoints.map(({ space, coords }) => {
+            const isActive = space?.slug === hoveredSlug || space?.slug === activeSlug;
+            return (
+              <MarkerF
+                key={space?._id || space?.slug}
+                position={coords}
+                onClick={() => onSelectSpace?.(space)}
+                zIndex={isActive ? 999 : 1}
+                label={{
+                  text: getMarkerLabel(space),
+                  color: "#ffffff",
+                  fontWeight: "700",
+                  fontSize: isActive ? "14px" : "12px",
+                }}
+                animation={
+                  isActive && globalThis.google?.maps?.Animation
+                    ? globalThis.google.maps.Animation.BOUNCE
+                    : undefined
+                }
+              />
+            );
+          })}
+        </GoogleMap>
+      </div>
+
+      {/* Modern Footer List */}
+      <div className="border-t border-slate-100 p-5">
+        {validPoints.length === 0 ? (
+          <div className="rounded-2xl border border-amber-100 bg-amber-50 p-6 text-center text-sm text-amber-700">
+            No valid coordinates found.<br />
+            <span className="text-xs">Map is ready but needs real lat/lng data.</span>
           </div>
         ) : (
-          <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-600">
-            Fallback layout
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {validPoints.slice(0, 4).map(({ space }) => (
+              <div
+                key={space?._id || space?.slug}
+                className="group flex items-center justify-between rounded-2xl border border-slate-100 bg-slate-50 p-3 transition hover:border-indigo-200 hover:bg-white"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-slate-900 group-hover:text-indigo-700">
+                    {space?.name || "Workspace"}
+                  </p>
+                  <p className="truncate text-xs text-slate-500">
+                    {space?.location?.addressLine || space?.location?.street || ""}
+                  </p>
+                </div>
+
+                <a
+                  href={buildMapLink(space)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="ml-3 inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-indigo-50 hover:text-indigo-700"
+                >
+                  Open
+                  <MoveUpRight className="h-3.5 w-3.5" />
+                </a>
+              </div>
+            ))}
           </div>
         )}
-      </div>
-
-      <div className="mt-5 overflow-hidden rounded-[26px] border border-slate-200 bg-[#eef6fb]">
-        <div className="relative aspect-[4/5] min-h-[420px] overflow-hidden">
-          <div
-            className="absolute -inset-[16%] transition-transform duration-500 ease-out"
-            style={{ transform: `translate(${panX}%, ${panY}%)` }}
-          >
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(255,255,255,0.9),transparent_32%),radial-gradient(circle_at_78%_12%,rgba(191,219,254,0.6),transparent_30%),linear-gradient(135deg,#e0f2fe,#f8fafc_40%,#dbeafe)]" />
-            <div className="absolute inset-0 opacity-70">
-              <div className="absolute left-[10%] top-[16%] h-[2px] w-[62%] rotate-[14deg] rounded-full bg-white/80" />
-              <div className="absolute left-[28%] top-[36%] h-[2px] w-[58%] -rotate-[18deg] rounded-full bg-white/80" />
-              <div className="absolute left-[12%] top-[66%] h-[2px] w-[52%] rotate-[8deg] rounded-full bg-white/80" />
-              <div className="absolute left-[22%] top-[12%] h-[74%] w-[2px] rotate-[12deg] rounded-full bg-white/75" />
-              <div className="absolute left-[58%] top-[8%] h-[80%] w-[2px] -rotate-[6deg] rounded-full bg-white/75" />
-            </div>
-
-            {points.map((point) => {
-              const isActive =
-                point.space?.slug === hoveredSlug || point.space?.slug === activeSlug || point === activePoint;
-
-              return (
-                <button
-                  key={point.space?._id || point.space?.slug}
-                  type="button"
-                  onClick={() => onSelectSpace?.(point.space)}
-                  className="absolute -translate-x-1/2 -translate-y-1/2 transition"
-                  style={{
-                    left: `${point.x}%`,
-                    top: `${point.y}%`,
-                  }}
-                >
-                  <span
-                    className={[
-                      "absolute left-1/2 top-1/2 h-10 w-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-orange-300/25 transition",
-                      isActive ? "scale-100 opacity-100" : "scale-50 opacity-0",
-                    ].join(" ")}
-                  />
-                  <span
-                    className={[
-                      "relative z-10 grid h-11 min-w-[44px] place-items-center rounded-[18px] border px-3 text-sm font-semibold shadow-lg transition",
-                      isActive
-                        ? "border-orange-300 bg-orange-500 text-white"
-                        : "border-white/80 bg-white text-slate-700 hover:-translate-y-0.5",
-                    ].join(" ")}
-                  >
-                    {point.space?.name?.charAt(0)?.toUpperCase() || "W"}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-
-      <div className="mt-5 rounded-[24px] border border-slate-200 bg-slate-50 p-4">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-500">
-          Active location
-        </p>
-        <h4 className="mt-2 text-lg font-semibold text-slate-900">{activeLocation?.name}</h4>
-        <p className="mt-1 text-sm text-slate-500">{getLocationLabel(activeLocation)}</p>
-
-        <div className="mt-4 flex gap-3">
-          <button
-            type="button"
-            onClick={() => onSelectSpace?.(activeLocation)}
-            className="inline-flex h-11 flex-1 items-center justify-center rounded-2xl bg-slate-900 px-4 text-sm font-semibold text-white transition hover:bg-orange-600"
-          >
-            Keep highlighted
-          </button>
-
-          <a
-            href={buildMapLink(activeLocation)}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
-          >
-            Open map
-            <MoveUpRight className="h-4 w-4" />
-          </a>
-        </div>
       </div>
     </div>
   );

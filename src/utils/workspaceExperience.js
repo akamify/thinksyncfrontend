@@ -137,7 +137,7 @@ export function getDisplaySpaceTypeLabel(space) {
   if (variant === 'virtual_office') return 'Virtual Office';
 
   return humanizeLabel(space?.spaceType || variant || 'Workspace');
-}
+} 
 
 export function getLeadCtaLabel(space) {
   if (space?.ctaLabel) return space.ctaLabel;
