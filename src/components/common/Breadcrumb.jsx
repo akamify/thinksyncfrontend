@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import Icon from '@/components/ui/AppIcon';
+import { buildAutomaticBreadcrumbItems } from '@/utils/breadcrumbs';
 
 /**
  * Breadcrumb.jsx
@@ -16,60 +17,7 @@ import Icon from '@/components/ui/AppIcon';
 
 const Breadcrumb = ({ items, className = '' }) => {
   const pathname = usePathname();
-
-  /* ----------------------------- */
-  /* AUTO GENERATE
-  /* ----------------------------- */
-  const generateBreadcrumbs = () => {
-    if (items?.length) return items;
-
-    if (!pathname) return [];
-
-    const pathSegments = pathname.split('/').filter(Boolean);
-
-    const breadcrumbs = [
-      { label: 'Home', href: '/' }
-    ];
-
-    const routeLabels = {
-      'listings-grid': 'Browse Spaces',
-      'listing-details': 'Space Details',
-      'pricing-plans': 'Pricing',
-      'offers-and-coupons': 'Offers',
-      'contact-form': 'Contact',
-      'spaces': 'Browse Spaces',
-      'space': 'Space Details',
-    };
-
-    let currentPath = '';
-
-    pathSegments.forEach((segment, index) => {
-      currentPath += `/${segment}`;
-
-      // slug detect (last segment + not known route)
-      const isSlug =
-        index === pathSegments.length - 1 &&
-        !routeLabels[segment];
-
-      const label = isSlug
-        ? decodeURIComponent(segment)
-          .replace(/-/g, ' ')
-          .replace(/\b\w/g, (l) => l.toUpperCase())
-        : routeLabels[segment] ||
-        segment
-          .replace(/-/g, ' ')
-          .replace(/\b\w/g, (l) => l.toUpperCase());
-
-      breadcrumbs.push({
-        label,
-        href: currentPath,
-      });
-    });
-
-    return breadcrumbs;
-  };
-
-  const breadcrumbItems = generateBreadcrumbs();
+  const breadcrumbItems = items?.length ? items : buildAutomaticBreadcrumbItems(pathname);
 
   if (!breadcrumbItems || breadcrumbItems.length <= 1) return null;
 

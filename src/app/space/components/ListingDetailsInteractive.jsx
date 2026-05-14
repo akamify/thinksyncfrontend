@@ -20,6 +20,7 @@ import {
   normalizePlan,
   normalizePricing,
 } from "../../../utils/booking";
+import { buildContextualDetailBreadcrumbItems } from "../../../utils/breadcrumbs";
 import { getSpaceVariant } from "../../../utils/workspaceExperience";
 
 import ImageGallery from "./ImageGallery";
@@ -40,6 +41,8 @@ import Enquiry from "./Enquiry";
 import SeatingOptionsSection from "./SeatingOptionsSection";
 import VirtualOfficePlansSection from "./VirtualOfficePlansSection";
 import ListingLeadPanel from "../../components/ListingLeadPanel";
+
+import AboutSection from "./AboutSection"
 
 
 import Breadcrumb from "../../../components/common/Breadcrumb";
@@ -110,7 +113,7 @@ function InlineCard({ title, subtitle, children }) {
   );
 }
 
-export default function ListingDetailsInteractive({ slug }) {
+export default function ListingDetailsInteractive({ slug, fromRoute = "" }) {
   const router = useRouter();
   const {
     selectedSpace,
@@ -562,6 +565,15 @@ export default function ListingDetailsInteractive({ slug }) {
 
   const canOpenPlans =
     ui.pricing && Array.isArray(space?.pricingPlans) && space.pricingPlans.length > 0;
+  const breadcrumbItems = useMemo(
+    () =>
+      buildContextualDetailBreadcrumbItems({
+        fromRoute,
+        slug,
+        spaceName: space?.name,
+      }),
+    [fromRoute, slug, space?.name]
+  );
 
   if (isLoading && !space) return <p className="p-6">Loading...</p>;
   if (!space) return <p className="p-6">Space not found</p>;
@@ -592,7 +604,7 @@ export default function ListingDetailsInteractive({ slug }) {
 
         {/* MOBILE BREADCRUMB */}
         <div className="px-2 pt-3 lg:hidden">
-          <Breadcrumb />
+          <Breadcrumb items={breadcrumbItems} />
         </div>
 
         {/* MOBILE HEADER */}
@@ -602,7 +614,7 @@ export default function ListingDetailsInteractive({ slug }) {
 
         {/* DESKTOP FLOW */}
         <div className="hidden lg:block">
-          <Breadcrumb />
+          <Breadcrumb items={breadcrumbItems} />
 
 
           <ListingHeroHeader space={space} />
@@ -700,6 +712,8 @@ export default function ListingDetailsInteractive({ slug }) {
         role={role}
         variant={variant}
       />
+
+      <AboutSection space={space} />
 
       <LocationMap
         space={space}

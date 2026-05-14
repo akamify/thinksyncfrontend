@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   BadgeCheck,
   Clock3,
@@ -30,6 +30,7 @@ import {
   getSpaceVariant,
   getVirtualOfficeCategories,
 } from "@/utils/workspaceExperience";
+import { buildSpaceDetailHref } from "@/utils/breadcrumbs";
 
 const FALLBACK_IMAGE = "/assets/images/no_image.png";
 
@@ -266,6 +267,8 @@ export default function SpaceCard({
   onSelect,
 }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const setSelectedSpace = useSpaceStore((state) => state.setSelectedSpace);
 
   const space = detail || listing;
@@ -308,6 +311,16 @@ export default function SpaceCard({
   }, [space]);
 
   const displayName = listing?.name || space?.name || "Workspace";
+  const currentRoute = useMemo(() => {
+    if (!pathname) return "";
+
+    const query = searchParams?.toString();
+    return query ? `${pathname}?${query}` : pathname;
+  }, [pathname, searchParams]);
+  const detailHref = useMemo(
+    () => buildSpaceDetailHref(listing?.slug, currentRoute),
+    [currentRoute, listing?.slug]
+  );
 
   const priceData = useMemo(
     () =>
@@ -339,7 +352,7 @@ export default function SpaceCard({
     } catch (error) {
       console.error("Failed to prefetch space details:", error);
     } finally {
-      router.push(`/space/${listing.slug}`);
+      router.push(detailHref);
     }
   };
 

@@ -9,14 +9,18 @@ export const metadata = {
     "Explore detailed information about this premium co-working space including amenities, pricing plans, availability calendar, customer reviews, and location details to make an informed booking decision.",
 };
 
-export default function ListingDetailsPage({ params }) {
-  const { slug } = params; // ⭐ VERY IMPORTANT
+export default async function ListingDetailsPage({ params, searchParams }) {
+  const { slug } = await params;
+  const resolvedSearchParams = await searchParams;
+  const fromRoute = Array.isArray(resolvedSearchParams?.from)
+    ? resolvedSearchParams.from[0]
+    : resolvedSearchParams?.from || "";
 
   return (
     <>
       <Header />
       <main className="min-h-screen bg-background">
-        <ListingDetailsInteractive slug={slug} />
+        <ListingDetailsInteractive slug={slug} fromRoute={fromRoute} />
       </main>
     </>
   );
