@@ -66,7 +66,7 @@ export default function VirtualOfficePlansSection({
         </div>
       </div>
 
-      <div className="grid gap-5 xl:grid-cols-2">
+      <div className="grid gap-5">
         {(activeCategory?.plans || []).map((plan) => (
           <article
             key={plan._id || plan.title}

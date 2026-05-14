@@ -103,7 +103,7 @@ export function isEnterpriseOfficeSpace(space) {
 
 export function isLongTermSeatSpace(space) {
   return ['coworking_long_term', 'private_office', 'managed_office'].includes(
-    getSpaceVariant(space),
+    getSpaceVariant(space)
   );
 }
 
@@ -113,20 +113,15 @@ export function getLocationLabel(spaceOrLocation = {}) {
 
   if (typeof location === 'string') return location;
 
+  const city = typeof address?.city === 'object' ? address?.city?.name : address?.city;
+
   return (
     location?.addressLine ||
-    [
-      location?.cityName,
-      location?.street,
-      location?.state,
-      address?.street,
-      address?.city,
-    ]
+    [location?.cityName, location?.street, location?.state, address?.street, city, address?.state]
       .filter(Boolean)
       .join(', ')
   );
 }
-
 export function getDisplaySpaceTypeLabel(space) {
   const variant = getSpaceVariant(space);
 
@@ -137,7 +132,7 @@ export function getDisplaySpaceTypeLabel(space) {
   if (variant === 'virtual_office') return 'Virtual Office';
 
   return humanizeLabel(space?.spaceType || variant || 'Workspace');
-} 
+}
 
 export function getLeadCtaLabel(space) {
   if (space?.ctaLabel) return space.ctaLabel;
@@ -199,8 +194,7 @@ export function getVirtualOfficeCategories(space = {}) {
           .filter((plan) => plan?.isActive !== false)
           .sort((a, b) => Number(a?.order || 0) - Number(b?.order || 0))
       : [];
-    const summary =
-      responseCategories.find((item) => item?.category === category.key) || null;
+    const summary = responseCategories.find((item) => item?.category === category.key) || null;
     const monthlyPrice =
       summary?.monthlyPrice ??
       plans.reduce((lowest, plan) => {
@@ -426,20 +420,14 @@ export function getComparablePrice(space = {}) {
 function matchesCity(space, city) {
   if (!city || city === 'all') return true;
 
-  const candidateValues = [
-    space?.location?.cityName,
-    space?.address?.city,
-    space?.location?.cityId,
-  ]
+  const candidateValues = [space?.location?.cityName, space?.address?.city, space?.location?.cityId]
     .map((value) => normalizeText(value))
     .filter(Boolean);
 
   const expected = normalizeText(city);
   const expectedSlug = slugifyText(city);
 
-  return candidateValues.some(
-    (value) => value === expected || slugifyText(value) === expectedSlug,
-  );
+  return candidateValues.some((value) => value === expected || slugifyText(value) === expectedSlug);
 }
 
 function matchesSpaceType(space, type) {

@@ -6,7 +6,20 @@ import { useSpaceStore } from "../../../store/useSpaceStore";
 
 const safeJoinAddress = (addr) => {
   if (!addr) return "";
-  const parts = [addr.street, addr.city, addr.state, addr.pincode, addr.country];
+
+  const city =
+    typeof addr.city === "object"
+      ? addr.city?.name
+      : addr.city;
+
+  const parts = [
+    addr.street,
+    city,
+    addr.state,
+    addr.pincode,
+    addr.country,
+  ];
+
   return parts.filter(Boolean).join(", ");
 };
 
@@ -17,7 +30,7 @@ const LocationMap = ({ address: propAddress, latitude: propLatitude, longitude: 
   // Derive Data
   const addressFromStore = selectedSpace?.address ? safeJoinAddress(selectedSpace.address) : "";
   const address = propAddress || addressFromStore || "";
-  
+
   const coords = selectedSpace?.address?.location?.coordinates;
   const storeLat = Array.isArray(coords) && coords.length >= 2 ? Number(coords[1]) : null;
   const storeLng = Array.isArray(coords) && coords.length >= 2 ? Number(coords[0]) : null;
@@ -32,10 +45,10 @@ const LocationMap = ({ address: propAddress, latitude: propLatitude, longitude: 
     return address ? encodeURIComponent(address) : null;
   }, [lat, lng, address]);
 
-  const iframeSrc = mapQuery 
-    ? `https://maps.google.com/maps?q=${mapQuery}&t=&z=15&ie=UTF8&iwloc=&output=embed` 
+  const iframeSrc = mapQuery
+    ? `https://maps.google.com/maps?q=${mapQuery}&t=&z=15&ie=UTF8&iwloc=&output=embed`
     : null;
-    
+
   const directionsHref = mapQuery ? `https://maps.google.com/maps?q=${mapQuery}` : "https://maps.google.com/";
 
   const handleCopy = () => {
@@ -58,7 +71,7 @@ const LocationMap = ({ address: propAddress, latitude: propLatitude, longitude: 
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_360px] xl:gap-8">
-        
+
         {/* Left Column: Interactive Map */}
         <div className="relative overflow-hidden rounded-[2rem] border border-border shadow-sm min-h-[350px] sm:min-h-[450px] lg:h-full group">
           {iframeSrc ? (
@@ -76,9 +89,9 @@ const LocationMap = ({ address: propAddress, latitude: propLatitude, longitude: 
               <p className="font-medium text-muted-foreground">Map view unavailable</p>
             </div>
           )}
-          
+
           {/* Floating Action: Copy Address */}
-          <button 
+          <button
             onClick={handleCopy}
             className="absolute bottom-5 right-5 z-10 flex items-center gap-2 rounded-full bg-background/95 backdrop-blur-md px-5 py-2.5 text-sm font-semibold text-foreground shadow-lg border border-border transition-all hover:bg-background hover:scale-105 active:scale-95"
           >
@@ -89,11 +102,11 @@ const LocationMap = ({ address: propAddress, latitude: propLatitude, longitude: 
 
         {/* Right Column: Details & Landmarks */}
         <div className="flex flex-col gap-6">
-          
+
           {/* Main Info Card */}
           <div className="flex flex-col rounded-[2rem] bg-secondary/30 p-6 shadow-sm border border-border/50">
             <div className="space-y-6 flex-1">
-              
+
               {/* Address */}
               <div className="flex items-start gap-4">
                 <div className="mt-1 flex text-primary">
@@ -138,7 +151,7 @@ const LocationMap = ({ address: propAddress, latitude: propLatitude, longitude: 
             <h3 className="mb-5 text-[11px] font-bold uppercase tracking-[0.15em] text-muted-foreground">
               Nearby Landmarks
             </h3>
-            
+
             <div className="flex flex-col gap-4">
               {[
                 { label: 'Metro Station', dist: '500m', icon: 'TrainIcon' },
@@ -157,7 +170,7 @@ const LocationMap = ({ address: propAddress, latitude: propLatitude, longitude: 
               ))}
             </div>
           </div>
-          
+
         </div>
       </div>
     </div>

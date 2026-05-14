@@ -2,9 +2,9 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { IndianRupee, X } from 'lucide-react';
 import Icon from '../../../components/ui/AppIcon';
 import { useSpaceStore } from '../../../store/useSpaceStore';
-import { X } from 'lucide-react';
 
 const RESOURCE_FOCUS_EVENT = 'space:focus-resource';
 
@@ -48,7 +48,6 @@ const keyToIconMap = {
   '4_wheeler_parking': 'TruckIcon',
   power_backup: 'BoltIcon',
   lift: 'BuildingOfficeIcon',
-  air_conditioners: 'CloudIcon',
 };
 
 const privateOfficePriority = [
@@ -69,7 +68,6 @@ function normalizeCategory(amenity) {
   const rawCategory = (amenity?.category || '').toString().toLowerCase().trim();
 
   if (rawType in typeToCategoryLabel) return typeToCategoryLabel[rawType];
-
   if (rawCategory.includes('workspace')) return 'Workspace Features';
   if (rawCategory.includes('technology')) return 'Technology';
   if (rawCategory.includes('food')) return 'Food & Beverage';
@@ -120,6 +118,62 @@ function getResourceFocusQuery(amenity) {
   return '';
 }
 
+function getAmenityMeta(amenity) {
+  const raw = amenity?.raw || {};
+  const pricing = (raw.pricing || '').toString().toLowerCase().trim();
+
+  return {
+    isPremium: Boolean(raw.isPremium),
+    isPaid: pricing === 'paid',
+    isFree: pricing === 'free' || pricing === 'included' || pricing === 'complimentary',
+    isHighlighted: Boolean(raw.isHighlighted),
+  };
+}
+
+function PremiumBadge() {
+  return (
+    <span
+      className="
+        inline-flex h-5 min-w-5 items-center justify-center rounded-[6px]
+        border border-amber-300/70 bg-gradient-to-br from-amber-200 via-yellow-300 to-amber-500
+        px-1 text-[10px] font-extrabold leading-none text-[#2b1d00]
+        shadow-[0_1px_0_rgba(255,255,255,0.65)_inset,0_4px_10px_rgba(245,158,11,0.18)]
+      "
+      title="Premium amenity"
+      aria-label="Premium amenity"
+    >
+      P
+    </span>
+  );
+}
+
+function PaidBadge() {
+  return (
+    <span
+      className="
+        inline-flex h-5 min-w-5 items-center justify-center rounded-full
+        border border-orange-200 bg-orange-50 text-orange-600
+      "
+      title="Paid amenity"
+      aria-label="Paid amenity"
+    >
+      <IndianRupee className="h-3.5 w-3.5" />
+    </span>
+  );
+}
+
+function AmenityFlags({ amenity }) {
+  const meta = getAmenityMeta(amenity);
+  if (!meta.isPaid && !meta.isPremium) return null;
+
+  return (
+    <div className="ml-auto flex shrink-0 items-center gap-1.5">
+      {meta.isPaid ? <PaidBadge /> : null}
+      {meta.isPremium ? <PremiumBadge /> : null}
+    </div>
+  );
+}
+
 function AmenityPill({ amenity, onClick, compact = false }) {
   const canFocusResource = Boolean(getResourceFocusQuery(amenity));
   const unavailable = amenity?.raw?.available === false;
@@ -135,14 +189,12 @@ function AmenityPill({ amenity, onClick, compact = false }) {
           : 'No matching resource to focus'
       }
       className={[
-        'group flex w-full items-center gap-3 rounded-2xl border bg-[#fbfaf7] text-left transition',
-        compact
-          ? 'min-h-[56px] px-4 py-3 sm:min-h-[58px]'
-          : 'min-h-[68px] px-4 py-3.5',
+        'group relative flex w-full items-center gap-3 rounded-2xl border bg-white text-left transition',
+        compact ? 'px-4 py-3' : 'px-4 py-3.5',
         unavailable
           ? 'border-slate-200 opacity-85'
-          : 'border-orange-200 hover:border-orange-300 hover:bg-[#fffaf4]',
-        canFocusResource ? 'cursor-default' : 'cursor-default',
+          : 'border-slate-200 hover:border-orange-300 hover:bg-orange-50/40',
+        canFocusResource ? 'cursor-pointer' : 'cursor-default',
       ].join(' ')}
     >
       <div
@@ -150,25 +202,31 @@ function AmenityPill({ amenity, onClick, compact = false }) {
           'flex h-7 w-7 shrink-0 items-center justify-center rounded-full border',
           unavailable
             ? 'border-slate-300 text-slate-500'
-            : 'border-orange-500 text-orange-600',
+            : 'border-indigo-200 text-indigo-600',
         ].join(' ')}
       >
         <Icon
           name={amenity.icon || 'CheckCircleIcon'}
           size={15}
-          className={unavailable ? 'text-slate-500' : 'text-orange-600'}
+          className={unavailable ? 'text-slate-500' : 'text-indigo-600'}
         />
       </div>
 
-      <span
-        className={[
-          'min-w-0 flex-1 font-medium text-slate-950',
-          compact ? 'text-[13px] leading-5' : 'text-[14px] leading-5',
-          unavailable ? 'text-slate-800' : '',
-        ].join(' ')}
-      >
-        {amenity.name}
-      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2">
+          <span
+            className={[
+              'min-w-0 truncate font-medium text-slate-950',
+              compact ? 'text-[13px] leading-5' : 'text-[14px] leading-5',
+              unavailable ? 'text-slate-800' : '',
+            ].join(' ')}
+          >
+            {amenity.name}
+          </span>
+
+          <AmenityFlags amenity={amenity} />
+        </div>
+      </div>
     </button>
   );
 }
@@ -201,36 +259,42 @@ function CategoryBlock({ title, items, onClick, compact }) {
 
 function AmenityRow({ amenity, onClick }) {
   const unavailable = amenity?.raw?.available === false;
-  const canFocusResource = Boolean(getResourceFocusQuery(amenity));
 
   return (
     <button
       type="button"
       onClick={() => onClick(amenity)}
-      disabled={!canFocusResource}
       className={[
-        'flex w-full items-center gap-3 rounded-xl border bg-white px-3 py-3 text-left transition',
-        unavailable ? 'border-slate-200' : 'border-slate-200 hover:border-orange-300 hover:bg-orange-50/40',
-        canFocusResource ? 'cursor-pointer' : 'cursor-default',
+        'flex w-full items-start gap-3 rounded-2xl border bg-white px-3 py-3 text-left transition',
+        unavailable
+          ? 'border-slate-200'
+          : 'border-slate-200 hover:border-orange-300 hover:bg-orange-50/40',
+        'cursor-pointer',
       ].join(' ')}
     >
       <div
         className={[
-          'flex h-8 w-8 shrink-0 items-center justify-center rounded-full border',
+          'mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border',
           unavailable
             ? 'border-slate-300 text-slate-500'
-            : 'border-orange-500 text-orange-600',
+            : 'border-indigo-200 text-indigo-600',
         ].join(' ')}
       >
         <Icon
           name={amenity.icon || 'CheckCircleIcon'}
           size={15}
-          className={unavailable ? 'text-slate-500' : 'text-orange-600'}
+          className={unavailable ? 'text-slate-500' : 'text-indigo-600'}
         />
       </div>
 
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[14px] font-medium text-slate-950">{amenity.name}</p>
+        <div className="flex items-center gap-2">
+          <p className="min-w-0 truncate text-[14px] font-medium text-slate-950">
+            {amenity.name}
+          </p>
+          <AmenityFlags amenity={amenity} />
+        </div>
+
         {amenity?.category ? (
           <p className="mt-0.5 text-[11px] text-slate-500">{amenity.category}</p>
         ) : null}
@@ -285,6 +349,19 @@ function AmenitiesPopup({ open, onClose, amenities, onAmenityClick }) {
             <h3 className="mt-1 text-xl font-semibold text-slate-950">
               View all amenities
             </h3>
+
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1 rounded-full border border-orange-200 bg-orange-50 px-2.5 py-1 text-[11px] font-medium text-orange-700">
+                <IndianRupee className="h-3.5 w-3.5" />
+                Paid
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-gradient-to-r from-amber-100 to-yellow-200 px-2.5 py-1 text-[11px] font-medium text-[#5b3d00]">
+                <span className="inline-flex h-4 w-4 items-center justify-center rounded-[5px] bg-gradient-to-br from-amber-300 to-amber-500 text-[9px] font-extrabold text-[#2b1d00] shadow-sm">
+                  P
+                </span>
+                Premier
+              </span>
+            </div>
           </div>
 
           <button
@@ -297,7 +374,7 @@ function AmenitiesPopup({ open, onClose, amenities, onAmenityClick }) {
           </button>
         </div>
 
-        <div className="max-h-[calc(90vh-92px)] overflow-y-auto px-5 py-5 sm:px-6">
+        <div className="max-h-[calc(90vh-116px)] overflow-y-auto px-5 py-5 sm:px-6">
           <div className="space-y-6">
             {orderedCategories.map((category) => (
               <div key={category}>
@@ -324,48 +401,22 @@ function AmenitiesPopup({ open, onClose, amenities, onAmenityClick }) {
   );
 }
 
-function PrivateOfficeCompactAmenities({
-  amenities,
+function CompactAmenitiesSection({
+  title = 'Common amenities',
+  subtitle = 'Amenities like parking, phone booths are limited and subject to availability at the workspace',
+  topItems,
   onAmenityClick,
   onOpenPopup,
 }) {
-  const available = amenities.filter((a) => a?.raw?.available !== false);
-
-  const priorityPicked = [];
-  const seen = new Set();
-
-  privateOfficePriority.forEach((priorityKey) => {
-    const found = available.find(
-      (item) =>
-        !seen.has(item.id) &&
-        (item.id === priorityKey ||
-          item.raw?.key === priorityKey ||
-          item.name?.toLowerCase().includes(priorityKey.replace(/_/g, ' ')))
-    );
-    if (found) {
-      priorityPicked.push(found);
-      seen.add(found.id);
-    }
-  });
-
-  available.forEach((item) => {
-    if (!seen.has(item.id)) {
-      priorityPicked.push(item);
-      seen.add(item.id);
-    }
-  });
-
-  const topItems = priorityPicked.slice(0, 6);
-
   return (
     <section className="space-y-4">
       <div>
         <h2 className="text-[22px] font-semibold tracking-tight text-slate-950">
-          Common amenities
+          {title}
         </h2>
 
-        <div className="mt-3 rounded-[6px] bg-slate-100 px-4 py-3 text-[13px] leading-5 text-slate-700">
-          Amenities like parking, phone booths are limited and subject to availability at the workspace
+        <div className="mt-3 rounded-[10px] bg-slate-100 px-4 py-3 text-[13px] leading-5 text-slate-700">
+          {subtitle}
         </div>
       </div>
 
@@ -380,16 +431,14 @@ function PrivateOfficeCompactAmenities({
         ))}
       </div>
 
-      {amenities.length > 0 ? (
-        <button
-          type="button"
-          onClick={onOpenPopup}
-          className="inline-flex items-center gap-2 text-[16px] font-medium text-indigo-700 transition hover:text-indigo-800"
-        >
-          View all amenities
-          <span className="text-[20px] leading-none">→</span>
-        </button>
-      ) : null}
+      <button
+        type="button"
+        onClick={onOpenPopup}
+        className="inline-flex items-center gap-2 text-[16px] font-medium text-indigo-700 transition hover:text-indigo-800"
+      >
+        View all amenities
+        <span className="text-[20px] leading-none">→</span>
+      </button>
     </section>
   );
 }
@@ -434,7 +483,11 @@ export default function AmenitiesSection({
       .filter((x) => x && x.name);
   }, [amenities]);
 
-  const isPrivateOfficeVisitor = spaceType === 'private_office' && role !== 'employee';
+  const isLongTermCoworking =
+    spaceType === 'cowork_space' && Boolean(spaceData?.listingModes?.longTerm);
+
+  const isCompactAmenitiesView =
+    role !== 'employee' || isLongTermCoworking;
 
   const grouped = useMemo(() => {
     const map = new Map();
@@ -475,13 +528,44 @@ export default function AmenitiesSection({
     );
   }, []);
 
+  const topItems = useMemo(() => {
+    const available = normalized.filter((a) => a?.raw?.available !== false);
+
+    const priorityPicked = [];
+    const seen = new Set();
+
+    privateOfficePriority.forEach((priorityKey) => {
+      const found = available.find(
+        (item) =>
+          !seen.has(item.id) &&
+          (item.id === priorityKey ||
+            item.raw?.key === priorityKey ||
+            item.name?.toLowerCase().includes(priorityKey.replace(/_/g, ' ')))
+      );
+
+      if (found) {
+        priorityPicked.push(found);
+        seen.add(found.id);
+      }
+    });
+
+    available.forEach((item) => {
+      if (!seen.has(item.id)) {
+        priorityPicked.push(item);
+        seen.add(item.id);
+      }
+    });
+
+    return priorityPicked.slice(0, 6);
+  }, [normalized]);
+
   if (!normalized.length) return null;
 
-  if (isPrivateOfficeVisitor) {
+  if (isCompactAmenitiesView) {
     return (
       <>
-        <PrivateOfficeCompactAmenities
-          amenities={normalized}
+        <CompactAmenitiesSection
+          topItems={topItems}
           onAmenityClick={handleAmenityClick}
           onOpenPopup={() => setShowPopup(true)}
         />

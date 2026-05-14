@@ -80,7 +80,7 @@ const Breadcrumb = ({ items, className = '' }) => {
   return (
     <nav
       aria-label="Breadcrumb"
-      className={`flex items-center space-x-2 py-4 ${className}`}
+      className={`flex items-center space-x-2 py-2 ${className}`}
     >
       <ol className="flex flex-wrap items-center space-x-2">
         {breadcrumbItems.map((item, index) => {

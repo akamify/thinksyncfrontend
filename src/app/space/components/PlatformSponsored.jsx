@@ -117,39 +117,10 @@ export default function PlatformSponsored({ onViewPlans, media }) {
           })}
         </div>
 
-        {/* Trust / Value Strip */}
-        <div className="mt-5 rounded-2xl bg-gradient-to-r from-slate-50 to-purple-50/60 p-4">
-          <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-            <Users className="h-4 w-4 text-purple-600" />
-            Why businesses choose ThinkSync Space
-          </div>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {['Verified spaces', 'Fast booking', 'Team ready', 'Best locations'].map(
-              (tag) => (
-                <span
-                  key={tag}
-                  className="rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-medium text-slate-700 shadow-sm"
-                >
-                  {tag}
-                </span>
-              ),
-            )}
-          </div>
-          <p className="mt-3 text-sm leading-6 text-slate-600">
-            Find flexible offices, compare options, and move faster with a
-            platform built for coworking discovery and growth.
-          </p>
-        </div>
+      
       </div>
 
-      {/* CTA */}
-      <button
-        onClick={onViewPlans}
-        className="flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-purple-600 to-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-md transition hover:opacity-95 active:scale-[0.99]"
-      >
-        View Plans
-        <ArrowRight className="h-4 w-4" />
-      </button>
+     
     </section>
   );
 }

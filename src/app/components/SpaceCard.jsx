@@ -11,9 +11,6 @@ import {
   MapPin,
   MoveRight,
   Star,
-  Users,
-  Building2,
-  ShieldCheck,
   SquareCenterlineDashedVertical,
 } from "lucide-react";
 
@@ -23,7 +20,6 @@ import {
   formatCurrency,
   formatNumber,
   formatMonths,
-  getBookableResources,
   getCheapestResource,
   getCheapestSeatingOption,
   getCommercialPrice,
@@ -31,9 +27,7 @@ import {
   getLeadCtaLabel,
   getLocationLabel,
   getResourcePricingEntries,
-  getSeatingOptions,
   getSpaceVariant,
-  getVideoUrl,
   getVirtualOfficeCategories,
 } from "@/utils/workspaceExperience";
 
@@ -52,11 +46,7 @@ function capitalize(text = "") {
 }
 
 function getImageList(space) {
-  const urls =
-    space?.images
-      ?.map((img) => img?.url)
-      .filter(Boolean) || [];
-
+  const urls = space?.images?.map((img) => img?.url).filter(Boolean) || [];
   const unique = Array.from(new Set(urls));
   return unique.length > 0 ? unique : [space?.thumbnail || FALLBACK_IMAGE];
 }
@@ -78,31 +68,11 @@ function RatingBadge({ listing }) {
   );
 }
 
-function StatusPill({ text, tone = "slate" }) {
-  const tones = {
-    emerald: "border-emerald-100 bg-emerald-50 text-emerald-700",
-    slate: "border-slate-100 bg-slate-50 text-slate-700",
-    amber: "border-amber-100 bg-amber-50 text-amber-700",
-    sky: "border-sky-100 bg-sky-50 text-sky-700",
-  };
-
-  return (
-    <div
-      className={cn(
-        "inline-flex max-w-full items-center gap-1.5 rounded-2xl border px-3 py-1 text-xs font-medium shadow-sm",
-        tones[tone] || tones.slate
-      )}
-    >
-      {text}
-    </div>
-  );
-}
-
 function Chip({ children, className = "" }) {
   return (
     <span
       className={cn(
-        "inline-flex max-w-full items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1 text-[12px] font-medium text-slate-700 shadow-sm",
+        "inline-flex max-w-full items-center gap-1.5 border border-slate-200 bg-white px-2 py-1 text-[12px] font-medium text-slate-700 shadow-sm",
         "whitespace-nowrap",
         className
       )}
@@ -121,7 +91,6 @@ function getTodayStatus(space) {
   const todayIndex = new Date().getDay();
   const todayKey = DAY_NAMES[todayIndex];
   const todayLabel = DAY_LABELS[todayIndex];
-
   const todayHours = hours.find((item) => item?.day === todayKey);
 
   if (!todayHours || todayHours.isOpen === false) {
@@ -136,14 +105,8 @@ function getTodayStatus(space) {
 function getAmenityLabel(amenity) {
   if (!amenity) return "";
   if (typeof amenity === "string") return amenity.trim();
-  return (
-    amenity.label ||
-    amenity.title ||
-    amenity.name ||
-    amenity.key ||
-    amenity.value ||
-    ""
-  )
+
+  return (amenity.label || amenity.title || amenity.name || amenity.key || amenity.value || "")
     .trim()
     .replace(/^2\s+/i, "2 ")
     .replace(/^4\s+/i, "4 ");
@@ -184,22 +147,9 @@ function getPrimaryHighlights(space) {
   }
 
   if (variant === "coworking_long_term") {
-    const seatOption = getCheapestSeatingOption(space);
     const seatTypes = space?.pricingSummary?.seatTypes || [];
-    const labels = [];
-
-    if (seatOption?.label || seatOption?.title) {
-      labels.push(seatOption.label || seatOption.title);
-    }
-
-    if (seatTypes.length > 0) {
-      labels.push(seatTypes[0]?.label || seatTypes[0]?.type);
-    }
-
-    if (seatOption?.furnishing) labels.push(seatOption.furnishing);
-    if (space?.priceBreakup?.isNegotiable) labels.push("Negotiable");
-
-    return Array.from(new Set(labels)).filter(Boolean).slice(0, 3);
+    const labels = seatTypes.map((seat) => seat?.label || seat?.type).filter(Boolean);
+    return [...new Set(labels)].slice(0, 3);
   }
 
   if (variant === "virtual_office") {
@@ -326,6 +276,7 @@ export default function SpaceCard({
   const images = useMemo(() => getImageList(space), [space]);
   const [imageIndex, setImageIndex] = useState(0);
   const [imageSrc, setImageSrc] = useState(() => images[0] || FALLBACK_IMAGE);
+  const [viewportWidth, setViewportWidth] = useState(1024);
 
   useEffect(() => {
     setImageIndex(0);
@@ -336,20 +287,28 @@ export default function SpaceCard({
     setImageSrc(images[imageIndex] || FALLBACK_IMAGE);
   }, [imageIndex, images]);
 
+  useEffect(() => {
+    const updateWidth = () => setViewportWidth(window.innerWidth);
+    updateWidth();
+    window.addEventListener("resize", updateWidth);
+    return () => window.removeEventListener("resize", updateWidth);
+  }, []);
+
   const seatOption = useMemo(() => getCheapestSeatingOption(space), [space]);
-  const seatingOptions = useMemo(() => getSeatingOptions(space), [space]);
   const resource = useMemo(() => getCheapestResource(space), [space]);
   const resourceModes = useMemo(() => {
     if (!resource) return [];
     return getResourcePricingEntries(resource);
   }, [resource]);
-  const resources = useMemo(() => getBookableResources(space), [space]);
   const virtualCategories = useMemo(() => getVirtualOfficeCategories(space), [space]);
   const commercialPrice = useMemo(() => getCommercialPrice(space), [space]);
-  const hasVideo = Boolean(getVideoUrl(space));
+
+  const filteredAmenities = useMemo(() => {
+    return (space?.amenities || []).filter((item) => item?.isHighlighted || item?.isPremium);
+  }, [space]);
 
   const displayName = listing?.name || space?.name || "Workspace";
-  const todayStatus = getTodayStatus(space);
+
   const priceData = useMemo(
     () =>
       buildPriceData(
@@ -364,7 +323,12 @@ export default function SpaceCard({
     [space, variant, seatOption, resource, resourceModes, virtualCategories, commercialPrice]
   );
 
-  const highlights = useMemo(() => getPrimaryHighlights(space), [space]);
+  const seatTypeLabels = useMemo(() => {
+    const seatTypes = space?.pricingSummary?.seatTypes || [];
+    return [...new Set(seatTypes.map((seat) => seat?.label || seat?.type).filter(Boolean))];
+  }, [space]);
+
+  const visibleAmenityCount = viewportWidth < 640 ? 5 : 4;
 
   const handleOpenDetails = async () => {
     if (!listing?.slug) return;
@@ -384,6 +348,17 @@ export default function SpaceCard({
   const prevImage = () => setImageIndex((prev) => (prev - 1 + images.length) % images.length);
 
   const isVirtualOffice = variant === "virtual_office";
+  const todayStatus = getTodayStatus(space);
+
+  const imageStatusLabel = useMemo(() => {
+    if (variant === "coworking_long_term") {
+      if (seatOption?.furnishing) return capitalize(seatOption.furnishing);
+      return space?.access24x7 ? "24×7 access" : "Not furnished";
+    }
+
+    if (space?.access24x7) return "24×7 access";
+    return null;
+  }, [variant, seatOption, space]);
 
   return (
     <article
@@ -393,12 +368,9 @@ export default function SpaceCard({
       className={cn(
         "group rounded-[22px] border bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl",
         "flex flex-col sm:flex-row min-h-[340px] sm:min-h-[290px]",
-        isActive
-          ? "border-indigo-500 ring-2 ring-indigo-200"
-          : "border-slate-200 hover:border-slate-300"
+        isActive ? "border-indigo-500 ring-2 ring-indigo-200" : "border-slate-200 hover:border-slate-300"
       )}
     >
-      {/* Image - unchanged */}
       <div className="relative w-full shrink-0 bg-slate-100 sm:w-[330px] lg:w-[360px]">
         <button
           type="button"
@@ -415,7 +387,7 @@ export default function SpaceCard({
             alt={displayName}
             fill
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 330px, 360px"
-            className="object-cover rounded-l-sm"
+            className="rounded-l-sm object-cover"
             onError={() => setImageSrc(FALLBACK_IMAGE)}
             priority={false}
           />
@@ -429,6 +401,21 @@ export default function SpaceCard({
           </div>
         </div>
 
+        {imageStatusLabel ? (
+          <div className="absolute right-3 top-3 z-[2]">
+            <Chip
+              className={cn(
+                "border-white/70 bg-white/95 shadow-md backdrop-blur",
+                imageStatusLabel === "24×7 access"
+                  ? "text-emerald-700"
+                  : "text-slate-700"
+              )}
+            >
+              {imageStatusLabel}
+            </Chip>
+          </div>
+        ) : null}
+
         {listing?.isFeatured && (
           <div className="absolute left-3 top-12 z-[2]">
             <Chip className="border-transparent bg-gradient-to-r from-orange-400 to-amber-500 text-white shadow-md">
@@ -439,7 +426,7 @@ export default function SpaceCard({
         )}
 
         {isMapInteractive && variant === "coworking_short_term" && (
-          <div className="absolute right-3 top-3 z-[2]">
+          <div className="absolute right-3 top-12 z-[2]">
             <Chip className="border-sky-200 bg-sky-50 text-sky-700 shadow-md">
               <LocateFixed className="h-4 w-4 shrink-0" />
               Live map
@@ -475,13 +462,11 @@ export default function SpaceCard({
         )}
       </div>
 
-      {/* Content - Shortlist/Compare now top-right of card - unchanged */}
       <div className="flex min-w-0 flex-1 flex-col p-3">
-        {/* top row - Shortlist & Compare at right side top - unchanged */}
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex w-full items-start">
           <RatingBadge listing={listing} />
 
-          <div className="flex items-center gap-1.5 text-xs">
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 text-xs">
             <button
               type="button"
               onClick={(e) => {
@@ -490,7 +475,7 @@ export default function SpaceCard({
               }}
               aria-pressed={Boolean(isShortlisted)}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-full border px-2 py-1 font-medium transition",
+                "inline-flex h-8 items-center gap-1.5 border px-2.5 text-[11px] font-medium transition",
                 isShortlisted
                   ? "border-rose-200 bg-rose-50 text-rose-700"
                   : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
@@ -508,7 +493,7 @@ export default function SpaceCard({
               }}
               aria-pressed={Boolean(isCompared)}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-full border px-2 py-1 font-medium transition",
+                "inline-flex h-8 items-center gap-1.5 border px-2.5 text-[11px] font-medium transition",
                 isCompared
                   ? "border-indigo-200 bg-indigo-50 text-indigo-700"
                   : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
@@ -520,7 +505,6 @@ export default function SpaceCard({
           </div>
         </div>
 
-        {/* title - unchanged for all types */}
         <button
           type="button"
           onClick={handleOpenDetails}
@@ -529,7 +513,6 @@ export default function SpaceCard({
           <span className="block line-clamp-1 break-words">{displayName}</span>
         </button>
 
-        {/* location - unchanged for all types */}
         <div className="mt-2 flex min-w-0 items-start gap-2 text-sm text-slate-500">
           <MapPin className="mt-0.5 h-4 w-4 shrink-0" />
           <span className="block line-clamp-1 break-words">
@@ -537,38 +520,39 @@ export default function SpaceCard({
           </span>
         </div>
 
-        {/* ONLY VIRTUAL OFFICE CHANGES START HERE */}
         {isVirtualOffice ? (
           <>
-            {/* Premium badges - only for virtual office */}
             <div className="mt-3 flex gap-2">
-              <Chip className="bg-blue-50 border-blue-200 text-blue-700">Premium Address</Chip>
-              <Chip className="bg-emerald-50 border-emerald-200 text-emerald-700">Digital KYC &amp; Agreement</Chip>
+              <Chip className="border-blue-200 bg-blue-50 text-blue-700">Premium Address</Chip>
+              <Chip className="border-emerald-200 bg-emerald-50 text-emerald-700">
+                Digital KYC &amp; Agreement
+              </Chip>
             </div>
 
-            {/* tagline - only for virtual office */}
-            <div className="mt-3 flex items-center gap-2 text-emerald-600 text-sm">
+            <div className="mt-3 flex items-center gap-2 text-sm text-emerald-600">
               <Clock3 className="h-4 w-4 shrink-0" />
               <span className="font-medium">Get your documents in just 1 working days</span>
             </div>
 
-            {/* Solutions list - only for virtual office */}
             <div className="mt-5">
-              <p className="text-xs font-semibold uppercase tracking-widest text-slate-400 mb-3">SOLUTIONS</p>
+              <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-slate-400">
+                SOLUTIONS
+              </p>
               <div className="space-y-4">
                 {virtualCategories.slice(0, 3).map((plan, i) => (
-                  <div key={i} className="flex justify-between items-baseline">
-                    <span className="text-slate-700 text-[15px]">{plan.label || plan.title || plan.name}</span>
+                  <div key={i} className="flex items-baseline justify-between">
+                    <span className="text-[15px] text-slate-700">
+                      {plan.label || plan.title || plan.name}
+                    </span>
                     <span className="font-semibold text-slate-900">
                       {formatCurrency(plan.monthlyPrice || 0)}
-                      <span className="text-xs font-normal text-slate-400 ml-1">/month</span>
+                      <span className="ml-1 text-xs font-normal text-slate-400">/month</span>
                     </span>
                   </div>
                 ))}
               </div>
             </div>
 
-            {/* full width button for virtual office - only for virtual office */}
             <div className="mt-auto pt-6">
               <button
                 type="button"
@@ -583,76 +567,87 @@ export default function SpaceCard({
             </div>
           </>
         ) : (
-          /* ALL OTHER TYPES - EXACTLY SAME AS YOUR ORIGINAL CODE */
           <>
-            <div className="mt-1 flex items-center gap-2 text-sm">
-              {space?.access24x7 ? (
+            <div className="mt-2 flex items-center gap-2 text-sm">
+              {variant === "coworking_long_term" ? null : space?.access24x7 ? (
                 <div className="flex items-center gap-2 text-emerald-600">
                   <Clock3 className="h-4 w-4 shrink-0" />
                   <span className="font-medium">24×7 access</span>
                 </div>
               ) : (
-                <StatusPill text={todayStatus.label} tone={todayStatus.tone} />
+                <Chip className="border-slate-200 bg-slate-50 text-slate-600">
+                  {todayStatus.label}
+                </Chip>
               )}
             </div>
 
-            {/* key highlights */}
-            <div className="mt-3 mb-2 flex min-h-[30px] flex-wrap gap-2 overflow-hidden">
-              {highlights.slice(0, 3).map((item) => (
-                <Chip key={item}>
-                  <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-slate-500" />
-                  <span className="truncate">{item}</span>
-                </Chip>
-              ))}
+            <div className="mt-2 rounded-xl bg-slate-50 px-2.5 py-1.5">
+              <div className="flex items-center gap-1.5 overflow-hidden">
+                <span className="shrink-0 text-[12px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+                  Seat Types
+                </span>
+
+                <div className="flex min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap">
+                  {seatTypeLabels.length > 0 ? (
+                    <>
+                      {seatTypeLabels.slice(0, 4).map((label, index) => (
+                        <React.Fragment key={`${label}-${index}`}>
+                          {index > 0 ? (
+                            <span className="shrink-0 text-slate-300">•</span>
+                          ) : null}
+
+                          <span className="truncate text-[13px] font-medium text-slate-700">
+                            {label}
+                          </span>
+                        </React.Fragment>
+                      ))}
+
+                      {seatTypeLabels.length > 4 ? (
+                        <span className="shrink-0 text-[12px] font-semibold text-slate-500">
+                          +{seatTypeLabels.length - 4}
+                        </span>
+                      ) : null}
+                    </>
+                  ) : (
+                    <span className="text-[13px] font-medium text-slate-500">
+                      Not available
+                    </span>
+                  )}
+                </div>
+              </div>
             </div>
-
-            {/* variant-specific compact row */}
-            {variant === "private_office" || variant === "managed_office" ? (
-              <div className="mt-3 flex flex-wrap gap-2 text-xs text-slate-500">
-                {space?.privateOfficeDetails?.floorConfiguration ? (
-                  <Chip>{space.privateOfficeDetails.floorConfiguration}</Chip>
-                ) : null}
-                {space?.privateOfficeDetails?.buildingGrade ? (
-                  <Chip>Grade {space.privateOfficeDetails.buildingGrade}</Chip>
-                ) : null}
-                {space?.privateOfficeDetails?.possessionStatus ? (
-                  <Chip>{capitalize(space.privateOfficeDetails.possessionStatus)}</Chip>
-                ) : null}
-                {hasVideo ? (
-                  <Chip>
-                    <Building2 className="h-3.5 w-3.5" />
-                    Video tour
+            {filteredAmenities.length > 0 && (
+              <div className="mt-3 flex flex-wrap items-center gap-2 overflow-hidden">
+                {filteredAmenities.slice(0, visibleAmenityCount).map((amenity) => (
+                  <Chip
+                    key={amenity.key || amenity.label}
+                    className="border-slate-200 bg-white text-slate-700"
+                  >
+                    {amenity.label}
                   </Chip>
-                ) : null}
-              </div>
-            ) : null}
+                ))}
 
-            {variant === "coworking_short_term" && resource?.name ? (
-              <div className="mt-2 flex items-center gap-2 text-xs text-slate-500">
-                <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-                <span className="line-clamp-1">
-                  {resource.name}
-                  {resourceModes?.length > 0 ? ` • ${resourceModes[0]?.label}` : ""}
-                </span>
+                {filteredAmenities.length > visibleAmenityCount && (
+                  <span className="text-xs font-semibold text-slate-500">
+                    +{filteredAmenities.length - visibleAmenityCount}
+                  </span>
+                )}
               </div>
-            ) : null}
+            )}
 
-            {variant === "coworking_long_term" && seatOption?.title ? (
-              <div className="mt-2 flex items-center gap-2 text-xs text-slate-500">
-                <Users className="h-3.5 w-3.5 shrink-0" />
-                <span className="line-clamp-1">
-                  {seatOption.title}
-                  {seatOption?.furnishing ? ` • ${seatOption.furnishing}` : ""}
-                </span>
-              </div>
-            ) : null}
-
-            {/* bottom - full button & data on all devices - unchanged */}
-            <div className="mt-auto flex flex-col sm:flex-row sm:items-end justify-between gap-4 pt-4 sm:pt-5">
+            <div className="mt-auto flex flex-col justify-between gap-4 pt-4 sm:flex-row sm:items-end sm:pt-5">
               <div className="min-w-0">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">
-                  {priceData.label}
-                </p>
+                <div className="flex items-center gap-2">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">
+                    {priceData.label}
+                  </p>
+
+                  {space?.priceBreakup?.isNegotiable && (
+                    <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
+                      Negotiable
+                    </span>
+                  )}
+                </div>
 
                 <div className="mt-1 flex items-baseline gap-1">
                   <span className="text-[22px] font-semibold leading-none text-slate-900 sm:text-[24px]">
@@ -665,7 +660,7 @@ export default function SpaceCard({
               <button
                 type="button"
                 onClick={handleOpenDetails}
-                className="w-full sm:w-auto rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-lg transition hover:from-indigo-700 hover:to-blue-700 active:scale-95"
+                className="w-full rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-lg transition hover:from-indigo-700 hover:to-blue-700 active:scale-95 sm:w-auto"
               >
                 <span className="inline-flex items-center gap-2">
                   {ctaLabel || "Get Best Price"}

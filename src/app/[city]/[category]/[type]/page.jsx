@@ -1,64 +1,61 @@
-"use client";
+'use client';
 
-import React, { use, useEffect, useMemo, useRef, useState } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { MapPinned, MessageSquareMore, Search, Sparkles } from "lucide-react";
-import Header from "@/components/common/Header";
-import ListingLeadPanel from "@/app/components/ListingLeadPanel";
-import ListingOffersStrip from "@/app/components/ListingOffersStrip";
-import RealDiscoveryMap from "@/app/components/ShortTermDiscoveryMap";
-import SpaceCard from "@/app/components/SpaceCard";
-import SpacesFilters from "@/app/components/SpacesFilters";
-import Enquiry from "@/app/space/components/Enquiry";
-import { fetchSpaces, getCities } from "@/lib/api";
+import React, { use, useEffect, useMemo, useRef, useState } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { MapPinned, MessageSquareMore, Search, Sparkles } from 'lucide-react';
+import Header from '@/components/common/Header';
+import ListingLeadPanel from '@/app/components/ListingLeadPanel';
+import ListingOffersStrip from '@/app/components/ListingOffersStrip';
+import RealDiscoveryMap from '@/app/components/ShortTermDiscoveryMap';
+import SpaceCard from '@/app/components/SpaceCard';
+import SpacesFilters from '@/app/components/SpacesFilters';
+import Enquiry from '@/app/space/components/Enquiry';
+import { fetchSpaces, getCities } from '@/lib/api';
 import {
   getSpaceVariant,
   humanizeLabel,
   matchesWorkspaceFilters,
   slugifyText,
   sortWorkspaceResults,
-} from "@/utils/workspaceExperience";
+} from '@/utils/workspaceExperience';
 
-function formatCityName(city = "") {
+function formatCityName(city = '') {
   return city
-    .replace(/-/g, " ")
-    .split(" ")
+    .replace(/-/g, ' ')
+    .split(' ')
     .filter(Boolean)
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(" ");
+    .join(' ');
 }
 
-function getSpaceTypeFromSlug(type = "") {
-  const normalized = String(type || "").toLowerCase();
-  if (normalized.includes("private")) return "private_office";
-  if (normalized.includes("managed")) return "managed_office";
-  if (normalized.includes("virtual")) return "virtual_office";
-  if (normalized.includes("cowork")) return "cowork_space";
-  return "all";
+function getSpaceTypeFromSlug(type = '') {
+  const normalized = String(type || '').toLowerCase();
+  if (normalized.includes('private')) return 'private_office';
+  if (normalized.includes('managed')) return 'managed_office';
+  if (normalized.includes('virtual')) return 'virtual_office';
+  if (normalized.includes('cowork')) return 'cowork_space';
+  return 'all';
 }
 
-function getListingModeFromCategory(category = "") {
-  const normalized = String(category || "").toLowerCase();
-  if (normalized === "flexi") return "short-term";
-  if (normalized === "dedicated") return "long-term";
-  return "all";
+function getListingModeFromCategory(category = '') {
+  const normalized = String(category || '').toLowerCase();
+  if (normalized === 'flexi') return 'short-term';
+  if (normalized === 'dedicated') return 'long-term';
+  return 'all';
 }
 
 function buildCityOptions(cityPayload, currentCity) {
-  const list = [
-    ...(cityPayload?.popular || []),
-    ...(cityPayload?.others || []),
-  ].map((city) => ({
+  const list = [...(cityPayload?.popular || []), ...(cityPayload?.others || [])].map((city) => ({
     value: city?.slug || slugifyText(city?.name),
     label: city?.name || humanizeLabel(city?.slug),
   }));
   if (currentCity && !list.some((c) => c.value === currentCity)) {
     list.unshift({ value: currentCity, label: formatCityName(currentCity) });
   }
-  return [{ value: "all", label: "All cities" }, ...list];
+  return [{ value: 'all', label: 'All cities' }, ...list];
 }
 
-function MobileEnquiryBar({ onClick, label = "Enquire now" }) {
+function MobileEnquiryBar({ onClick, label = 'Enquire now' }) {
   return (
     <div className="fixed inset-x-0 bottom-0 z-50 xl:hidden">
       <div className="border-t border-slate-200 bg-white/95 px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 backdrop-blur-xl shadow-2xl">
@@ -111,14 +108,14 @@ export default function ListingPage({ params }) {
       spaceType: routeSpaceType,
       listingMode: routeListingMode,
       featuredOnly: false,
-      search: "",
-      sort: "popularity",
+      search: '',
+      sort: 'popularity',
     }),
     [city, routeSpaceType, routeListingMode]
   );
 
   const [filters, setFilters] = useState(defaults);
-  const [mapEnabled, setMapEnabled] = useState(routeListingMode === "short-term");
+  const [mapEnabled, setMapEnabled] = useState(routeListingMode === 'short-term');
   const [hoveredSlug, setHoveredSlug] = useState(null);
   const [activeSlug, setActiveSlug] = useState(null);
   const [enquiryOpen, setEnquiryOpen] = useState(false);
@@ -130,40 +127,40 @@ export default function ListingPage({ params }) {
   useEffect(() => setFilters(defaults), [defaults]);
 
   useEffect(() => {
-    const mq = window.matchMedia("(min-width: 1280px)");
+    const mq = window.matchMedia('(min-width: 1280px)');
     const sync = () => {
       const desktop = mq.matches;
       setIsDesktopWide(desktop);
       if (!desktop) setMapEnabled(false);
     };
     sync();
-    mq.addEventListener("change", sync);
-    return () => mq.removeEventListener("change", sync);
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
   }, []);
 
   useEffect(() => {
     const observer = new IntersectionObserver(
       ([entry]) => setShowStickyFilters(!entry.isIntersecting),
-      { threshold: 0, rootMargin: "-85px 0px 0px 0px" }
+      { threshold: 0, rootMargin: '-85px 0px 0px 0px' }
     );
     if (filterTriggerRef.current) observer.observe(filterTriggerRef.current);
     return () => observer.disconnect();
   }, []);
 
   useEffect(() => {
-    if (filters.listingMode === "short-term" && isDesktopWide) {
+    if (filters.listingMode === 'short-term' && isDesktopWide) {
       setMapEnabled(true);
-    } else if (filters.listingMode !== "short-term") {
+    } else if (filters.listingMode !== 'short-term') {
       setMapEnabled(false);
     }
   }, [filters.listingMode, isDesktopWide]);
 
   const backendFilters = useMemo(
     () => ({
-      city: filters.city === "all" ? undefined : filters.city,
-      spaceType: filters.spaceType === "all" ? undefined : filters.spaceType,
-      longTerm: filters.listingMode === "long-term",
-      shortTerm: filters.listingMode === "short-term",
+      city: filters.city === 'all' ? undefined : filters.city,
+      spaceType: filters.spaceType === 'all' ? undefined : filters.spaceType,
+      longTerm: filters.listingMode === 'long-term',
+      shortTerm: filters.listingMode === 'short-term',
       featuredOnly: filters.featuredOnly,
       sort: filters.sort,
       search: filters.search,
@@ -171,14 +168,18 @@ export default function ListingPage({ params }) {
     [filters]
   );
 
-  const { data: listingData, isLoading, isError } = useQuery({
-    queryKey: ["spaces", backendFilters],
+  const {
+    data: listingData,
+    isLoading,
+    isError,
+  } = useQuery({
+    queryKey: ['spaces', backendFilters],
     queryFn: fetchSpaces,
     placeholderData: keepPreviousData,
   });
 
   const { data: cityPayload } = useQuery({
-    queryKey: ["cities"],
+    queryKey: ['cities'],
     queryFn: getCities,
     staleTime: 1000 * 60 * 30,
   });
@@ -191,16 +192,14 @@ export default function ListingPage({ params }) {
     );
   }, [listingData, filters]);
 
-  const activeSpace = displaySpaces.find((s) => s.slug === hoveredSlug) ||
+  const activeSpace =
+    displaySpaces.find((s) => s.slug === hoveredSlug) ||
     displaySpaces.find((s) => s.slug === activeSlug) ||
     null;
 
-  const cityOptions = useMemo(
-    () => buildCityOptions(cityPayload, city),
-    [cityPayload, city]
-  );
+  const cityOptions = useMemo(() => buildCityOptions(cityPayload, city), [cityPayload, city]);
 
-  const isShortTermLayout = filters.listingMode === "short-term";
+  const isShortTermLayout = filters.listingMode === 'short-term';
   const showRightPanel = !isShortTermLayout || mapEnabled;
 
   const openEnquiryFor = (space) => {
@@ -212,11 +211,11 @@ export default function ListingPage({ params }) {
       {/* Sticky header area */}
       <div
         className={[
-          "transition-all duration-300",
+          'transition-all duration-300',
           showStickyFilters
-            ? "pointer-events-none -translate-y-full opacity-0"
-            : "translate-y-0 opacity-100",
-        ].join(" ")}
+            ? 'pointer-events-none -translate-y-full opacity-0'
+            : 'translate-y-0 opacity-100',
+        ].join(' ')}
       >
         {!showStickyFilters && <Header />}
       </div>
@@ -258,7 +257,7 @@ export default function ListingPage({ params }) {
               className="inline-flex items-center gap-x-3 rounded-3xl border border-slate-200 bg-white px-6 py-3 text-sm font-semibold text-slate-700 shadow-sm transition-all hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700 active:scale-95"
             >
               <MapPinned className="h-4 w-4" />
-              {mapEnabled ? "Hide live map" : "Show live map"}
+              {mapEnabled ? 'Hide live map' : 'Show live map'}
               <div className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
             </button>
           </div>
@@ -301,8 +300,15 @@ export default function ListingPage({ params }) {
           {showRightPanel && (
             <aside className="hidden xl:block">
               <div
-                className="sticky top-6 rounded-3xl border border-slate-100 bg-white shadow-xl"
-                style={{ maxHeight: "calc(100vh - 110px)" }}
+                className=" 
+                sticky top-[88px] 
+                rounded-3xl border 
+                border-slate-100
+                bg-white shadow-xl
+                transition-all duration-200"
+                style={{
+                  maxHeight: 'calc(100vh - 96px)',
+                }}
               >
                 {isShortTermLayout ? (
                   <RealDiscoveryMap
@@ -326,10 +332,7 @@ export default function ListingPage({ params }) {
       </main>
 
       {/* Mobile enquiry bar */}
-      <MobileEnquiryBar
-        onClick={() => openEnquiryFor(activeSpace)}
-        label="Enquire now"
-      />
+      <MobileEnquiryBar onClick={() => openEnquiryFor(activeSpace)} label="Enquire now" />
 
       {/* Enquiry modal */}
       <Enquiry

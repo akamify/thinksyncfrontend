@@ -37,10 +37,13 @@ import OffersDropdown from "./OffersDropdown";
 import PlatformSponsored from "./PlatformSponsored";
 import PricingPlanBtn from "./PricingPlanBtn";
 import Enquiry from "./Enquiry";
-import CommercialTermsSection from "./CommercialTermsSection";
 import SeatingOptionsSection from "./SeatingOptionsSection";
 import VirtualOfficePlansSection from "./VirtualOfficePlansSection";
 import ListingLeadPanel from "../../components/ListingLeadPanel";
+
+
+import Breadcrumb from "../../../components/common/Breadcrumb";
+import ListingHeroHeader from "./ListingHeroHeader"
 
 function getUIVisibility(space, accountType) {
   const variant = getSpaceVariant(space);
@@ -58,9 +61,6 @@ function getUIVisibility(space, accountType) {
     sponsored: isShortTerm,
     leadLayout: !isEmployee && !isShortTerm,
     seatingOptions:
-      !isEmployee &&
-      ["coworking_long_term", "private_office", "managed_office"].includes(variant),
-    commercialTerms:
       !isEmployee &&
       ["coworking_long_term", "private_office", "managed_office"].includes(variant),
     virtualPlans: variant === "virtual_office",
@@ -577,13 +577,47 @@ export default function ListingDetailsInteractive({ slug }) {
     : 0;
 
   const leftContent = (
-    <main className="min-w-0 space-y-12">
-      <ImageGallery
-        space={space}
-        spaceType={spaceType}
-        role={role}
-        variant={variant}
-      />
+    <main className="min-w-0 space-y-5 sm:space-y-12 lg:space-y-12">
+      <div className="space-y-0">
+
+        {/* MOBILE IMAGE FIRST */}
+        <div className="-mx-2 sm:mx-0 lg:hidden">
+          <ImageGallery
+            space={space}
+            spaceType={spaceType}
+            role={role}
+            variant={variant}
+          />
+        </div>
+
+        {/* MOBILE BREADCRUMB */}
+        <div className="px-2 pt-3 lg:hidden">
+          <Breadcrumb />
+        </div>
+
+        {/* MOBILE HEADER */}
+        <div className="lg:hidden">
+          <ListingHeroHeader space={space} />
+        </div>
+
+        {/* DESKTOP FLOW */}
+        <div className="hidden lg:block">
+          <Breadcrumb />
+
+
+          <ListingHeroHeader space={space} />
+
+          <div className="mt-3">
+            <ImageGallery
+              space={space}
+              spaceType={spaceType}
+              role={role}
+              variant={variant}
+            />
+          </div>
+        </div>
+      </div>
+
 
       <SpaceOverview
         space={space}
@@ -593,8 +627,6 @@ export default function ListingDetailsInteractive({ slug }) {
       />
 
       {canOpenPlans && <PricingPlanBtn openPlansModal={openPlansModal} />}
-
-      {ui.commercialTerms && <CommercialTermsSection space={space} />}
 
       {ui.virtualPlans && (
         <VirtualOfficePlansSection
@@ -681,7 +713,7 @@ export default function ListingDetailsInteractive({ slug }) {
   return (
     <div
       className={[
-        "relative mx-auto max-w-8xl px-4 py-4 md:px-6 lg:px-8",
+        "relative mx-auto max-w-8xl px-2 py-2 md:px-2 lg:px-4",
         showMobileStickyBar ? "pb-28" : "",
       ].join(" ")}
     >
@@ -738,7 +770,7 @@ export default function ListingDetailsInteractive({ slug }) {
             <BookingDrawer
               variant="desktop"
               open={showDesktopSponsored}
-              onClose={() => {}}
+              onClose={() => { }}
               title="Sponsored"
               desktopWidth={400}
               closable={false}

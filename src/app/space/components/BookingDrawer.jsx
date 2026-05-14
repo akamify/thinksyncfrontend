@@ -16,13 +16,11 @@ export default function BookingDrawer({
 
   const getDesktopSubtitle = () => {
     if (title === "Offers") return "Best deals for this space";
-    if (title === "Sponsored") return "Recommended by platform";
     return null;
   };
 
   const getMobileHeight = () => {
     if (title === "Offers") return "52dvh";
-    if (title === "Sponsored") return "44dvh";
     return "84dvh";
   };
 
