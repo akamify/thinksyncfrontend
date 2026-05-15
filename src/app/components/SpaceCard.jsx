@@ -534,51 +534,58 @@ export default function SpaceCard({
         </div>
 
         {isVirtualOffice ? (
-          <>
-            <div className="mt-3 flex gap-2">
-              <Chip className="border-blue-200 bg-blue-50 text-blue-700">Premium Address</Chip>
-              <Chip className="border-emerald-200 bg-emerald-50 text-emerald-700">
-                Digital KYC &amp; Agreement
-              </Chip>
+          <div className="flex h-full flex-col">
+            
+
+           
+
+            <div className="mt-2 flex items-center gap-1.5 text-[14px] text-slate-700">
+              <Clock3 className="h-4 w-4 shrink-0 text-slate-500" />
+              <span>Get your documents in just 1 working days</span>
             </div>
 
-            <div className="mt-3 flex items-center gap-2 text-sm text-emerald-600">
-              <Clock3 className="h-4 w-4 shrink-0" />
-              <span className="font-medium">Get your documents in just 1 working days</span>
-            </div>
+            <div className="mt-4">
+              <div className="mb-1 flex items-center justify-between">
+                <span className="text-[12px] text-slate-500">Solutions</span>
+                <span className="text-[12px] text-slate-500">
+                  Prices starting at
+                </span>
+              </div>
 
-            <div className="mt-5">
-              <p className="mb-3 text-xs font-semibold uppercase tracking-widest text-slate-400">
-                SOLUTIONS
-              </p>
-              <div className="space-y-4">
+              <div className="space-y-px">
                 {virtualCategories.slice(0, 3).map((plan, i) => (
-                  <div key={i} className="flex items-baseline justify-between">
-                    <span className="text-[15px] text-slate-700">
+                  <div
+                    key={i}
+                    className="flex items-center justify-between"
+                  >
+                    <span className="truncate text-[14px] text-slate-700">
                       {plan.label || plan.title || plan.name}
                     </span>
-                    <span className="font-semibold text-slate-900">
-                      {formatCurrency(plan.monthlyPrice || 0)}
-                      <span className="ml-1 text-xs font-normal text-slate-400">/month</span>
-                    </span>
+
+                    <div className="shrink-0">
+                      <span className="text-[15px] font-semibold text-slate-900">
+                        {formatCurrency(plan.monthlyPrice || 0)}
+                      </span>
+
+                      <span className="ml-1 text-[12px] text-slate-400">
+                        /month
+                      </span>
+                    </div>
                   </div>
                 ))}
               </div>
             </div>
 
-            <div className="mt-auto pt-6">
+            <div className="mt-auto pt-4">
               <button
                 type="button"
                 onClick={handleOpenDetails}
-                className="w-full rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 px-6 py-3.5 text-sm font-semibold text-white shadow-lg transition hover:from-indigo-700 hover:to-blue-700 active:scale-95"
+                className="text-[16px] font-medium text-indigo-700 hover:text-indigo-800"
               >
-                <span className="inline-flex items-center gap-2">
-                  Get Quote for {displayName}
-                  <MoveRight className="h-4 w-4" />
-                </span>
+                Get Quote for {displayName} →
               </button>
             </div>
-          </>
+          </div>
         ) : (
           <>
             <div className="mt-2 flex items-center gap-2 text-sm">
@@ -597,27 +604,46 @@ export default function SpaceCard({
             <div className="mt-2 rounded-xl bg-slate-50 px-2.5 py-1.5">
               <div className="flex items-center gap-1.5 overflow-hidden">
                 <span className="shrink-0 text-[12px] font-semibold uppercase tracking-[0.14em] text-slate-400">
-                  Seat Types
+                  {variant === "coworking_short_term" ? "Workspace" : "Seat Types"}
                 </span>
 
                 <div className="flex min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap">
-                  {seatTypeLabels.length > 0 ? (
+                  {(variant === "coworking_short_term"
+                    ? (space?.pricingSummary?.resourceTypes || []).map(
+                      (item) => item?.label || item?.type
+                    )
+                    : seatTypeLabels
+                  ).length > 0 ? (
                     <>
-                      {seatTypeLabels.slice(0, 4).map((label, index) => (
-                        <React.Fragment key={`${label}-${index}`}>
-                          {index > 0 ? (
-                            <span className="shrink-0 text-slate-300">•</span>
-                          ) : null}
+                      {(variant === "coworking_short_term"
+                        ? (space?.pricingSummary?.resourceTypes || []).map(
+                          (item) => item?.label || item?.type
+                        )
+                        : seatTypeLabels
+                      )
+                        .slice(0, 4)
+                        .map((label, index) => (
+                          <React.Fragment key={`${label}-${index}`}>
+                            {index > 0 ? (
+                              <span className="shrink-0 text-slate-300">•</span>
+                            ) : null}
 
-                          <span className="truncate text-[13px] font-medium text-slate-700">
-                            {label}
-                          </span>
-                        </React.Fragment>
-                      ))}
+                            <span className="truncate text-[13px] font-medium text-slate-700">
+                              {label}
+                            </span>
+                          </React.Fragment>
+                        ))}
 
-                      {seatTypeLabels.length > 4 ? (
+                      {(variant === "coworking_short_term"
+                        ? (space?.pricingSummary?.resourceTypes || [])
+                        : seatTypeLabels
+                      ).length > 4 ? (
                         <span className="shrink-0 text-[12px] font-semibold text-slate-500">
-                          +{seatTypeLabels.length - 4}
+                          +
+                          {(variant === "coworking_short_term"
+                            ? (space?.pricingSummary?.resourceTypes || [])
+                            : seatTypeLabels
+                          ).length - 4}
                         </span>
                       ) : null}
                     </>
@@ -629,6 +655,8 @@ export default function SpaceCard({
                 </div>
               </div>
             </div>
+
+
             {filteredAmenities.length > 0 && (
               <div className="mt-3 flex flex-wrap items-center gap-2 overflow-hidden">
                 {filteredAmenities.slice(0, visibleAmenityCount).map((amenity) => (

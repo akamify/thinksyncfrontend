@@ -73,7 +73,7 @@ const VIRTUAL_POINTS = [
 ];
 
 function formatCityLabel(city = "") {
-  if (!city) return "Noida";
+  if (!city) return "";
   return city
     .replace(/-/g, " ")
     .split(" ")
@@ -82,21 +82,12 @@ function formatCityLabel(city = "") {
     .join(" ");
 }
 
-function setCityPreference(slug) {
-  if (typeof window === "undefined") return;
-
-  const cookie = [
-    `selectedCity=${encodeURIComponent(slug)}`,
-    "Path=/",
-    "Max-Age=2592000",
-    "SameSite=Lax",
-    window.location.protocol === "https:" ? "Secure" : "",
-  ]
-    .filter(Boolean)
-    .join("; ");
-
-  document.cookie = cookie;
-  localStorage.setItem("selectedCity", slug);
+function normalizeCitySlug(city = "") {
+  return String(city || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
 }
 
 function getRouteForSelection(citySlug, mainTab, subTab, query) {
@@ -218,12 +209,12 @@ function SearchControls({
   );
 }
 
-export default function HeroSection({ city = "noida", cityLabel }) {
+export default function HeroSection({ city = "", cityLabel }) {
   const router = useRouter();
   const dropdownRef = useRef(null);
 
   const [query, setQuery] = useState("");
-  const [selectedCitySlug, setSelectedCitySlug] = useState(city);
+  const [selectedCitySlug, setSelectedCitySlug] = useState(normalizeCitySlug(city));
   const [selectedCityLabel, setSelectedCityLabel] = useState(
     cityLabel || formatCityLabel(city),
   );
@@ -250,24 +241,36 @@ export default function HeroSection({ city = "noida", cityLabel }) {
   }, [cityGroups]);
 
   useEffect(() => {
-    setSelectedCitySlug(city || "noida");
-    setSelectedCityLabel(cityLabel || formatCityLabel(city || "noida"));
+    setSelectedCitySlug(normalizeCitySlug(city));
+    setSelectedCityLabel(cityLabel || formatCityLabel(city));
   }, [city, cityLabel]);
 
   useEffect(() => {
     let mounted = true;
 
     const fetchCities = async () => {
-      setLoadingCities(true);
-      const data = await getCities();
+      try {
+        setLoadingCities(true);
+        const data = await getCities();
 
-      if (!mounted) return;
+        if (!mounted) return;
 
-      setCityGroups({
-        popular: data.popular || [],
-        others: data.others || [],
-      });
-      setLoadingCities(false);
+        setCityGroups({
+          popular: data?.popular || [],
+          others: data?.others || [],
+        });
+      } catch (error) {
+        if (!mounted) return;
+
+        setCityGroups({
+          popular: [],
+          others: [],
+        });
+      } finally {
+        if (mounted) {
+          setLoadingCities(false);
+        }
+      }
     };
 
     fetchCities();
@@ -302,19 +305,23 @@ export default function HeroSection({ city = "noida", cityLabel }) {
     setSelectedCitySlug(item.slug);
     setSelectedCityLabel(item.name);
     setOpen(false);
-    setCityPreference(item.slug);
-    router.push(`/${item.slug}`);
   };
 
   const handleSearch = () => {
+    const activeCitySlug = selectedCitySlug || normalizeCitySlug(city);
+
+    if (!activeCitySlug) {
+      return;
+    }
+
     const route = getRouteForSelection(
-      selectedCitySlug || city || "noida",
+      activeCitySlug,
       activeMainTab,
       activeSubTab,
       query,
     );
 
-    router.push(route || `/${(selectedCitySlug || city || "noida").toLowerCase()}`);
+    router.push(route || `/${activeCitySlug}`);
   };
 
   const isShortTerm = activeMainTab === "on_demand";
@@ -339,7 +346,7 @@ export default function HeroSection({ city = "noida", cityLabel }) {
           >
             Flexible workspaces in <br className="hidden" />
             <span className="bg-gradient-to-r from-indigo-600 via-blue-600 to-emerald-500 bg-clip-text text-transparent">
-              {formatCityLabel(selectedCityLabel)}
+              {formatCityLabel(selectedCityLabel || cityLabel || city)}
             </span>
           </h1>
 

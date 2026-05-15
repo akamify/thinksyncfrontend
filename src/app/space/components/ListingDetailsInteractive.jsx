@@ -1,58 +1,51 @@
-"use client";
+'use client';
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
-import {
-  CalendarClock,
-  ChevronDown,
-  MapPin,
-  Users,
-  X,
-} from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useRouter } from 'next/navigation';
+import { CalendarClock, ChevronDown, MapPin, Users, X } from 'lucide-react';
 
-import { fetchSpaceDetails } from "../../../lib/api";
-import { useSpaceStore } from "../../../store/useSpaceStore";
-import { useAuth } from "../../../context/AuthContext";
+import { fetchSpaceDetails } from '../../../lib/api';
+import { useSpaceStore } from '../../../store/useSpaceStore';
+import { useAuth } from '../../../context/AuthContext';
 import {
   buildChargeBreakdown,
   getPlanPricingMap,
   normalizePlan,
   normalizePricing,
-} from "../../../utils/booking";
-import { buildContextualDetailBreadcrumbItems } from "../../../utils/breadcrumbs";
-import { getSpaceVariant } from "../../../utils/workspaceExperience";
+} from '../../../utils/booking';
+import { buildContextualDetailBreadcrumbItems } from '../../../utils/breadcrumbs';
+import { getSpaceVariant } from '../../../utils/workspaceExperience';
 
-import ImageGallery from "./ImageGallery";
-import SpaceOverview from "./SpaceOverview";
-import AmenitiesSection from "./AmenitiesSection";
-import PricingTable from "./PricingTable";
-import AvailabilityCalendar from "./AvailabilityCalender";
-import ReviewsSection from "./ReviewSection";
-import BookingCard from "./BookingCard";
-import LocationMap from "./LocationMap";
-import Resources from "./Resources";
-import Shop from "./Shop";
-import BookingDrawer from "./BookingDrawer";
-import OffersDropdown from "./OffersDropdown";
-import PlatformSponsored from "./PlatformSponsored";
-import PricingPlanBtn from "./PricingPlanBtn";
-import Enquiry from "./Enquiry";
-import SeatingOptionsSection from "./SeatingOptionsSection";
-import VirtualOfficePlansSection from "./VirtualOfficePlansSection";
-import ListingLeadPanel from "../../components/ListingLeadPanel";
+import ImageGallery from './ImageGallery';
+import SpaceOverview from './SpaceOverview';
+import AmenitiesSection from './AmenitiesSection';
+import PricingTable from './PricingTable';
+import AvailabilityCalendar from './AvailabilityCalender';
+import ReviewsSection from './ReviewSection';
+import BookingCard from './BookingCard';
+import LocationMap from './LocationMap';
+import Resources from './Resources';
+import Shop from './Shop';
+import BookingDrawer from './BookingDrawer';
+import OffersDropdown from './OffersDropdown';
+import PlatformSponsored from './PlatformSponsored';
+import PricingPlanBtn from './PricingPlanBtn';
+import Enquiry from './Enquiry';
+import SeatingOptionsSection from './SeatingOptionsSection';
+import VirtualOfficePlansSection from './VirtualOfficePlansSection';
+import ListingLeadPanel from '../../components/ListingLeadPanel';
 
-import AboutSection from "./AboutSection"
+import AboutSection from './AboutSection';
 
-
-import Breadcrumb from "../../../components/common/Breadcrumb";
-import ListingHeroHeader from "./ListingHeroHeader"
+import Breadcrumb from '../../../components/common/Breadcrumb';
+import ListingHeroHeader from './ListingHeroHeader';
 
 function getUIVisibility(space, accountType) {
   const variant = getSpaceVariant(space);
-  const isEmployee = accountType === "employee";
-  const isPrivateEmployeeFlow = variant === "private_office" && isEmployee;
-  const isShortTerm = variant === "coworking_short_term";
+  const isEmployee = accountType === 'employee';
+  const isPrivateEmployeeFlow = variant === 'private_office' && isEmployee;
+  const isShortTerm = variant === 'coworking_short_term';
 
   return {
     resources: isShortTerm || isPrivateEmployeeFlow,
@@ -64,9 +57,8 @@ function getUIVisibility(space, accountType) {
     sponsored: isShortTerm,
     leadLayout: !isEmployee && !isShortTerm,
     seatingOptions:
-      !isEmployee &&
-      ["coworking_long_term", "private_office", "managed_office"].includes(variant),
-    virtualPlans: variant === "virtual_office",
+      !isEmployee && ['coworking_long_term', 'private_office', 'managed_office'].includes(variant),
+    virtualPlans: variant === 'virtual_office',
   };
 }
 
@@ -94,7 +86,7 @@ function createBookingTarget(space, resourceId = null) {
 }
 
 function formatMoney(value) {
-  return Number(Math.round(Number(value || 0))).toLocaleString("en-IN");
+  return Number(Math.round(Number(value || 0))).toLocaleString('en-IN');
 }
 
 function InlineCard({ title, subtitle, children }) {
@@ -104,16 +96,14 @@ function InlineCard({ title, subtitle, children }) {
         <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-orange-600">
           {subtitle}
         </p>
-        <h3 className="mt-1 text-xl font-semibold tracking-tight text-slate-900">
-          {title}
-        </h3>
+        <h3 className="mt-1 text-xl font-semibold tracking-tight text-slate-900">{title}</h3>
       </div>
       {children}
     </section>
   );
 }
 
-export default function ListingDetailsInteractive({ slug, fromRoute = "" }) {
+export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
   const router = useRouter();
   const {
     selectedSpace,
@@ -129,11 +119,11 @@ export default function ListingDetailsInteractive({ slug, fromRoute = "" }) {
   const auth = useAuth() || {};
   const role = auth.role || null;
   const accountType = auth.accountType || null;
-  const isEmployee = accountType === "employee" || auth.isEmployee === true;
+  const isEmployee = accountType === 'employee' || auth.isEmployee === true;
 
   const [selection, setSelection] = useState(null);
   const [isDesktop, setIsDesktop] = useState(false);
-  const [desktopPanel, setDesktopPanel] = useState("sponsored");
+  const [desktopPanel, setDesktopPanel] = useState('sponsored');
   const [plansModalOpen, setPlansModalOpen] = useState(false);
   const [openEnquiry, setOpenEnquiry] = useState(false);
   const [mobileSummaryOpen, setMobileSummaryOpen] = useState(false);
@@ -141,7 +131,7 @@ export default function ListingDetailsInteractive({ slug, fromRoute = "" }) {
   const calendarRef = useRef(null);
 
   const { data, isLoading } = useQuery({
-    queryKey: ["space", slug],
+    queryKey: ['space', slug],
     queryFn: () => fetchSpaceDetails(slug),
     enabled: !!slug,
   });
@@ -154,7 +144,7 @@ export default function ListingDetailsInteractive({ slug, fromRoute = "" }) {
   const spaceType = space?.spaceType || null;
   const variant = useMemo(() => getSpaceVariant(space || { spaceType }), [space, spaceType]);
   const ui = useMemo(() => getUIVisibility(space, accountType), [space, accountType]);
-  const isPrivateOffice = variant === "private_office";
+  const isPrivateOffice = variant === 'private_office';
   const isInternalPrivateOfficeFlow = isPrivateOffice && isEmployee;
   const isLeadLayout = ui.leadLayout;
 
@@ -173,7 +163,7 @@ export default function ListingDetailsInteractive({ slug, fromRoute = "" }) {
   const hasActiveOffers = activeOffers.length > 0;
 
   useEffect(() => {
-    const mediaQuery = window.matchMedia("(min-width: 1024px)");
+    const mediaQuery = window.matchMedia('(min-width: 1024px)');
 
     const sync = () => {
       setIsDesktop(mediaQuery.matches);
@@ -181,16 +171,16 @@ export default function ListingDetailsInteractive({ slug, fromRoute = "" }) {
     };
 
     sync();
-    mediaQuery.addEventListener?.("change", sync);
+    mediaQuery.addEventListener?.('change', sync);
 
-    return () => mediaQuery.removeEventListener?.("change", sync);
+    return () => mediaQuery.removeEventListener?.('change', sync);
   }, []);
 
   useEffect(() => {
-    document.body.style.overflow = plansModalOpen ? "hidden" : "";
+    document.body.style.overflow = plansModalOpen ? 'hidden' : '';
 
     return () => {
-      document.body.style.overflow = "";
+      document.body.style.overflow = '';
     };
   }, [plansModalOpen]);
 
@@ -198,23 +188,23 @@ export default function ListingDetailsInteractive({ slug, fromRoute = "" }) {
     if (!space || !isDesktop || isLeadLayout) return;
 
     setDesktopPanel((previous) => {
-      if (previous === "booking") return previous;
-      if (hasActiveOffers) return "offers";
-      return "sponsored";
+      if (previous === 'booking') return previous;
+      if (hasActiveOffers) return 'offers';
+      return 'sponsored';
     });
   }, [hasActiveOffers, isDesktop, isLeadLayout, space?._id]);
 
   const scrollToResources = () => {
-    document.getElementById("resources-section")?.scrollIntoView({
-      behavior: "smooth",
-      block: "start",
+    document.getElementById('resources-section')?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start',
     });
   };
 
   const scrollToAvailability = () => {
-    document.getElementById("availability-calendar")?.scrollIntoView({
-      behavior: "smooth",
-      block: "start",
+    document.getElementById('availability-calendar')?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start',
     });
   };
 
@@ -246,7 +236,7 @@ export default function ListingDetailsInteractive({ slug, fromRoute = "" }) {
       if (!ui.booking) return;
 
       if (isDesktop) {
-        setDesktopPanel("booking");
+        setDesktopPanel('booking');
         return;
       }
 
@@ -260,14 +250,14 @@ export default function ListingDetailsInteractive({ slug, fromRoute = "" }) {
       }
     };
 
-    window.addEventListener("space:scroll-to-availability", onScrollToAvailability);
-    window.addEventListener("space:reset-availability", onResetAvailability);
-    window.addEventListener("open-booking-drawer", onOpenBookingDrawer);
+    window.addEventListener('space:scroll-to-availability', onScrollToAvailability);
+    window.addEventListener('space:reset-availability', onResetAvailability);
+    window.addEventListener('open-booking-drawer', onOpenBookingDrawer);
 
     return () => {
-      window.removeEventListener("space:scroll-to-availability", onScrollToAvailability);
-      window.removeEventListener("space:reset-availability", onResetAvailability);
-      window.removeEventListener("open-booking-drawer", onOpenBookingDrawer);
+      window.removeEventListener('space:scroll-to-availability', onScrollToAvailability);
+      window.removeEventListener('space:reset-availability', onResetAvailability);
+      window.removeEventListener('open-booking-drawer', onOpenBookingDrawer);
     };
   }, [
     isDesktop,
@@ -308,7 +298,7 @@ export default function ListingDetailsInteractive({ slug, fromRoute = "" }) {
     setSelectedResourceId(null);
     setBookingTarget(createBookingTarget(space));
 
-    if (isDesktop) setDesktopPanel("booking");
+    if (isDesktop) setDesktopPanel('booking');
 
     setTimeout(() => {
       scrollToAvailability();
@@ -319,17 +309,16 @@ export default function ListingDetailsInteractive({ slug, fromRoute = "" }) {
     if (!ui.booking) return;
 
     if (isDesktop) {
-      if (hasActiveOffers && !isLeadLayout) setDesktopPanel("offers");
-      else setDesktopPanel("sponsored");
+      if (hasActiveOffers && !isLeadLayout) setDesktopPanel('offers');
+      else setDesktopPanel('sponsored');
     }
   };
 
   const closeOffers = () => {
-    if (isDesktop) setDesktopPanel("sponsored");
+    if (isDesktop) setDesktopPanel('sponsored');
   };
 
-  const getDayName = (date) =>
-    date.toLocaleDateString("en-US", { weekday: "long" }).toLowerCase();
+  const getDayName = (date) => date.toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase();
 
   const getOperatingHoursForDate = (date) => {
     if (!space?.operatingHours || !date) {
@@ -344,8 +333,8 @@ export default function ListingDetailsInteractive({ slug, fromRoute = "" }) {
     }
 
     return {
-      openingHour: Number(dayConfig.openTime?.split(":")?.[0] ?? 9),
-      closingHour: Number(dayConfig.closeTime?.split(":")?.[0] ?? 21),
+      openingHour: Number(dayConfig.openTime?.split(':')?.[0] ?? 9),
+      closingHour: Number(dayConfig.closeTime?.split(':')?.[0] ?? 21),
     };
   };
 
@@ -358,11 +347,10 @@ export default function ListingDetailsInteractive({ slug, fromRoute = "" }) {
     return Boolean(dayConfig && !dayConfig.isOpen);
   };
 
-  const showDesktopBooking = isDesktop && ui.booking && desktopPanel === "booking";
+  const showDesktopBooking = isDesktop && ui.booking && desktopPanel === 'booking';
   const showDesktopOffers =
-    isDesktop && ui.offers && ui.sponsored && hasActiveOffers && desktopPanel === "offers";
-  const showDesktopSponsored =
-    isDesktop && ui.sponsored && desktopPanel === "sponsored";
+    isDesktop && ui.offers && ui.sponsored && hasActiveOffers && desktopPanel === 'offers';
+  const showDesktopSponsored = isDesktop && ui.sponsored && desktopPanel === 'sponsored';
 
   const bookingCard = useMemo(() => {
     if (!space || !ui.booking) return null;
@@ -372,7 +360,7 @@ export default function ListingDetailsInteractive({ slug, fromRoute = "" }) {
         spaceName={space.name}
         basePrice={space.listingPrices?.daily || 500}
         selection={selection}
-        submissionMode={isInternalPrivateOfficeFlow ? "internal" : "checkout"}
+        submissionMode={isInternalPrivateOfficeFlow ? 'internal' : 'checkout'}
         className="h-full"
       />
     );
@@ -395,12 +383,12 @@ export default function ListingDetailsInteractive({ slug, fromRoute = "" }) {
   const resourcePricing = useMemo(() => {
     return normalizePricing(
       baseItem?.pricing || baseItem?.meta?.pricing || baseItem?.meta?.prices,
-      0,
+      0
     );
   }, [baseItem]);
 
   const activePricing = useMemo(() => {
-    const isResourceBooking = baseItem?.source === "resource" && baseItem?.type !== "food";
+    const isResourceBooking = baseItem?.source === 'resource' && baseItem?.type !== 'food';
     return isResourceBooking ? resourcePricing : spacePricing;
   }, [baseItem?.source, baseItem?.type, resourcePricing, spacePricing]);
 
@@ -424,7 +412,7 @@ export default function ListingDetailsInteractive({ slug, fromRoute = "" }) {
       subtotal: Number(breakdown?.subtotal || 0),
       gstAmount: Number(breakdown?.gstAmount || 0),
       total: Number(breakdown?.total || 0),
-      summaryLabel: selection?.summaryLabel || "Selected slot",
+      summaryLabel: selection?.summaryLabel || 'Selected slot',
       bookingType: selection?.bookingType || null,
     };
   }, [activePricing, selection]);
@@ -438,7 +426,7 @@ export default function ListingDetailsInteractive({ slug, fromRoute = "" }) {
     const selectedSlots = Array.isArray(selection?.selectedSlots) ? selection.selectedSlots : [];
     const firstSlot = selectedSlots[0] || null;
     const lastSlot = selectedSlots[selectedSlots.length - 1] || firstSlot;
-    const bookingType = normalizePlan(selection?.bookingType || "daily");
+    const bookingType = normalizePlan(selection?.bookingType || 'daily');
 
     setSelectedBooking({
       date: selection?.selectedDate
@@ -463,8 +451,7 @@ export default function ListingDetailsInteractive({ slug, fromRoute = "" }) {
         selection?.startDateTime ||
         (firstSlot?.start ? new Date(firstSlot.start).toISOString() : null),
       endDateTime:
-        selection?.endDateTime ||
-        (lastSlot?.end ? new Date(lastSlot.end).toISOString() : null),
+        selection?.endDateTime || (lastSlot?.end ? new Date(lastSlot.end).toISOString() : null),
       displayStart: selection?.displayStart || null,
       displayEnd: selection?.displayEnd || null,
       summaryLabel: selection?.summaryLabel || null,
@@ -501,7 +488,7 @@ export default function ListingDetailsInteractive({ slug, fromRoute = "" }) {
       return;
     }
 
-    router.push("/checkout");
+    router.push('/checkout');
   };
 
   const mobileStickyState = useMemo(() => {
@@ -509,7 +496,7 @@ export default function ListingDetailsInteractive({ slug, fromRoute = "" }) {
 
     if (isLeadLayout) {
       return {
-        mode: "enquiry",
+        mode: 'enquiry',
         icon: Users,
       };
     }
@@ -518,27 +505,27 @@ export default function ListingDetailsInteractive({ slug, fromRoute = "" }) {
 
     if (!hasSelectedResource) {
       return {
-        mode: "need-resource",
+        mode: 'need-resource',
         icon: MapPin,
       };
     }
 
     if (!hasBookableSelection) {
       return {
-        mode: "need-timeslot",
+        mode: 'need-timeslot',
         icon: CalendarClock,
       };
     }
 
     if (isInternalPrivateOfficeFlow) {
       return {
-        mode: "internal-ready",
+        mode: 'internal-ready',
         icon: Users,
       };
     }
 
     return {
-      mode: "ready",
+      mode: 'ready',
       icon: CalendarClock,
     };
   }, [
@@ -552,12 +539,12 @@ export default function ListingDetailsInteractive({ slug, fromRoute = "" }) {
 
   const showMobileStickyBar = !isDesktop && Boolean(mobileStickyState);
   const showStickyBookingSummary =
-    mobileStickyState?.mode === "ready" || mobileStickyState?.mode === "internal-ready";
+    mobileStickyState?.mode === 'ready' || mobileStickyState?.mode === 'internal-ready';
   const mobilePrimaryLabel = isLeadLayout
-    ? "Get Best Price"
+    ? 'Get Best Price'
     : isInternalPrivateOfficeFlow && hasBookableSelection
-      ? "Review slot"
-      : "Book Now";
+      ? 'Review slot'
+      : 'Book Now';
 
   useEffect(() => {
     if (!hasBookableSelection) setMobileSummaryOpen(false);
@@ -589,17 +576,11 @@ export default function ListingDetailsInteractive({ slug, fromRoute = "" }) {
     : 0;
 
   const leftContent = (
-    <main className="min-w-0 space-y-5 sm:space-y-12 lg:space-y-12">
+    <main className="min-w-0 w-full overflow-x-hidden space-y-5 sm:space-y-12 lg:space-y-12">
       <div className="space-y-0">
-
         {/* MOBILE IMAGE FIRST */}
-        <div className="-mx-2 sm:mx-0 lg:hidden">
-          <ImageGallery
-            space={space}
-            spaceType={spaceType}
-            role={role}
-            variant={variant}
-          />
+        <div className="-mx-2 overflow-hidden sm:mx-0 lg:hidden">
+          <ImageGallery space={space} spaceType={spaceType} role={role} variant={variant} />
         </div>
 
         {/* MOBILE BREADCRUMB */}
@@ -608,7 +589,7 @@ export default function ListingDetailsInteractive({ slug, fromRoute = "" }) {
         </div>
 
         {/* MOBILE HEADER */}
-        <div className="lg:hidden">
+        <div className="px-2 lg:hidden">
           <ListingHeroHeader space={space} />
         </div>
 
@@ -616,35 +597,20 @@ export default function ListingDetailsInteractive({ slug, fromRoute = "" }) {
         <div className="hidden lg:block">
           <Breadcrumb items={breadcrumbItems} />
 
-
           <ListingHeroHeader space={space} />
 
           <div className="mt-3">
-            <ImageGallery
-              space={space}
-              spaceType={spaceType}
-              role={role}
-              variant={variant}
-            />
+            <ImageGallery space={space} spaceType={spaceType} role={role} variant={variant} />
           </div>
         </div>
       </div>
 
-
-      <SpaceOverview
-        space={space}
-        spaceType={spaceType}
-        role={role}
-        variant={variant}
-      />
+      <SpaceOverview space={space} spaceType={spaceType} role={role} variant={variant} />
 
       {canOpenPlans && <PricingPlanBtn openPlansModal={openPlansModal} />}
 
       {ui.virtualPlans && (
-        <VirtualOfficePlansSection
-          space={space}
-          onEnquire={() => setOpenEnquiry(true)}
-        />
+        <VirtualOfficePlansSection space={space} onEnquire={() => setOpenEnquiry(true)} />
       )}
 
       {ui.seatingOptions && (
@@ -655,12 +621,7 @@ export default function ListingDetailsInteractive({ slug, fromRoute = "" }) {
         />
       )}
 
-      <AmenitiesSection
-        space={space}
-        spaceType={spaceType}
-        role={role}
-        variant={variant}
-      />
+      <AmenitiesSection space={space} spaceType={spaceType} role={role} variant={variant} />
 
       {isLeadLayout && hasActiveOffers && ui.offers && (
         <InlineCard subtitle="Offers" title="Current offers">
@@ -670,21 +631,12 @@ export default function ListingDetailsInteractive({ slug, fromRoute = "" }) {
 
       {ui.resources && (
         <div id="resources-section">
-          <Resources
-            space={space}
-            spaceType={spaceType}
-            role={role}
-            variant={variant}
-          />
+          <Resources space={space} spaceType={spaceType} role={role} variant={variant} />
         </div>
       )}
 
       {ui.calendar && (
-        <div
-          id="availability-calendar"
-          ref={calendarRef}
-          key={selectedResourceId || "space"}
-        >
+        <div id="availability-calendar" ref={calendarRef} key={selectedResourceId || 'space'}>
           <AvailabilityCalendar
             spaceId={space._id}
             bookingTarget={bookingTarget}
@@ -697,43 +649,26 @@ export default function ListingDetailsInteractive({ slug, fromRoute = "" }) {
         </div>
       )}
 
-      {ui.shop && (
-        <Shop
-          space={space}
-          spaceType={spaceType}
-          role={role}
-          variant={variant}
-        />
-      )}
+      {ui.shop && <Shop space={space} spaceType={spaceType} role={role} variant={variant} />}
 
-      <ReviewsSection
-        space={space}
-        spaceType={spaceType}
-        role={role}
-        variant={variant}
-      />
+      <ReviewsSection space={space} spaceType={spaceType} role={role} variant={variant} />
 
       <AboutSection space={space} />
 
-      <LocationMap
-        space={space}
-        spaceType={spaceType}
-        role={role}
-        variant={variant}
-      />
+      <LocationMap space={space} spaceType={spaceType} role={role} variant={variant} />
     </main>
   );
 
   return (
     <div
       className={[
-        "relative mx-auto max-w-8xl px-2 py-2 md:px-2 lg:px-4",
-        showMobileStickyBar ? "pb-28" : "",
-      ].join(" ")}
+        'relative mx-auto w-full max-w-8xl overflow-x-hidden px-2 py-2 md:px-2 lg:px-4',
+        showMobileStickyBar ? 'pb-28' : '',
+      ].join(' ')}
     >
       {isLeadLayout ? (
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
-          <div>{leftContent}</div>
+          <div className="min-w-0">{leftContent}</div>
 
           <div className="hidden lg:block">
             <div className="fixed top-24">
@@ -746,9 +681,9 @@ export default function ListingDetailsInteractive({ slug, fromRoute = "" }) {
           </div>
         </div>
       ) : (
-        <div className="relative">
+        <div className="relative min-w-0">
           <div
-            className="transition-[padding-right] duration-300 ease-in-out"
+            className="min-w-0 transition-[padding-right] duration-300 ease-in-out"
             style={{ paddingRight: `${desktopPanelWidth}px` }}
           >
             {leftContent}
@@ -759,7 +694,7 @@ export default function ListingDetailsInteractive({ slug, fromRoute = "" }) {
               variant="desktop"
               open={showDesktopBooking}
               onClose={closeBooking}
-              title={isInternalPrivateOfficeFlow ? "Internal Booking" : "My Booking"}
+              title={isInternalPrivateOfficeFlow ? 'Internal Booking' : 'My Booking'}
               desktopWidth={420}
               closable={true}
             >
@@ -784,7 +719,7 @@ export default function ListingDetailsInteractive({ slug, fromRoute = "" }) {
             <BookingDrawer
               variant="desktop"
               open={showDesktopSponsored}
-              onClose={() => { }}
+              onClose={() => {}}
               title="Sponsored"
               desktopWidth={400}
               closable={false}
@@ -811,14 +746,16 @@ export default function ListingDetailsInteractive({ slug, fromRoute = "" }) {
 
                     <div className="min-w-0">
                       <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-purple-600">
-                        {mobileStickyState?.mode === "enquiry" ? "Workspace support" : "Booking available"}
+                        {mobileStickyState?.mode === 'enquiry'
+                          ? 'Workspace support'
+                          : 'Booking available'}
                       </p>
 
-                      {mobileStickyState?.mode === "enquiry" ? (
+                      {mobileStickyState?.mode === 'enquiry' ? (
                         <p className="mt-1 text-[12px] font-medium leading-5 text-slate-700">
                           Talk to our team for pricing, tours, and space planning support.
                         </p>
-                      ) : mobileStickyState?.mode === "need-resource" ? (
+                      ) : mobileStickyState?.mode === 'need-resource' ? (
                         <p className="mt-1 text-[12px] font-medium leading-5 text-slate-700">
                           Please select a resource to get price
                         </p>
@@ -840,7 +777,7 @@ export default function ListingDetailsInteractive({ slug, fromRoute = "" }) {
                       aria-label="Toggle booking summary"
                     >
                       <ChevronDown
-                        className={`h-4 w-4 transition-transform ${mobileSummaryOpen ? "rotate-180" : ""}`}
+                        className={`h-4 w-4 transition-transform ${mobileSummaryOpen ? 'rotate-180' : ''}`}
                       />
                     </button>
 
@@ -851,11 +788,11 @@ export default function ListingDetailsInteractive({ slug, fromRoute = "" }) {
 
                       <div className="min-w-0">
                         <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-purple-600">
-                          {isInternalPrivateOfficeFlow ? "Internal selection" : "Total price"}
+                          {isInternalPrivateOfficeFlow ? 'Internal selection' : 'Total price'}
                         </p>
                         <p className="mt-1 text-[15px] font-bold leading-none text-slate-900">
                           {isInternalPrivateOfficeFlow
-                            ? selectionSummary?.summaryLabel || "Selected slot ready"
+                            ? selectionSummary?.summaryLabel || 'Selected slot ready'
                             : `Rs. ${formatMoney(selectionSummary?.total || 0)}`}
                         </p>
                       </div>
@@ -881,11 +818,11 @@ export default function ListingDetailsInteractive({ slug, fromRoute = "" }) {
 
                         <div className="mt-3 flex items-center justify-between rounded-xl bg-white px-3 py-2 shadow-sm">
                           <span className="text-[12px] font-medium text-slate-600">
-                            {isInternalPrivateOfficeFlow ? "Selected" : "Total"}
+                            {isInternalPrivateOfficeFlow ? 'Selected' : 'Total'}
                           </span>
                           <span className="text-[15px] font-bold text-slate-900">
                             {isInternalPrivateOfficeFlow
-                              ? selectionSummary?.summaryLabel || "Selected slot"
+                              ? selectionSummary?.summaryLabel || 'Selected slot'
                               : `Rs. ${formatMoney(selectionSummary?.total || 0)}`}
                           </span>
                         </div>
@@ -896,9 +833,9 @@ export default function ListingDetailsInteractive({ slug, fromRoute = "" }) {
 
                 <div
                   className={[
-                    "mt-3 flex gap-2",
-                    showStickyBookingSummary ? "items-stretch" : "items-center",
-                  ].join(" ")}
+                    'mt-3 flex gap-2',
+                    showStickyBookingSummary ? 'items-stretch' : 'items-center',
+                  ].join(' ')}
                 >
                   <button
                     type="button"
@@ -962,11 +899,7 @@ export default function ListingDetailsInteractive({ slug, fromRoute = "" }) {
         </div>
       )}
 
-      <Enquiry
-        open={openEnquiry}
-        onClose={() => setOpenEnquiry(false)}
-        spaceId={space?._id}
-      />
+      <Enquiry open={openEnquiry} onClose={() => setOpenEnquiry(false)} spaceId={space?._id} />
     </div>
   );
 }

@@ -3,36 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Building2, Search, Sparkles } from "lucide-react";
+import { getCities } from "@/lib/api";
 
 const COOKIE_NAME = "selectedCity";
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
-
-const popularCities = [
-  { name: "Delhi", slug: "delhi" },
-  { name: "Mumbai", slug: "mumbai" },
-  { name: "Bangalore", slug: "bangalore" },
-  { name: "Gurgaon", slug: "gurgaon" },
-  { name: "Noida", slug: "noida" },
-  { name: "Hyderabad", slug: "hyderabad" },
-  { name: "Pune", slug: "pune" },
-  { name: "Chennai", slug: "chennai" },
-  { name: "Ahmedabad", slug: "ahmedabad" },
-];
-
-const otherCities = [
-  { name: "Agra", slug: "agra" },
-  { name: "Aluva", slug: "aluva" },
-  { name: "Ambala", slug: "ambala" },
-  { name: "Ambernath", slug: "ambernath" },
-  { name: "Amritsar", slug: "amritsar" },
-  { name: "Anand", slug: "anand" },
-  { name: "Bareja", slug: "bareja" },
-  { name: "Bhagalpur", slug: "bhagalpur" },
-  { name: "Bhilai", slug: "bhilai" },
-  { name: "Bhopal", slug: "bhopal" },
-  { name: "Bhubaneswar", slug: "bhubaneswar" },
-  { name: "Chandigarh", slug: "chandigarh" },
-];
 
 function readCookie(name) {
   if (typeof document === "undefined") return "";
@@ -59,50 +33,142 @@ function persistCity(slug) {
   localStorage.setItem(COOKIE_NAME, slug);
 }
 
+function clearCityPreference() {
+  if (typeof window === "undefined") return;
+
+  document.cookie = [
+    `${COOKIE_NAME}=`,
+    "Path=/",
+    "Max-Age=0",
+    "SameSite=Lax",
+    window.location.protocol === "https:" ? "Secure" : "",
+  ]
+    .filter(Boolean)
+    .join("; ");
+
+  localStorage.removeItem(COOKIE_NAME);
+}
+
+function normalizeCitySlug(city = "") {
+  return String(city || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
 export default function HomeCitySelector() {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [checkingStoredCity, setCheckingStoredCity] = useState(true);
+  const [cityGroups, setCityGroups] = useState({
+    popular: [],
+    others: [],
+  });
+  const [loadingCities, setLoadingCities] = useState(true);
 
   useEffect(() => {
-    const cookieCity = readCookie(COOKIE_NAME);
+    let mounted = true;
+
+    const fetchCityGroups = async () => {
+      try {
+        setLoadingCities(true);
+        const data = await getCities();
+
+        if (!mounted) return;
+
+        setCityGroups({
+          popular: data?.popular || [],
+          others: data?.others || [],
+        });
+      } catch (error) {
+        if (!mounted) return;
+
+        setCityGroups({
+          popular: [],
+          others: [],
+        });
+      } finally {
+        if (mounted) {
+          setLoadingCities(false);
+        }
+      }
+    };
+
+    fetchCityGroups();
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const cityLookup = useMemo(() => {
+    const map = new Map();
+
+    [...cityGroups.popular, ...cityGroups.others].forEach((city) => {
+      const slug = normalizeCitySlug(city?.slug || city?.name);
+
+      if (!slug || city?.isActive === false || map.has(slug)) {
+        return;
+      }
+
+      map.set(slug, {
+        ...city,
+        slug,
+        name: city?.name || slug,
+      });
+    });
+
+    return map;
+  }, [cityGroups]);
+
+  useEffect(() => {
+    if (loadingCities) {
+      return;
+    }
+
+    const cookieCity = normalizeCitySlug(readCookie(COOKIE_NAME));
     const localCity =
       typeof window !== "undefined"
-        ? localStorage.getItem(COOKIE_NAME)
+        ? normalizeCitySlug(localStorage.getItem(COOKIE_NAME))
         : "";
 
     const savedCity = cookieCity || localCity;
 
-    if (savedCity) {
+    if (savedCity && cityLookup.has(savedCity)) {
       router.replace(`/${savedCity}`);
       return;
     }
 
+    if (savedCity) {
+      clearCityPreference();
+    }
+
     setCheckingStoredCity(false);
-  }, [router]);
+  }, [cityLookup, loadingCities, router]);
 
   const filteredPopular = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return popularCities;
-    return popularCities.filter((city) =>
+    if (!q) return cityGroups.popular;
+    return cityGroups.popular.filter((city) =>
       city.name.toLowerCase().includes(q),
     );
-  }, [query]);
+  }, [cityGroups.popular, query]);
 
   const filteredOther = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return otherCities;
-    return otherCities.filter((city) =>
+    if (!q) return cityGroups.others;
+    return cityGroups.others.filter((city) =>
       city.name.toLowerCase().includes(q),
     );
-  }, [query]);
+  }, [cityGroups.others, query]);
 
   const handleSelect = (city) => {
     persistCity(city.slug);
     router.push(`/${city.slug}`);
   };
 
-  if (checkingStoredCity) {
+  if (checkingStoredCity || loadingCities) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-white text-slate-600">
         Loading your city...
@@ -149,22 +215,26 @@ export default function HomeCitySelector() {
             POPULAR CITIES
           </h2>
 
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-            {filteredPopular.map((city) => (
-              <button
-                key={city.slug}
-                onClick={() => handleSelect(city)}
-                className="group flex min-h-[140px] flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white p-5 text-center shadow-sm transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-lg"
-              >
-                <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-50 text-slate-700 transition group-hover:bg-blue-50 group-hover:text-blue-700">
-                  <Building2 className="h-7 w-7" />
-                </div>
-                <span className="text-base font-medium text-slate-900">
-                  {city.name}
-                </span>
-              </button>
-            ))}
-          </div>
+          {filteredPopular.length ? (
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+              {filteredPopular.map((city) => (
+                <button
+                  key={city.slug}
+                  onClick={() => handleSelect(city)}
+                  className="group flex min-h-[140px] flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white p-5 text-center shadow-sm transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-lg"
+                >
+                  <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-50 text-slate-700 transition group-hover:bg-blue-50 group-hover:text-blue-700">
+                    <Building2 className="h-7 w-7" />
+                  </div>
+                  <span className="text-base font-medium text-slate-900">
+                    {city.name}
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm text-slate-500">No popular cities found.</p>
+          )}
         </section>
 
         <section>
@@ -172,17 +242,21 @@ export default function HomeCitySelector() {
             OTHER CITIES
           </h2>
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
-            {filteredOther.map((city) => (
-              <button
-                key={city.slug}
-                onClick={() => handleSelect(city)}
-                className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-center text-sm font-medium text-slate-800 transition hover:border-blue-300 hover:bg-blue-50 hover:shadow-sm"
-              >
-                {city.name}
-              </button>
-            ))}
-          </div>
+          {filteredOther.length ? (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
+              {filteredOther.map((city) => (
+                <button
+                  key={city.slug}
+                  onClick={() => handleSelect(city)}
+                  className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-center text-sm font-medium text-slate-800 transition hover:border-blue-300 hover:bg-blue-50 hover:shadow-sm"
+                >
+                  {city.name}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm text-slate-500">No other cities found.</p>
+          )}
         </section>
       </div>
     </div>

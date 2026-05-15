@@ -6,50 +6,40 @@ import PartnersCarousel from "../components/PartnersCarousel";
 import Testimonials from "../components/Testimonials";
 import BlogPreview from "../components/BlogPreview";
 import Footer from "../components/Footer";
-import CityPreferenceSync from "../components/CityPreferenceSync";
+import { formatCityLabel, getBackendCityBySlug } from "@/lib/serverCities";
 
-function formatCityName(city = "") {
-    return city
-        .replace(/-/g, " ")
-        .split(" ")
-        .filter(Boolean)
-        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-        .join(" ");
+export async function generateMetadata({ params }) {
+  const { city } = await params;
+  const cityRecord = await getBackendCityBySlug(city);
+  const cityName = cityRecord?.name || formatCityLabel(city);
+
+  return {
+    title: cityName
+      ? `ThinkSync | Coworking Spaces in ${cityName}`
+      : "ThinkSync | Coworking Spaces",
+    description: cityName
+      ? `Discover premium coworking spaces in ${cityName}. Browse flexible office solutions, private offices, and managed workspaces.`
+      : "Discover premium coworking spaces across India.",
+  };
 }
 
-export function generateMetadata({ params }) {
-    const city = params?.city || "";
-    const cityName = formatCityName(city);
+export default async function CityPage({ params }) {
+  const { city } = await params;
+  const cityRecord = await getBackendCityBySlug(city);
 
-    return {
-        title: cityName
-            ? `ThinkSync | Coworking Spaces in ${cityName}`
-            : "ThinkSync | Coworking Spaces",
-        description: cityName
-            ? `Discover premium coworking spaces in ${cityName}. Browse flexible office solutions, private offices, and managed workspaces.`
-            : "Discover premium coworking spaces across India.",
-    };
-}
+  return (
+    <div className="min-h-screen bg-background">
+      <Header />
+      <main>
+        <HeroSection city={cityRecord?.slug || city} cityLabel={cityRecord?.name} />
+        <MembershipPackages />
+        <OffersBanner />
+        <PartnersCarousel />
+        <Testimonials />
+        <BlogPreview />
+      </main>
 
-export default function CityPage({ params }) {
-    const city = params?.city || "";
-    const cityName = formatCityName(city);
-
-    return (
-        <div className="min-h-screen bg-background">
-            <CityPreferenceSync city={city} />
-            <Header />
-            <main>
-                <HeroSection city={cityName} />
-                <MembershipPackages />
-                <OffersBanner />
-                
-                <PartnersCarousel />
-                <Testimonials />
-                <BlogPreview />
-            </main>
-
-            <Footer />
-        </div>
-    );
+      <Footer />
+    </div>
+  );
 }

@@ -306,7 +306,8 @@ export async function getCities() {
 
     return res.data.data; // { popular: [], others: [] }
   } catch (err) {
-    _handleAxiosError(err, 'Failed to fetch cities');
+    console.error('Failed to fetch cities', err);
+    throw err;
   }
 }
 
