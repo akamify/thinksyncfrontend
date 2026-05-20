@@ -8,6 +8,10 @@ import BlogPreview from "../components/BlogPreview";
 import Footer from "../components/Footer";
 import { formatCityLabel, getBackendCityBySlug } from "@/lib/serverCities";
 
+import RentLongTerm from "../components/RentLongTerm";
+import RentShortTerm from "../components/RentShortTerm"
+import WhyChoose from "../components/WhyChoose"
+
 export async function generateMetadata({ params }) {
   const { city } = await params;
   const cityRecord = await getBackendCityBySlug(city);
@@ -32,6 +36,9 @@ export default async function CityPage({ params }) {
       <Header />
       <main>
         <HeroSection city={cityRecord?.slug || city} cityLabel={cityRecord?.name} />
+        <RentLongTerm city={cityRecord?.slug || city} cityLabel={cityRecord?.name} />
+        <RentShortTerm city={cityRecord?.slug || city} cityLabel={cityRecord?.name} />
+        <WhyChoose />
         <MembershipPackages />
         <OffersBanner />
         <PartnersCarousel />

@@ -26,20 +26,26 @@ import ReviewsSection from './ReviewSection';
 import BookingCard from './BookingCard';
 import LocationMap from './LocationMap';
 import Resources from './Resources';
-import Shop from './Shop';
+import AddonsSection from './AddonsSection';
 import BookingDrawer from './BookingDrawer';
 import OffersDropdown from './OffersDropdown';
-import PlatformSponsored from './PlatformSponsored';
 import PricingPlanBtn from './PricingPlanBtn';
 import Enquiry from './Enquiry';
 import SeatingOptionsSection from './SeatingOptionsSection';
+
 import VirtualOfficePlansSection from './VirtualOfficePlansSection';
+import VirtualOfficeAddress from "./VirtualOfficeAddress"
+import DocumentsSample from "./DocumentsSample"
+
 import ListingLeadPanel from '../../components/ListingLeadPanel';
 
 import AboutSection from './AboutSection';
 
 import Breadcrumb from '../../../components/common/Breadcrumb';
 import ListingHeroHeader from './ListingHeroHeader';
+
+
+
 
 function getUIVisibility(space, accountType) {
   const variant = getSpaceVariant(space);
@@ -51,10 +57,10 @@ function getUIVisibility(space, accountType) {
     resources: isShortTerm || isPrivateEmployeeFlow,
     calendar: isShortTerm || isPrivateEmployeeFlow,
     booking: isShortTerm,
-    shop: isShortTerm,
+    addons: isShortTerm || isPrivateEmployeeFlow,
     pricing: isShortTerm,
     offers: !isEmployee,
-    sponsored: isShortTerm,
+    sponsored: false,
     leadLayout: !isEmployee && !isShortTerm,
     seatingOptions:
       !isEmployee && ['coworking_long_term', 'private_office', 'managed_office'].includes(variant),
@@ -123,12 +129,15 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
 
   const [selection, setSelection] = useState(null);
   const [isDesktop, setIsDesktop] = useState(false);
-  const [desktopPanel, setDesktopPanel] = useState('sponsored');
+  const [desktopPanel, setDesktopPanel] = useState('booking');
   const [plansModalOpen, setPlansModalOpen] = useState(false);
   const [openEnquiry, setOpenEnquiry] = useState(false);
   const [mobileSummaryOpen, setMobileSummaryOpen] = useState(false);
 
   const calendarRef = useRef(null);
+
+  const addToCart = useSpaceStore((s) => s.addToCart);
+  const [addonSelection, setAddonSelection] = useState(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ['space', slug],
@@ -186,13 +195,8 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
 
   useEffect(() => {
     if (!space || !isDesktop || isLeadLayout) return;
-
-    setDesktopPanel((previous) => {
-      if (previous === 'booking') return previous;
-      if (hasActiveOffers) return 'offers';
-      return 'sponsored';
-    });
-  }, [hasActiveOffers, isDesktop, isLeadLayout, space?._id]);
+    setDesktopPanel('booking');
+  }, [isDesktop, isLeadLayout, space?._id]);
 
   const scrollToResources = () => {
     document.getElementById('resources-section')?.scrollIntoView({
@@ -278,9 +282,11 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
   };
 
   useEffect(() => {
-    if (!space || bookingTarget) return;
-    setBookingTarget(createBookingTarget(space));
-  }, [bookingTarget, setBookingTarget, space]);
+    if (!space || bookingTarget || selectedResourceId) return;
+
+    // initially no auto resource selection
+    setBookingTarget(null);
+  }, [bookingTarget, selectedResourceId, space]);
 
   const openPlansModal = () => {
     if (!canOpenPlans) return;
@@ -309,13 +315,86 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
     if (!ui.booking) return;
 
     if (isDesktop) {
-      if (hasActiveOffers && !isLeadLayout) setDesktopPanel('offers');
-      else setDesktopPanel('sponsored');
+      setDesktopPanel('booking');
     }
   };
 
-  const closeOffers = () => {
-    if (isDesktop) setDesktopPanel('sponsored');
+  const handleShopAddonAdd = (addon) => {
+    if (!addon) return;
+
+    const item = {
+      id: addon._id || addon.id || addon.title,
+      source: "addon",
+      name: addon.title,
+      type: "shop",
+
+      pricing: {
+        daily: Number(addon.price || 0),
+        hourly: Number(addon.price || 0),
+        weekly: Number(addon.price || 0),
+        monthly: Number(addon.price || 0),
+
+        show: {
+          hourly: true,
+          daily: true,
+          weekly: false,
+          monthly: false,
+        },
+      },
+
+      unitPrice: Number(addon.price || 0),
+      qty: 1,
+      meta: addon,
+    };
+
+    // cart add
+    addToCart(item);
+
+    // booking card sync
+    setSelectedResourceId(null);
+
+    setBookingTarget({
+      id: item.id,
+      resourceId: item.id,
+      spaceType: space?.spaceType || null,
+      source: "addon",
+    });
+
+    setAddonSelection({
+      canBook: true,
+      bookingType: "addon",
+      summaryLabel: addon.title,
+
+      chargeLines: [
+        {
+          planType: "addon",
+          units: 1,
+          label: `Rs. ${Number(addon.price || 0).toLocaleString("en-IN")}`,
+          unitPrice: Number(addon.price || 0),
+        },
+      ],
+
+      selectedSlots: [],
+      total: Number(addon.price || 0),
+    });
+
+    // mobile sticky
+    setMobileSummaryOpen(true);
+
+    // desktop panel
+    if (isDesktop) {
+      setDesktopPanel("booking");
+    }
+
+    // scroll booking
+    setTimeout(() => {
+      document
+        ?.querySelector("#availability-calendar")
+        ?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+    }, 120);
   };
 
   const getDayName = (date) => date.toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase();
@@ -348,9 +427,6 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
   };
 
   const showDesktopBooking = isDesktop && ui.booking && desktopPanel === 'booking';
-  const showDesktopOffers =
-    isDesktop && ui.offers && ui.sponsored && hasActiveOffers && desktopPanel === 'offers';
-  const showDesktopSponsored = isDesktop && ui.sponsored && desktopPanel === 'sponsored';
 
   const bookingCard = useMemo(() => {
     if (!space || !ui.booking) return null;
@@ -359,7 +435,7 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
       <BookingCard
         spaceName={space.name}
         basePrice={space.listingPrices?.daily || 500}
-        selection={selection}
+        selection={addonSelection || selection}
         submissionMode={isInternalPrivateOfficeFlow ? 'internal' : 'checkout'}
         className="h-full"
       />
@@ -565,15 +641,7 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
   if (isLoading && !space) return <p className="p-6">Loading...</p>;
   if (!space) return <p className="p-6">Space not found</p>;
 
-  const desktopPanelWidth = isDesktop
-    ? showDesktopBooking
-      ? 420
-      : showDesktopOffers
-        ? 300
-        : showDesktopSponsored
-          ? 400
-          : 0
-    : 0;
+  const desktopPanelWidth = isDesktop && showDesktopBooking ? 420 : 0;
 
   const leftContent = (
     <main className="min-w-0 w-full overflow-x-hidden space-y-5 sm:space-y-12 lg:space-y-12">
@@ -610,7 +678,12 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
       {canOpenPlans && <PricingPlanBtn openPlansModal={openPlansModal} />}
 
       {ui.virtualPlans && (
-        <VirtualOfficePlansSection space={space} onEnquire={() => setOpenEnquiry(true)} />
+        <>
+          <VirtualOfficeAddress space={space} />
+          <DocumentsSample spaceName={space?.name} documents={space?.documents || []} />
+          <VirtualOfficePlansSection space={space} onEnquire={() => setOpenEnquiry(true)} />
+
+        </>
       )}
 
       {ui.seatingOptions && (
@@ -649,8 +722,18 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
         </div>
       )}
 
-      {ui.shop && <Shop space={space} spaceType={spaceType} role={role} variant={variant} />}
-
+      {ui.addons && (
+        <div id="addons-section">
+          <AddonsSection
+            space={space}
+            spaceType={spaceType}
+            role={role}
+            variant={variant}
+            onEnquire={() => setOpenEnquiry(true)}
+            onShopAdd={handleShopAddonAdd}
+          />
+        </div>
+      )}
       <ReviewsSection space={space} spaceType={spaceType} role={role} variant={variant} />
 
       <AboutSection space={space} />
@@ -690,43 +773,19 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
           </div>
 
           {ui.booking && (
-            <BookingDrawer
-              variant="desktop"
-              open={showDesktopBooking}
-              onClose={closeBooking}
-              title={isInternalPrivateOfficeFlow ? 'Internal Booking' : 'My Booking'}
-              desktopWidth={420}
-              closable={true}
-            >
-              {bookingCard}
-            </BookingDrawer>
+            <div className="hidden lg:block fixed right-0 top-[80px] z-40 h-[calc(100dvh-80px)] w-[420px]">
+
+              <div className="flex h-full flex-col overflow-hidden rounded-l-[28px] border border-slate-100 bg-white shadow-sm">
+
+
+                {/* Scrollable Content */}
+                <div className="flex-1 overflow-y-auto">
+                  {bookingCard}
+                </div>
+              </div>
+            </div>
           )}
 
-          {showDesktopOffers && ui.offers && (
-            <BookingDrawer
-              variant="desktop"
-              open={showDesktopOffers}
-              onClose={closeOffers}
-              title="Offers"
-              desktopWidth={300}
-              closable={true}
-            >
-              <OffersDropdown offers={activeOffers} />
-            </BookingDrawer>
-          )}
-
-          {showDesktopSponsored && ui.sponsored && (
-            <BookingDrawer
-              variant="desktop"
-              open={showDesktopSponsored}
-              onClose={() => {}}
-              title="Sponsored"
-              desktopWidth={400}
-              closable={false}
-            >
-              <PlatformSponsored onViewPlans={openPlansModal} />
-            </BookingDrawer>
-          )}
         </div>
       )}
 

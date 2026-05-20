@@ -2,23 +2,23 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { getAccessToken, getKycConfigAndStatus } from "../lib/api";
-
-
-
+import { clearAccessToken, getAccessToken, getKycConfigAndStatus } from "../lib/api";
 
 export const useRedirectIfLoggedIn = () => {
   const router = useRouter();
 
   useEffect(() => {
-    async function check() {
+    let alive = true;
+
+    const check = async () => {
       const token = getAccessToken();
       if (!token) return;
 
       try {
         const { role, customRoles } = await getKycConfigAndStatus();
+        if (!alive) return;
 
-        const hasCustomRoles = customRoles?.length > 0;
+        const hasCustomRoles = Array.isArray(customRoles) && customRoles.length > 0;
 
         if (role === "pending_admin") {
           router.replace("/kyc");
@@ -26,77 +26,46 @@ export const useRedirectIfLoggedIn = () => {
         }
 
         if (role === "admin" || role === "super_admin" || hasCustomRoles) {
-          router.replace("http://localhost:3000/admin");
+          router.replace("/admin");
           return;
         }
 
-        // admin OR manager
+        clearAccessToken();
+        router.replace("/admin-login");
       } catch {
-        router.replace("/login");
+        clearAccessToken();
+        router.replace("/admin-login");
       }
-    }
+    };
 
     check();
+
+    return () => {
+      alive = false;
+    };
   }, [router]);
 };
-
 
 export const useRequireIdentifier = (identifier) => {
   const router = useRouter();
 
   useEffect(() => {
-    async function check() {
-      const token = getAccessToken();
-
-      if (token) {
-        try {
-          const { role, customRoles } = await getKycConfigAndStatus();
-          const hasCustomRoles = customRoles?.length > 0;
-
-          if (role === "pending_admin") {
-            router.replace("/kyc");
-            return;
-          }
-
-          if (role === "admin" || role === "super_admin" || hasCustomRoles) {
-            router.replace("http://localhost:3000/admin");
-            return;
-          }
-
-          router.replace("/");
-          return;
-        } catch {
-          router.replace("/login");
-        }
-      }
-
-      if (!identifier) {
-        router.replace("/login");
-      }
+    if (!identifier) {
+      router.replace("/admin-login");
     }
-
-    check();
   }, [identifier, router]);
 };
 
-
-
-export default function useUserRedirectIfLoggedIn({ redirectUrl = "http://localhost:4028/landing-page" } = {}) {
+export default function useUserRedirectIfLoggedIn({ redirectUrl = "/landing-page" } = {}) {
   useEffect(() => {
-    try {
-      const token = getAccessToken();
-      if (!token) return;
+    const token = getAccessToken();
+    if (!token) return;
 
-      const params =
-        typeof window !== "undefined"
-          ? new URLSearchParams(window.location.search)
-          : null;
-      const intent = params?.get("intent");
-      if (intent) return; 
-      window.location.replace(redirectUrl);
-    } catch (e) {
-      console.log(e)
-    
-    }
+    const params =
+      typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+    const intent = params?.get("intent");
+    if (intent) return;
+
+    window.location.replace(redirectUrl);
   }, [redirectUrl]);
 }

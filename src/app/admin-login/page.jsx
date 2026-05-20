@@ -70,7 +70,7 @@ export default function AdminLogin() {
 
     try {
       await sendAdminOtp(normalized);
-      router.push(`/verify?identifier=${encodeURIComponent(normalized)}`);
+      router.push(`/verify?identifier=${encodeURIComponent(normalized)}&intent=admin`);
     } catch (err) {
       const serverMessage =
         err?.response?.data?.message || err?.response?.data?.error || err?.message;

@@ -83,7 +83,7 @@ export const sendOtp = async (payload) => {
   const res = await api.post('/send-otp', body);
   return res.data; // return data directly
 };
-
+ 
 export const sendAdminOtp = async (identifier, intent = 'admin') => {
   const res = await api.post('/send-otp', {
     identifier,

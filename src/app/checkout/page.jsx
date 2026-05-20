@@ -22,8 +22,14 @@ const getUnitPriceFor = (item, bookingType = 'daily') => {
   const type = String(item.type || '').toLowerCase();
   const plan = normalizePlan(bookingType);
 
-  if (type === 'food') {
-    return Number(item.unitPrice || item.meta?.foodPrice || 0);
+  if (['food', 'shop', 'addon', 'merchandise'].includes(type)) {
+    return Number(
+      item.unitPrice ||
+      item.meta?.foodPrice ||
+      item.meta?.price ||
+      item.price ||
+      0
+    );
   }
 
   const pricing = getPricingObject(item);
@@ -133,8 +139,20 @@ export default function CheckoutPage() {
 
   const resourceItems = useMemo(() => {
     return cart.filter((c) => {
-      if (c.source !== 'resource') return false;
-      if (mainItem && getItemKey(c) === getItemKey(mainItem)) return false;
+      const source = String(c?.source || '').toLowerCase();
+
+      // include resource + addon/shop items
+      const allowed =
+        source === 'resource' ||
+        source === 'addon';
+
+      if (!allowed) return false;
+
+      // avoid duplicate main item
+      if (mainItem && getItemKey(c) === getItemKey(mainItem)) {
+        return false;
+      }
+
       return true;
     });
   }, [cart, mainItem]);
@@ -158,14 +176,20 @@ export default function CheckoutPage() {
       const type = String(item.type || '').toLowerCase();
       const qty = Math.max(1, Number(item.qty || 1));
 
-      if (type === 'food') {
+      if (['food', 'shop', 'addon', 'merchandise'].includes(type)) {
         return [
           {
-            id: `${item.id || 'food'}-food`,
-            name: item.name || 'Food add-on',
-            type: 'food',
+            id: `${item.id || 'addon'}-${type}`,
+            name: item.name || 'Add-on',
+            type,
             qty,
-            unit: Number(item.unitPrice || item.meta?.foodPrice || 0),
+            unit: Number(
+              item.unitPrice ||
+              item.meta?.foodPrice ||
+              item.meta?.price ||
+              item.price ||
+              0
+            ),
             detail: 'One-time add-on',
           },
         ];
@@ -282,10 +306,10 @@ export default function CheckoutPage() {
 
     const payloadSpaceType = isResourceBooking
       ? mainItem?.type ||
-        mainItem?.meta?.type ||
-        mainItem?.meta?.resourceType ||
-        mainItem?.meta?.spaceType ||
-        'resource'
+      mainItem?.meta?.type ||
+      mainItem?.meta?.resourceType ||
+      mainItem?.meta?.spaceType ||
+      'resource'
       : selectedSpace?.spaceType || mainItem?.meta?.spaceType || null;
 
     const payload = {
@@ -299,13 +323,13 @@ export default function CheckoutPage() {
       bookingType: bookingWindow.bookingType,
       plan: chosenPlanId
         ? {
-            type: bookingWindow.bookingType,
-            planId: chosenPlanId,
-          }
+          type: bookingWindow.bookingType,
+          planId: chosenPlanId,
+        }
         : {
-            type: bookingWindow.bookingType,
-            planId: null,
-          },
+          type: bookingWindow.bookingType,
+          planId: null,
+        },
       bookingDuration: {
         startDate: bookingWindow.startDateTime,
         endDate: bookingWindow.endDateTime,
@@ -329,7 +353,18 @@ export default function CheckoutPage() {
     try {
       const res = await createBooking(payload);
       const { payment, gateway } = res.data || {};
-      const sessionId = payment?.payment_session_id || payment?.orderId;
+
+
+      const sessionId = payment?.payment_session_id;
+
+      console.log("PAYMENT RESPONSE", payment);
+      console.log("SESSION ID", sessionId);
+
+      if (!sessionId) {
+        throw new Error("payment_session_id missing from backend");
+      }
+
+
 
       if (!sessionId) throw new Error('No session/order ID');
 

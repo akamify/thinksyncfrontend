@@ -535,10 +535,6 @@ export default function SpaceCard({
 
         {isVirtualOffice ? (
           <div className="flex h-full flex-col">
-            
-
-           
-
             <div className="mt-2 flex items-center gap-1.5 text-[14px] text-slate-700">
               <Clock3 className="h-4 w-4 shrink-0 text-slate-500" />
               <span>Get your documents in just 1 working days</span>
@@ -588,127 +584,228 @@ export default function SpaceCard({
           </div>
         ) : (
           <>
-            <div className="mt-2 flex items-center gap-2 text-sm">
-              {variant === "coworking_long_term" ? null : space?.access24x7 ? (
-                <div className="flex items-center gap-2 text-emerald-600">
-                  <Clock3 className="h-4 w-4 shrink-0" />
-                  <span className="font-medium">24×7 access</span>
+          
+            {/* ONLY FOR PRIVATE OFFICE / MANAGED OFFICE */}
+            {(variant === "private_office" || variant === "managed_office") ? (
+              <>
+                {/* MYHQ STYLE COMMERCIAL DETAILS */}
+                <div className="mt-3 rounded-sm border border-slate-200 bg-slate-50 p-3">
+                  <div className="grid grid-cols-3 gap-x-6 gap-y-2">
+
+                    {space?.privateOfficeDetails?.floorSize ? (
+                      <div>
+                        <p className="text-[11px] text-slate-500">
+                          Floor size
+                        </p>
+
+                        <p className="mt-1 text-[15px] font-semibold text-slate-900">
+                          {formatNumber(space.privateOfficeDetails.floorSize)} sq. ft.
+                        </p>
+                      </div>
+                    ) : null}
+
+                    {space?.privateOfficeDetails?.furnishing ? (
+                      <div>
+                        <p className="text-[11px] text-slate-500">
+                          Furnishing
+                        </p>
+
+                        <p className="mt-1 text-[15px] font-semibold capitalize text-slate-900">
+                          {space.privateOfficeDetails.furnishing}
+                        </p>
+                      </div>
+                    ) : null}
+
+                    {space?.privateOfficeDetails?.lockInPeriodMonths ? (
+                      <div>
+                        <p className="text-[11px] text-slate-500">
+                          Expected lock-in
+                        </p>
+
+                        <p className="mt-1 text-[15px] font-semibold text-slate-900">
+                          {space.privateOfficeDetails.lockInPeriodMonths} months
+                        </p>
+                      </div>
+                    ) : null}
+
+                    {space?.privateOfficeDetails?.floorConfiguration ? (
+                      <div>
+                        <p className="text-[11px] text-slate-500">
+                          Floor configuration
+                        </p>
+
+                        <p className="mt-1 text-[15px] font-semibold text-slate-900">
+                          {space.privateOfficeDetails.floorConfiguration}
+                        </p>
+                      </div>
+                    ) : null}
+
+                    {space?.privateOfficeDetails?.buildingGrade ? (
+                      <div>
+                        <p className="text-[11px] text-slate-500">
+                          Building grade
+                        </p>
+
+                        <p className="mt-1 text-[15px] font-semibold text-slate-900">
+                          {space.privateOfficeDetails.buildingGrade}
+                        </p>
+                      </div>
+                    ) : null}
+
+                    {space?.privateOfficeDetails?.securityDepositMonths ? (
+                      <div>
+                        <p className="text-[11px] text-slate-500">
+                          Security deposit
+                        </p>
+
+                        <p className="mt-1 text-[15px] font-semibold text-slate-900">
+                          {space.privateOfficeDetails.securityDepositMonths} months
+                        </p>
+                      </div>
+                    ) : null}
+                  </div>
                 </div>
-              ) : (
-                <Chip className="border-slate-200 bg-slate-50 text-slate-600">
-                  {todayStatus.label}
-                </Chip>
-              )}
-            </div>
 
-            <div className="mt-2 rounded-xl bg-slate-50 px-2.5 py-1.5">
-              <div className="flex items-center gap-1.5 overflow-hidden">
-                <span className="shrink-0 text-[12px] font-semibold uppercase tracking-[0.14em] text-slate-400">
-                  {variant === "coworking_short_term" ? "Workspace" : "Seat Types"}
-                </span>
+                {/* MYHQ STYLE PRICE + CTA */}
+                <div className="mt-auto flex flex-col justify-between gap-4 pt-2 sm:flex-row sm:items-end sm:pt-5">
+                  <div className="min-w-0">
+                    <div className="mt-1 flex items-baseline gap-1">
+                      <span className="text-[28px] font-bold leading-none text-slate-900">
+                        {formatCurrency(priceData.amount, priceData.currency || "INR")}
+                      </span>
 
-                <div className="flex min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap">
-                  {(variant === "coworking_short_term"
-                    ? (space?.pricingSummary?.resourceTypes || []).map(
-                      (item) => item?.label || item?.type
-                    )
-                    : seatTypeLabels
-                  ).length > 0 ? (
-                    <>
+                      <span className="text-[15px] font-medium text-slate-500">
+                        / sq. ft. / month
+                      </span>
+                    </div>
+
+                    {space?.privateOfficeDetails?.securityDepositMonths ? (
+                      <p className="mt-2 text-[13px] text-slate-500">
+                        {space.privateOfficeDetails.securityDepositMonths} months security deposit
+                      </p>
+                    ) : null}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleOpenDetails}
+                    className="h-[48px] rounded-xl bg-[#2F2DBF] px-7 text-[15px] font-semibold text-white transition hover:bg-[#2624a8]"
+                  >
+                    Get best price
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="mt-2 rounded-xl bg-slate-50 px-2.5 py-1.5">
+                  <div className="flex items-center gap-1.5 overflow-hidden">
+                    <span className="shrink-0 text-[12px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+                      {variant === "coworking_short_term" ? "Workspace" : "Seat Types"}
+                    </span>
+
+                    <div className="flex min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap">
                       {(variant === "coworking_short_term"
                         ? (space?.pricingSummary?.resourceTypes || []).map(
                           (item) => item?.label || item?.type
                         )
                         : seatTypeLabels
-                      )
-                        .slice(0, 4)
-                        .map((label, index) => (
-                          <React.Fragment key={`${label}-${index}`}>
-                            {index > 0 ? (
-                              <span className="shrink-0 text-slate-300">•</span>
-                            ) : null}
+                      ).length > 0 ? (
+                        <>
+                          {(variant === "coworking_short_term"
+                            ? (space?.pricingSummary?.resourceTypes || []).map(
+                              (item) => item?.label || item?.type
+                            )
+                            : seatTypeLabels
+                          )
+                            .slice(0, 4)
+                            .map((label, index) => (
+                              <React.Fragment key={`${label}-${index}`}>
+                                {index > 0 ? (
+                                  <span className="shrink-0 text-slate-300">•</span>
+                                ) : null}
 
-                            <span className="truncate text-[13px] font-medium text-slate-700">
-                              {label}
-                            </span>
-                          </React.Fragment>
-                        ))}
+                                <span className="truncate text-[13px] font-medium text-slate-700">
+                                  {label}
+                                </span>
+                              </React.Fragment>
+                            ))}
 
-                      {(variant === "coworking_short_term"
-                        ? (space?.pricingSummary?.resourceTypes || [])
-                        : seatTypeLabels
-                      ).length > 4 ? (
-                        <span className="shrink-0 text-[12px] font-semibold text-slate-500">
-                          +
                           {(variant === "coworking_short_term"
                             ? (space?.pricingSummary?.resourceTypes || [])
                             : seatTypeLabels
-                          ).length - 4}
+                          ).length > 4 ? (
+                            <span className="shrink-0 text-[12px] font-semibold text-slate-500">
+                              +
+                              {(variant === "coworking_short_term"
+                                ? (space?.pricingSummary?.resourceTypes || [])
+                                : seatTypeLabels
+                              ).length - 4}
+                            </span>
+                          ) : null}
+                        </>
+                      ) : (
+                        <span className="text-[13px] font-medium text-slate-500">
+                          Not available
                         </span>
-                      ) : null}
-                    </>
-                  ) : (
-                    <span className="text-[13px] font-medium text-slate-500">
-                      Not available
-                    </span>
-                  )}
+                      )}
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </div>
 
+                {filteredAmenities.length > 0 && (
+                  <div className="mt-3 flex flex-wrap items-center gap-2 overflow-hidden">
+                    {filteredAmenities.slice(0, visibleAmenityCount).map((amenity) => (
+                      <Chip
+                        key={amenity.key || amenity.label}
+                        className="border-slate-200 bg-white text-slate-700"
+                      >
+                        {amenity.label}
+                      </Chip>
+                    ))}
 
-            {filteredAmenities.length > 0 && (
-              <div className="mt-3 flex flex-wrap items-center gap-2 overflow-hidden">
-                {filteredAmenities.slice(0, visibleAmenityCount).map((amenity) => (
-                  <Chip
-                    key={amenity.key || amenity.label}
-                    className="border-slate-200 bg-white text-slate-700"
-                  >
-                    {amenity.label}
-                  </Chip>
-                ))}
-
-                {filteredAmenities.length > visibleAmenityCount && (
-                  <span className="text-xs font-semibold text-slate-500">
-                    +{filteredAmenities.length - visibleAmenityCount}
-                  </span>
+                    {filteredAmenities.length > visibleAmenityCount && (
+                      <span className="text-xs font-semibold text-slate-500">
+                        +{filteredAmenities.length - visibleAmenityCount}
+                      </span>
+                    )}
+                  </div>
                 )}
-              </div>
-            )}
 
-            <div className="mt-auto flex flex-col justify-between gap-4 pt-4 sm:flex-row sm:items-end sm:pt-5">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">
-                    {priceData.label}
-                  </p>
+                <div className="mt-auto flex flex-col justify-between gap-4 pt-4 sm:flex-row sm:items-end sm:pt-5">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">
+                        {priceData.label}
+                      </p>
 
-                  {space?.priceBreakup?.isNegotiable && (
-                    <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
-                      Negotiable
+                      {space?.priceBreakup?.isNegotiable && (
+                        <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
+                          Negotiable
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="mt-1 flex items-baseline gap-1">
+                      <span className="text-[22px] font-semibold leading-none text-slate-900 sm:text-[24px]">
+                        {formatCurrency(priceData.amount, priceData.currency || "INR")}
+                      </span>
+                      <span className="text-sm font-medium text-slate-400">{priceData.unit}</span>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleOpenDetails}
+                    className="w-full rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-lg transition hover:from-indigo-700 hover:to-blue-700 active:scale-95 sm:w-auto"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      {ctaLabel || "Get Best Price"}
+                      <MoveRight className="h-4 w-4" />
                     </span>
-                  )}
+                  </button>
                 </div>
-
-                <div className="mt-1 flex items-baseline gap-1">
-                  <span className="text-[22px] font-semibold leading-none text-slate-900 sm:text-[24px]">
-                    {formatCurrency(priceData.amount, priceData.currency || "INR")}
-                  </span>
-                  <span className="text-sm font-medium text-slate-400">{priceData.unit}</span>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleOpenDetails}
-                className="w-full rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-lg transition hover:from-indigo-700 hover:to-blue-700 active:scale-95 sm:w-auto"
-              >
-                <span className="inline-flex items-center gap-2">
-                  {ctaLabel || "Get Best Price"}
-                  <MoveRight className="h-4 w-4" />
-                </span>
-              </button>
-            </div>
+              </>
+            )}
           </>
         )}
       </div>

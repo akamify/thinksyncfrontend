@@ -17,6 +17,8 @@ export const AuthProvider = ({ children }) => {
     accountType: null,
     isEmployee: false,
     isCompanyAdmin: false,
+    isAdmin: false,
+    isPendingAdmin: false,
     status: null,
     customRoles: [],
     user: null,
@@ -34,6 +36,8 @@ export const AuthProvider = ({ children }) => {
             accountType: null,
             isEmployee: false,
             isCompanyAdmin: false,
+            isAdmin: false,
+            isPendingAdmin: false,
             status: null,
             customRoles: [],
             user: null,
@@ -48,14 +52,22 @@ export const AuthProvider = ({ children }) => {
 
         const u = userRes?.user || userRes;
         const accountType = kycRes?.accountType || null;
+        const roleValue = kycRes?.role || null;
+
+        // Determine role flags
+        const isAdmin = roleValue === "admin" || roleValue === "super_admin";
+        const isPendingAdmin = roleValue === "pending_admin";
+        const hasCustomRoles = kycRes?.customRoles?.length > 0;
 
         setAuth({
           loading: false,
-          role: kycRes?.role || null,
+          role: roleValue,
           accountType,
           isEmployee: accountType === "employee" || kycRes?.isEmployee === true,
           isCompanyAdmin:
             accountType === "company_admin" || kycRes?.isCompanyAdmin === true,
+          isAdmin: isAdmin || hasCustomRoles,
+          isPendingAdmin,
           status: kycRes?.status || null,
           customRoles: kycRes?.customRoles || [],
           user: {
@@ -66,12 +78,15 @@ export const AuthProvider = ({ children }) => {
           },
         });
       } catch (err) {
+        console.error("Auth init error:", err);
         setAuth({
           loading: false,
           role: null,
           accountType: null,
           isEmployee: false,
           isCompanyAdmin: false,
+          isAdmin: false,
+          isPendingAdmin: false,
           status: null,
           customRoles: [],
           user: null,
@@ -91,13 +106,20 @@ export const AuthProvider = ({ children }) => {
     customRoles = [],
     user = null,
   }) => {
+    const normalizedRole = role ? String(role).toLowerCase() : null;
+    const isAdmin = normalizedRole === "admin" || normalizedRole === "super_admin";
+    const isPendingAdmin = normalizedRole === "pending_admin";
+    const hasCustomRoles = customRoles?.length > 0;
+
     setAuth((prev) => ({
       ...prev,
       loading: false,
-      role: role ? String(role).toLowerCase() : null,
+      role: normalizedRole,
       accountType: accountType || null,
       isEmployee: Boolean(isEmployee),
       isCompanyAdmin: Boolean(isCompanyAdmin),
+      isAdmin: isAdmin || hasCustomRoles,
+      isPendingAdmin,
       status: status || null,
       customRoles,
       user,
@@ -122,6 +144,8 @@ export const AuthProvider = ({ children }) => {
       accountType: null,
       isEmployee: false,
       isCompanyAdmin: false,
+      isAdmin: false,
+      isPendingAdmin: false,
       status: null,
       customRoles: [],
       user: null,

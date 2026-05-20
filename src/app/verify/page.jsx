@@ -2,42 +2,41 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { verifyAdminOtp, setAccessToken, getAdminProfile, clearAccessToken } from "../../lib/api";
+import { verifyAdminOtp, setAccessToken } from "../../lib/api";
 
 export default function AdminVerifyOtp() {
   const router = useRouter();
-  const [identifierFromUrl, setIdentifierFromUrl] = useState("");
 
-  const [identifier, setIdentifier] = useState(identifierFromUrl || "");
+  const [identifier, setIdentifier] = useState("");
   const [otp, setOtp] = useState("");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
-
-  // IMPORTANT: clear any old token on mount so an existing admin session doesn't
-  // interfere with the fresh OTP/login flow.
-  useEffect(() => {
-    clearAccessToken();
-  }, []); 
+  const [error, setError] = useState("");
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
 
     const params = new URLSearchParams(window.location.search);
-    setIdentifierFromUrl(params.get("identifier") || "");
-  }, []);
+    const id = params.get("identifier")?.trim() || "";
+    const intent = params.get("intent") || "admin";
 
-  // Ensure identifier is present — otherwise send back to login.
-  useEffect(() => {
-    if (!identifierFromUrl) {
+    if (!id) {
       router.replace("/admin-login");
-    } else {
-      setIdentifier(identifierFromUrl);
+      return;
     }
-  }, [identifierFromUrl, router]);
+
+    if (intent !== "admin") {
+      router.replace("/admin-login");
+      return;
+    }
+
+    setIdentifier(id);
+    setReady(true);
+  }, [router]);
 
   const handleVerify = async (e) => {
     e.preventDefault();
-    setError(null);
+    setError("");
 
     if (!identifier || !otp.trim()) {
       setError("Please enter the OTP.");
@@ -46,44 +45,26 @@ export default function AdminVerifyOtp() {
 
     setLoading(true);
     try {
-      const res = await verifyAdminOtp(identifier, otp.trim());
+      const res = await verifyAdminOtp(identifier, otp.trim(), "admin");
       const accessToken = res?.accessToken ?? res?.token;
-      const user = res?.user ?? res;
 
-      if (!accessToken) throw new Error("No access token received.");
+      if (!accessToken) {
+        throw new Error("No access token received.");
+      }
 
       setAccessToken(accessToken);
 
-      // Allow login if has admin access (primary role OR custom role)
-      const hasAdminAccess =
-        ["admin", "super_admin", "pending_admin"].includes(user.role) ||
-        (user.customRoles && user.customRoles.length > 0);
-
-      if (!hasAdminAccess) {
-        setError("This account does not have admin access.");
-        setLoading(false);
-        return;
-      }
-
-      // Get profile only if needed
-      const profile = await getAdminProfile();
-
-      // KYC check ONLY for owner-level pending_admin (adjust based on your roles)
-      const isOwnerLevel = user.role === "pending_admin";
-      const kycApproved = profile?.kyc?.status === "approved";
-
-      if (isOwnerLevel && !kycApproved) {
-        router.push("/kyc");
-      } else {
-        // final success — go to admin dashboard
-        router.push("http://localhost:3000/admin");
-      }
+      // Keep verify page simple: verify only, then go to admin.
+      // KYC / role routing should happen in admin guard/layout.
+      router.replace("/admin");
     } catch (err) {
-      setError(err?.message || "OTP is invalid or expired.");
+      setError(err?.response?.data?.message || err?.message || "OTP is invalid or expired.");
     } finally {
       setLoading(false);
     }
   };
+
+  if (!ready) return null;
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
@@ -96,10 +77,8 @@ export default function AdminVerifyOtp() {
             <input
               type="text"
               value={identifier}
-              disabled={!!identifierFromUrl}
-              onChange={(e) => setIdentifier(e.target.value)}
+              disabled
               className="w-full px-4 py-3 border border-gray-300 rounded-lg bg-gray-100"
-              aria-label="Identifier"
             />
           </div>
 
@@ -126,8 +105,6 @@ export default function AdminVerifyOtp() {
             {loading ? "Verifying..." : "Verify & Login"}
           </button>
         </form>
-
-        <p className="mt-6 text-center text-sm text-gray-500">Didn't receive the OTP? Go back to the login page and request again.</p>
       </div>
     </div>
   );

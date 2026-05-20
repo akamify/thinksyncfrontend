@@ -24,16 +24,17 @@ export default function UserVerifyOtp() {
     if (typeof window === "undefined") return;
 
     const params = new URLSearchParams(window.location.search);
-    setIdentifierFromUrl(params.get("identifier") || "");
-  }, []);
+    const identifier = params.get("identifier");
 
-  useEffect(() => {
-    if (!identifierFromUrl) {
+    if (!identifier) {
       router.replace("/login");
       return;
     }
-    setIdentifier(identifierFromUrl);
-  }, [identifierFromUrl, router]);
+
+    setIdentifierFromUrl(identifier);
+    setIdentifier(identifier);
+  }, [router]);
+
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -72,10 +73,24 @@ export default function UserVerifyOtp() {
       setAccessToken(accessToken);
 
       const role = String(user?.role || "user").toLowerCase();
+      const customRoles = user?.customRoles || [];
+      const hasCustomRoles = customRoles.length > 0;
 
+      // Check if this is an admin account
+      const isAdminUser = role === "admin" || role === "super_admin" || hasCustomRoles;
+      
+      if (isAdminUser) {
+        // Admin should use /admin-verify flow, not user flow
+        // Redirect to admin dashboard
+        window.location.href = "http://localhost:3000/admin";
+        return;
+      }
+
+      // Set auth data for regular user or pending_admin
       setAuthData({
         role,
         status: user?.status || "verified",
+        customRoles,
         user: {
           _id: user?._id,
           username: user?.username,
@@ -84,11 +99,12 @@ export default function UserVerifyOtp() {
         },
       });
 
+      // Route based on user type
       if (role === "pending_admin") {
+        // Pending admin needs KYC verification
         router.replace("/kyc");
-      } else if (role === "admin") {
-        router.replace("http://localhost:3000/admin/");
       } else {
+        // Regular user - go to home
         router.replace("/");
       }
     } catch (err) {

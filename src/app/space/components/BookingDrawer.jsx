@@ -11,19 +11,27 @@ export default function BookingDrawer({
   desktopWidth = 420,
   closable = true,
 }) {
-  const isSponsored = title === "Sponsored";
-  const showClose = closable && !isSponsored;
-
+  // subtitle for desktop
   const getDesktopSubtitle = () => {
     if (title === "Offers") return "Best deals for this space";
     return null;
   };
 
+  // mobile drawer height
   const getMobileHeight = () => {
     if (title === "Offers") return "52dvh";
     return "84dvh";
   };
 
+  // content scroll height
+  const getContentHeight = () => {
+    if (title === "Offers") return "h-[calc(52dvh-72px)]";
+    return "h-[calc(84dvh-72px)]";
+  };
+
+  // =========================
+  // DESKTOP DRAWER
+  // =========================
   if (variant === "desktop") {
     return (
       <div
@@ -36,15 +44,21 @@ export default function BookingDrawer({
         aria-hidden={!open}
       >
         <div className="flex h-full flex-col overflow-hidden rounded-l-[28px] border border-slate-100 bg-white">
+          {/* Header */}
           <div className="flex items-center justify-between border-b border-orange-100 bg-white px-4 py-3">
             <div>
-              <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
+              <h2 className="text-lg font-semibold text-slate-900">
+                {title}
+              </h2>
+
               {getDesktopSubtitle() && (
-                <p className="text-xs text-slate-500">{getDesktopSubtitle()}</p>
+                <p className="text-xs text-slate-500">
+                  {getDesktopSubtitle()}
+                </p>
               )}
             </div>
 
-            {showClose && (
+            {closable && (
               <button
                 type="button"
                 onClick={onClose}
@@ -56,43 +70,50 @@ export default function BookingDrawer({
             )}
           </div>
 
-          <div className="flex-1 overflow-y-auto px-4 py-4">{children}</div>
+          {/* Content */}
+          <div className="flex-1 overflow-y-auto px-4 py-4">
+            {children}
+          </div>
         </div>
       </div>
     );
   }
 
+  // =========================
+  // MOBILE DRAWER
+  // =========================
   if (!open) return null;
 
   return (
     <>
+      {/* Backdrop */}
       <div
         className="fixed inset-0 z-40 bg-black/35 backdrop-blur-[2px]"
-        onClick={showClose ? onClose : undefined}
+        onClick={closable ? onClose : undefined}
       />
 
+      {/* Drawer */}
       <div
-        className="fixed inset-x-0 bottom-0 z-50 w-full overflow-hidden rounded-t-[28px] bg-white shadow-[0_-24px_70px_rgba(15,23,42,0.18)] sm:rounded-t-[28px]"
+        className="fixed inset-x-0 bottom-0 z-50 w-full overflow-hidden rounded-t-[28px] bg-white shadow-[0_-24px_70px_rgba(15,23,42,0.18)]"
         style={{
           height: getMobileHeight(),
         }}
       >
+        {/* Header */}
         <div className="flex items-center justify-between border-b border-orange-100 bg-white px-4 py-4">
           <div>
             <h2 className="text-base font-semibold text-slate-900 sm:text-lg">
               {title}
             </h2>
+
             {title === "Offers" && (
-              <p className="text-[11px] text-slate-500">Tap a deal to continue</p>
-            )}
-            {title === "Sponsored" && (
               <p className="text-[11px] text-slate-500">
-                Promoted features and upgrades
+                Tap a deal to continue
               </p>
             )}
           </div>
 
-          {showClose && (
+          {closable && (
             <button
               type="button"
               onClick={onClose}
@@ -104,15 +125,8 @@ export default function BookingDrawer({
           )}
         </div>
 
-        <div
-          className={`oxverflow-y-auto py-4 ${
-            title === "Offers"
-              ? "h-[calc(52dvh-72px)]"
-              : title === "Sponsored"
-              ? "h-[calc(44dvh-72px)]"
-              : "h-[calc(84dvh-72px)]"
-          }`}
-        >
+        {/* Content */}
+        <div className={`overflow-y-auto py-4 ${getContentHeight()}`}>
           {children}
         </div>
       </div>

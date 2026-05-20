@@ -178,12 +178,28 @@ export default function BookingCard({
     (item, planKey) => {
       if (!item) return 0;
 
-      if (String(item.type || '').toLowerCase() === 'food') {
-        return Number(item.unitPrice || 0);
+      const source = String(item?.source || "").toLowerCase();
+      const itemType = String(item?.type || "").toLowerCase();
+
+      // addons + shop items direct pricing
+      if (
+        source === "addon" ||
+        itemType === "shop" ||
+        itemType === "food"
+      ) {
+        return Number(
+          item?.unitPrice ||
+          item?.price ||
+          item?.meta?.price ||
+          0
+        );
       }
 
       const p = getItemPricing(item);
-      if (planKey in p) return Number(p[planKey] || 0);
+
+      if (planKey in p) {
+        return Number(p[planKey] || 0);
+      }
 
       return Number(item?.unitPrice || 0);
     },
@@ -193,10 +209,10 @@ export default function BookingCard({
   const currentPlanKey = useMemo(() => {
     return normalizePlan(
       selection?.bookingType ||
-        baseItem?.meta?.selectedPlan ||
-        baseItem?.meta?.type ||
-        baseItem?.type ||
-        selectedPlan
+      baseItem?.meta?.selectedPlan ||
+      baseItem?.meta?.type ||
+      baseItem?.type ||
+      selectedPlan
     );
   }, [
     baseItem?.meta?.selectedPlan,
@@ -268,32 +284,41 @@ export default function BookingCard({
     if (isPlanBooking) return [];
 
     return (Array.isArray(cart) ? cart : []).filter((c) => {
-      if (c.source !== 'resource') return false;
-      if (baseKey && getItemKey(c) === baseKey) return false;
+      const source = String(c?.source || "").toLowerCase();
+
+      // allow resource addons + shop addons
+      const isAddon =
+        source === "resource" ||
+        source === "addon";
+
+      if (!isAddon) return false;
+
+      // prevent duplicate base item
+      if (baseKey && getItemKey(c) === baseKey) {
+        return false;
+      }
+
       return true;
     });
   }, [cart, baseKey, isPlanBooking]);
 
+
   const selectionChargeLines = useMemo(() => {
+    // nothing selected initially
+    if (!baseItem || !selection?.canBook) {
+      return [];
+    }
+
+    // actual selected booking lines
     if (
-      selection?.canBook &&
       Array.isArray(selection?.chargeLines) &&
       selection.chargeLines.length > 0
     ) {
       return selection.chargeLines;
     }
 
-    if (!currentPlanKey) return [];
-
-    return [
-      {
-        planType: currentPlanKey,
-        units: 1,
-        label: getPlanQuantityLabel(currentPlanKey, 1),
-      },
-    ];
-  }, [currentPlanKey, selection?.canBook, selection?.chargeLines]);
-
+    return [];
+  }, [baseItem, selection?.canBook, selection?.chargeLines]);
   const selectionBreakdown = useMemo(
     () => buildSelectionBreakdown(selectionChargeLines, activePrimaryPricing),
     [activePrimaryPricing, selectionChargeLines]
@@ -303,9 +328,23 @@ export default function BookingCard({
     (item) => {
       if (!item) return { lines: [], subtotal: 0, gstAmount: 0, total: 0 };
 
-      if (String(item.type || '').toLowerCase() === 'food') {
+      const source = String(item?.source || "").toLowerCase();
+      const itemType = String(item?.type || "").toLowerCase();
+
+      if (
+        source === "addon" ||
+        itemType === "shop" ||
+        itemType === "food"
+      ) {
         const qty = Math.max(1, Number(item.qty || 1));
-        const subtotal = Math.round(Number(item.unitPrice || 0) * qty);
+        const itemPrice = Number(
+          item?.unitPrice ||
+          item?.price ||
+          item?.meta?.price ||
+          0
+        );
+
+        const subtotal = Math.round(itemPrice * qty);
         const gstAmount = Math.round(subtotal * GST_RATE);
 
         return {
@@ -441,12 +480,12 @@ export default function BookingCard({
       selection?.bookingSegments?.length > 0
         ? selection.bookingSegments
         : slotSegments
-            .filter((slot) => slot.start && slot.end)
-            .map((slot) => ({
-              startDateTime: slot.start,
-              endDateTime: slot.end,
-              planType: 'hourly',
-            }));
+          .filter((slot) => slot.start && slot.end)
+          .map((slot) => ({
+            startDateTime: slot.start,
+            endDateTime: slot.end,
+            planType: 'hourly',
+          }));
 
     const selectedDates = (selection?.selectedDates || []).map((date) => new Date(date).toISOString());
 
@@ -507,7 +546,7 @@ export default function BookingCard({
       setLocalError(
         isRangeMode
           ? 'Please select one or more valid dates first.'
-          : 'Please select valid slots first.'
+          : 'Please select valid time slots first.'
       );
       return;
     }
@@ -526,7 +565,7 @@ export default function BookingCard({
       setLocalError(
         isRangeMode
           ? 'Please select one or more valid dates first.'
-          : 'Please select valid slots first.'
+          : 'Please select valid time slots first.'
       );
       return;
     }
@@ -589,10 +628,10 @@ export default function BookingCard({
 
   const bookingDateLabel = selection?.selectedDate
     ? new Intl.DateTimeFormat('en-IN', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-      }).format(new Date(selection.selectedDate))
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    }).format(new Date(selection.selectedDate))
     : selection?.selectedDateRangeLabel || 'No date selected';
 
   const bookingSlotLabel =
@@ -736,70 +775,114 @@ export default function BookingCard({
           </div>
         </div>
 
-        <div className="mt-3 flex items-baseline gap-1.5">
-          <span className="text-3xl font-extrabold tracking-tight text-slate-900">
-            ₹{formatMoney(primaryUnitPrice)}
-          </span>
-          <span className="text-base font-semibold text-slate-500">/ {currentPlan.unit}</span>
-        </div>
+        {baseItem ? (
+          <>
+            <div className="mt-3 flex items-baseline gap-1.5">
+              <span className="text-3xl font-extrabold tracking-tight text-slate-900">
+                ₹{formatMoney(primaryUnitPrice)}
+              </span>
 
-        <p className="mt-1 text-xs font-semibold uppercase tracking-wider text-orange-600">
-          + 18% GST Applicable
-        </p>
+              <span className="text-base font-semibold text-slate-500">
+                / {currentPlan.unit}
+              </span>
+            </div>
+
+
+          </>
+        ) : (
+          <div className="mt-5 rounded-2xl border border-dashed border-orange-200 bg-white px-5 py-8 text-center">
+            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-orange-50">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                className="h-7 w-7 text-orange-500"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M8 7V3m8 4V3m-9 8h10m-11 9h12a2 2 0 002-2V7a2 2 0 00-2-2H6a2 2 0 00-2 2v11a2 2 0 002 2z"
+                />
+              </svg>
+            </div>
+
+            <h4 className="text-base font-bold text-slate-900">
+              Select a workspace to continue
+            </h4>
+
+            <p className="mt-2 text-sm leading-6 text-slate-500">
+              Choose a desk, cabin, or meeting room to
+              view pricing, availability, and booking options.
+            </p>
+
+            <div className="mt-5 inline-flex items-center rounded-full bg-orange-50 px-4 py-2 text-xs font-semibold text-orange-700">
+              Pick a resource from the list below
+            </div>
+          </div>
+
+
+        )}
+
+
       </div>
 
-      <div className="mb-6">
-        <label className="mb-3 block text-sm font-bold text-slate-800">Select Duration</label>
+      {baseItem && (
+        <div className="mb-6">
+          <label className="mb-3 block text-sm font-bold text-slate-800">Select Duration</label>
 
-        {!isPlanBooking && (
-          <div className="flex w-full rounded-xl bg-slate-100 p-1 shadow-inner">
-            {showPlanButtons.map((planKey) => {
-              if (!activePrimaryPricing.show[planKey]) return null;
+          {!isPlanBooking && (
+            <div className="flex w-full rounded-xl bg-slate-100 p-1 shadow-inner">
+              {showPlanButtons.map((planKey) => {
+                if (!activePrimaryPricing.show[planKey]) return null;
 
-              const label = planKey.charAt(0).toUpperCase() + planKey.slice(1);
-              const active = currentPlanKey === planKey;
+                const label = planKey.charAt(0).toUpperCase() + planKey.slice(1);
+                const active = currentPlanKey === planKey;
 
-              return (
-                <button
-                  key={planKey}
-                  type="button"
-                  onClick={() => handleSelectDuration(planKey)}
-                  className={`flex-1 rounded-lg py-2 text-sm font-semibold transition-all duration-200 ease-in-out ${
-                    active
+                return (
+                  <button
+                    key={planKey}
+                    type="button"
+                    onClick={() => handleSelectDuration(planKey)}
+                    className={`flex-1 rounded-lg py-2 text-sm font-semibold transition-all duration-200 ease-in-out ${active
                       ? 'bg-white text-orange-600 shadow-sm ring-1 ring-black/5'
                       : 'text-slate-500 hover:bg-slate-200/50 hover:text-slate-700'
-                  }`}
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </div>
+                      }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
-      <div className="mb-6 rounded-2xl border border-slate-100 bg-slate-50 p-5">
-        <div className="space-y-3">
-          <div className="flex justify-between text-sm">
-            <span className="font-medium text-slate-500">Subtotal</span>
-            <span className="font-bold text-slate-700">₹{formatMoney(subtotal)}</span>
+      {baseItem && (
+        <div className="mb-6 rounded-2xl border border-slate-100 bg-slate-50 p-5">
+          <div className="space-y-3">
+            <div className="flex justify-between text-sm">
+              <span className="font-medium text-slate-500">Subtotal</span>
+              <span className="font-bold text-slate-700">₹{formatMoney(subtotal)}</span>
+            </div>
+
+            <div className="flex justify-between text-sm">
+              <span className="font-medium text-slate-500">GST (18%)</span>
+              <span className="font-bold text-slate-700">₹{formatMoney(gstAmount)}</span>
+            </div>
           </div>
 
-          <div className="flex justify-between text-sm">
-            <span className="font-medium text-slate-500">GST (18%)</span>
-            <span className="font-bold text-slate-700">₹{formatMoney(gstAmount)}</span>
+          <div className="my-4 border-t border-dashed border-slate-300" />
+
+          <div className="flex items-center justify-between">
+            <span className="text-base font-extrabold text-slate-900">Total Payable</span>
+            <span className="text-xl font-extrabold text-orange-600">
+              ₹{formatMoney(total)}
+            </span>
           </div>
         </div>
-
-        <div className="my-4 border-t border-dashed border-slate-300" />
-
-        <div className="flex items-center justify-between">
-          <span className="text-base font-extrabold text-slate-900">Total Payable</span>
-          <span className="text-xl font-extrabold text-orange-600">
-            ₹{formatMoney(total)}
-          </span>
-        </div>
-      </div>
+      )}
 
       {localError && (
         <div className="mb-5 flex items-center gap-2 rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm font-semibold text-red-600">
@@ -819,117 +902,154 @@ export default function BookingCard({
         </div>
       )}
 
-      <div className="mt-auto flex flex-col gap-3">
-        <button
-          onClick={handleBookNow}
-          className="w-full rounded-xl bg-gradient-to-r from-orange-500 to-orange-600 py-3.5 text-base font-bold text-white shadow-[0_4px_14px_0_rgba(249,115,22,0.39)] transition-all hover:from-orange-600 hover:to-orange-700 hover:shadow-[0_6px_20px_rgba(249,115,22,0.23)] active:scale-[0.98]"
-          type="button"
-        >
-          Book Now
-        </button>
+      {baseItem && (
+        <div className="mt-auto flex flex-col gap-3">
+          <button
+            onClick={handleBookNow}
+            className="w-full rounded-xl bg-gradient-to-r from-orange-500 to-orange-600 py-3.5 text-base font-bold text-white shadow-[0_4px_14px_0_rgba(249,115,22,0.39)] transition-all hover:from-orange-600 hover:to-orange-700 hover:shadow-[0_6px_20px_rgba(249,115,22,0.23)] active:scale-[0.98]"
+            type="button"
+          >
+            Book Now
+          </button>
 
-        <button
-          onClick={handleAddToCart}
-          className="w-full rounded-xl border-2 border-slate-200 bg-transparent py-3 text-base font-bold text-slate-700 transition-all hover:border-slate-300 hover:bg-slate-50 active:scale-[0.98]"
-          type="button"
-        >
-          Add to Cart
-        </button>
-      </div>
-
-      <div className="mt-6 space-y-3 rounded-2xl border border-slate-100 bg-white p-4">
-        <div className="flex items-center justify-between gap-3 text-sm">
-          <span className="font-medium text-slate-500">Date</span>
-          <span className="max-w-[180px] truncate text-right font-bold text-slate-900">
-            {bookingDateLabel}
-          </span>
+          <button
+            onClick={handleAddToCart}
+            className="w-full rounded-xl border-2 border-slate-200 bg-transparent py-3 text-base font-bold text-slate-700 transition-all hover:border-slate-300 hover:bg-slate-50 active:scale-[0.98]"
+            type="button"
+          >
+            Add to Cart
+          </button>
         </div>
+      )}
 
-        <div className="flex items-center justify-between gap-3 text-sm">
-          <span className="font-medium text-slate-500">Slot</span>
-          <span className="max-w-[180px] truncate text-right font-bold text-slate-900">
-            {bookingSlotLabel}
-          </span>
-        </div>
-
-        <div className="flex items-center justify-between gap-3 text-sm">
-          <span className="font-medium text-slate-500">Selected</span>
-          <span className="max-w-[180px] truncate text-right font-bold text-slate-900">
-            {selectedCountLabel}
-          </span>
-        </div>
-
-        {selection?.summaryLabel ? (
-          <div className="rounded-xl bg-slate-50 px-3 py-2 text-xs font-medium text-slate-600">
-            {selection.summaryLabel}
+      {baseItem && selection?.canBook && (
+        <div className="mt-6 space-y-3 rounded-2xl border border-slate-100 bg-white p-4">
+          <div className="flex items-center justify-between gap-3 text-sm">
+            <span className="font-medium text-slate-500">Date</span>
+            <span className="max-w-[180px] truncate text-right font-bold text-slate-900">
+              {bookingDateLabel}
+            </span>
           </div>
-        ) : null}
 
-        {selection?.bookingType === 'mixed' ? (
-          <div className="rounded-xl border border-orange-100 bg-orange-50 px-3 py-2 text-xs font-semibold text-orange-700">
-            Mixed pricing applied automatically.
+          <div className="flex items-center justify-between gap-3 text-sm">
+            <span className="font-medium text-slate-500">Slot</span>
+            <span className="max-w-[180px] truncate text-right font-bold text-slate-900">
+              {bookingSlotLabel}
+            </span>
           </div>
-        ) : null}
 
-        <div className="pt-2">
-          <div className="mb-2 text-sm font-semibold text-slate-900">Price breakdown</div>
+          <div className="flex items-center justify-between gap-3 text-sm">
+            <span className="font-medium text-slate-500">Selected</span>
+            <span className="max-w-[180px] truncate text-right font-bold text-slate-900">
+              {selectedCountLabel}
+            </span>
+          </div>
 
-          <div className="space-y-2">
-            {selectionBreakdown.lines.length > 0 ? (
-              selectionBreakdown.lines.map((line, index) => {
-                const planKey = normalizePlan(line.planType);
-                const unitLabel = getDisplayUnitLabel(planKey);
-                const lineLabel = line.label || getPlanQuantityLabel(planKey, line.units);
-                const lineAmount = Number(line.total || 0);
-                const unitPrice = Number(line.unitPrice || 0);
+          {selection?.summaryLabel ? (
+            <div className="rounded-xl bg-slate-50 px-3 py-2 text-xs font-medium text-slate-600">
+              {selection.summaryLabel}
+            </div>
+          ) : null}
 
-                return (
-                  <div
-                    key={`${planKey}-${index}`}
-                    className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-3"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="text-sm font-semibold text-slate-900">{lineLabel}</div>
-                        <div className="mt-0.5 text-xs text-slate-500">
-                          ₹{formatMoney(unitPrice)} × {line.units} {unitLabel}
+          {selection?.bookingType === 'mixed' ? (
+            <div className="rounded-xl border border-orange-100 bg-orange-50 px-3 py-2 text-xs font-semibold text-orange-700">
+              Mixed pricing applied automatically.
+            </div>
+          ) : null}
+
+          <div className="pt-2">
+            <div className="mb-2 text-sm font-semibold text-slate-900">Price breakdown</div>
+
+            <div className="space-y-2">
+
+              {visibleItems.length > 0 ? (
+                visibleItems.map((item, itemIndex) => {
+                  const breakdownLines = item?.breakdown?.lines || [];
+
+                  return (
+                    <div
+                      key={`${item.id}-${itemIndex}`}
+                      className="rounded-2xl border border-slate-100 bg-slate-50 p-3"
+                    >
+                      <div className="mb-3 flex items-center justify-between gap-3">
+                        <div>
+                          <p className="text-sm font-bold text-slate-900">
+                            {item.name}
+                          </p>
+
+                          <p className="text-xs uppercase tracking-wide text-slate-500">
+                            {humanizeLabel(item.type)}
+                          </p>
+                        </div>
+
+                        <div className="text-sm font-bold text-orange-600">
+                          ₹{formatMoney(item.breakdown?.total || 0)}
                         </div>
                       </div>
 
-                      <div className="text-sm font-bold text-slate-900">
-                        ₹{formatMoney(lineAmount)}
+                      <div className="space-y-2">
+                        {breakdownLines.map((line, lineIndex) => {
+                          const planKey = normalizePlan(line.planType);
+                          const unitLabel = getDisplayUnitLabel(planKey);
+
+                          return (
+                            <div
+                              key={`${line.planType}-${lineIndex}`}
+                              className="flex items-start justify-between gap-3 rounded-xl bg-white px-3 py-2"
+                            >
+                              <div>
+                                <div className="text-sm font-semibold text-slate-800">
+                                  {line.label}
+                                </div>
+
+                                <div className="text-xs text-slate-500">
+                                  ₹{formatMoney(line.unitPrice)} × {line.units} {unitLabel}
+                                </div>
+                              </div>
+
+                              <div className="text-sm font-bold text-slate-900">
+                                ₹{formatMoney(line.total)}
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
-                  </div>
-                );
-              })
-            ) : (
-              <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-3 py-4 text-sm text-slate-500">
-                No booking charges selected yet.
-              </div>
-            )}
+                  );
+                })
+              ) : (
+
+                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-3 py-4 text-sm text-slate-500">
+                  No booking charges selected yet.
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="border-t border-slate-200 pt-3">
+            <div className="flex items-center justify-between text-sm">
+              <span className="font-medium text-slate-500">Subtotal</span>
+              <span className="font-bold text-slate-900">
+                ₹{formatMoney(subtotal)}
+              </span>
+            </div>
+
+            <div className="mt-2 flex items-center justify-between text-sm">
+              <span className="font-medium text-slate-500">GST (18%)</span>
+              <span className="font-bold text-slate-900">
+                ₹{formatMoney(gstAmount)}
+              </span>
+            </div>
+
+            <div className="mt-3 flex items-center justify-between border-t border-dashed border-slate-200 pt-3">
+              <span className="text-base font-extrabold text-slate-900">Total</span>
+              <span className="text-xl font-extrabold text-orange-600">
+                ₹{formatMoney(total)}
+              </span>
+            </div>
           </div>
         </div>
-
-        <div className="border-t border-slate-200 pt-3">
-          <div className="flex items-center justify-between text-sm">
-            <span className="font-medium text-slate-500">Subtotal</span>
-            <span className="font-bold text-slate-900">₹{formatMoney(selectionBreakdown.subtotal)}</span>
-          </div>
-
-          <div className="mt-2 flex items-center justify-between text-sm">
-            <span className="font-medium text-slate-500">GST (18%)</span>
-            <span className="font-bold text-slate-900">₹{formatMoney(selectionBreakdown.gstAmount)}</span>
-          </div>
-
-          <div className="mt-3 flex items-center justify-between border-t border-dashed border-slate-200 pt-3">
-            <span className="text-base font-extrabold text-slate-900">Total</span>
-            <span className="text-xl font-extrabold text-orange-600">
-              ₹{formatMoney(selectionBreakdown.total)}
-            </span>
-          </div>
-        </div>
-      </div>
+      )}
     </div>
   );
 }
