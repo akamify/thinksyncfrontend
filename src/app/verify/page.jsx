@@ -15,7 +15,7 @@ export default function AdminVerifyOtp() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-
+ 
     const params = new URLSearchParams(window.location.search);
     const id = params.get("identifier")?.trim() || "";
     const intent = params.get("intent") || "admin";

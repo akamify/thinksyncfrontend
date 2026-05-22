@@ -4,8 +4,8 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import Icon from "@/components/ui/AppIcon";
-import { getUserProfile } from "@/lib/api";
+import Icon from "../../../components/ui/AppIcon";
+import { getUserProfile } from "../../../lib/api";
 import VerifyModal from "./components/VerifyModal"; // adjust path if needed
 
 export default function ProfilePage() {
@@ -107,7 +107,7 @@ export default function ProfilePage() {
         <div className="flex items-center justify-between mb-6">
           <h1 className="text-2xl font-bold">My Profile</h1>
           <div className="flex items-center gap-3">
-            <Link href="/profile/edit" className="px-4 py-2 border rounded-md hover:shadow-sm">Edit Profile</Link>
+            <Link href="/dashboard/profile/edit" className="px-4 py-2 border rounded-md hover:shadow-sm">Edit Profile</Link>
             <Link href="/logout" className="px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700">Logout</Link>
           </div>
         </div>

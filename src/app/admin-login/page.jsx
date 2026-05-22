@@ -16,7 +16,6 @@ function normalizeIdentifier(value) {
   if (trimmed.includes('@')) {
     return trimmed.toLowerCase();
   }
-
   // Keep only digits and leading plus for phone numbers
   return trimmed.replace(/(?!^\+)[^\d]/g, '');
 }

@@ -2,7 +2,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
-import { sendProfileOtp, confirmProfileOtp } from "@/lib/api"; // adjust path
+import { sendProfileOtp, confirmProfileOtp } from "../../../../lib/api"; // adjust path
 
 export default function VerifyModal({
   open,

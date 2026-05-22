@@ -94,7 +94,7 @@ const Header = () => {
 
   const getAccountLabel = () => {
     if (!isLoggedIn) return "Login";
-    if (isAdmin) return "Admin";
+    if (isAdmin) return "User Panel";
     return "Dashboard";
   };
 
@@ -124,7 +124,7 @@ const Header = () => {
           <DropdownItem href="/listings-grid" icon="BuildingOfficeIcon" label="Browse Spaces" />
           <DropdownItem href="/book-space" icon="CalendarDaysIcon" label="Book a Visit" />
           <DropdownItem href="/admin-registration" icon="BuildingOfficeIcon" label="List Space" />
-        </div>
+        </div>  
       );
     }
 
@@ -143,10 +143,10 @@ const Header = () => {
     if (isAdmin) {
       return (
         <div className="grid gap-1">
-          <DropdownItem href="http://localhost:3000/admin/" icon="Cog8ToothIcon" label="Admin Panel" />
-          <DropdownItem href="/our-spaces" icon="BuildingOfficeIcon" label="Manage Spaces" />
+          <DropdownItem href="/dashboard" icon="Cog8ToothIcon" label="User Dashboard" />
+          <DropdownItem href="/dashboard/profile" icon="BuildingOfficeIcon" label="Profile" />
+          <DropdownItem href="/dashboard/booking" icon="BuildingOfficeIcon" label="Booking" />
           <div className="h-px bg-gray-100 dark:bg-white/5 my-1" />
-          <DropdownItem href="/admin-registration" icon="BuildingOfficeIcon" label="List New Space" />
           <MenuButton onClick={handleLogout} icon="ArrowLeftOnRectangleIcon" label="Logout" />
         </div>
       );

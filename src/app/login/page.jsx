@@ -51,7 +51,7 @@ export default function UserLogin() {
     } finally {
       setLoading(false);
     }
-  };
+  }; 
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] font-sans antialiased selection:bg-orange-100 selection:text-orange-900">

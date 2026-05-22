@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { getUserProfile, updateUserProfile } from "../../../lib/api";
+import { getUserProfile, updateUserProfile } from "../../../../lib/api";
 import VerifyModal from "../components/VerifyModal"; // path adjust
 
 export default function EditProfilePage() {
@@ -73,7 +73,7 @@ export default function EditProfilePage() {
         const updated = res.data?.data || res.data;
         setProfile(updated);
         // navigate back to profile read page
-        router.push("/profile");
+        router.push("/dashboard/profile");
       }
     } catch (err) {
       setError(err?.response?.data?.message || err?.message || "Failed to update profile");
@@ -89,7 +89,7 @@ export default function EditProfilePage() {
       <div className="max-w-2xl mx-auto bg-white rounded-lg shadow p-6">
         <div className="flex items-center justify-between mb-6">
           <h1 className="text-xl font-bold">Edit Profile</h1>
-          <Link href="/profile" className="text-sm text-primary hover:underline">Back to profile</Link>
+          <Link href="/dashboard/profile" className="text-sm text-primary hover:underline">Back to profile</Link>
         </div>
 
         {error && <div className="text-red-600 mb-4">{error}</div>}
@@ -143,7 +143,7 @@ export default function EditProfilePage() {
             <button type="submit" disabled={saving} className="px-4 py-2 bg-primary text-white rounded disabled:opacity-60">
               {saving ? "Saving…" : "Save changes"}
             </button>
-            <Link href="/profile" className="px-4 py-2 border rounded">Cancel</Link>
+            <Link href="/dashboard/profile" className="px-4 py-2 border rounded">Cancel</Link>
           </div>
         </form>
       </div>
