@@ -1,16 +1,16 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { sendOtp } from "../../lib/api";
 import useUserRedirectIfLoggedIn from "../../hooks/useAdminRedirect";
 import { isValidIdentifier, normalizeIdentifier } from "../../lib/auth";
 
-
 const FeatureTag = ({ text }) => (
   <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-medium text-white/90 backdrop-blur-xl transition-all hover:bg-white/10 hover:border-orange-500/30">
     <div className="flex h-5 w-5 items-center justify-center rounded-full bg-orange-500/20 text-orange-400">
-      <svg className="h-3 w-3" fill="currentColor" viewBox="0 0 20 20">
+      <svg className="h-3 w-3" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
         <path
           fillRule="evenodd"
           d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
@@ -50,7 +50,6 @@ export default function UserLogin() {
     setLoading(true);
     try {
       await sendOtp({ identifier: normalized });
-
       setMessage("OTP has been sent. Please check your email or SMS.");
       router.push(`/user-verification?identifier=${encodeURIComponent(normalized)}`);
     } catch (err) {
@@ -86,8 +85,8 @@ export default function UserLogin() {
             <div className="mt-12 max-w-2xl">
               <div className="inline-flex items-center gap-2 rounded-full border border-orange-500/30 bg-orange-500/10 px-3 py-1 text-xs font-bold uppercase tracking-widest text-orange-400 backdrop-blur-md mb-8">
                 <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-orange-500"></span>
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-orange-500" />
                 </span>
                 Enterprise Grade
               </div>
@@ -100,7 +99,8 @@ export default function UserLogin() {
               </h1>
 
               <p className="mt-8 text-lg leading-relaxed text-slate-300/90 max-w-lg">
-                Automate bookings, manage community growth, and scale your flexible workspace with our all-in-one white-label solution.
+                Automate bookings, manage community growth, and scale your flexible workspace
+                with our all-in-one white-label solution.
               </p>
 
               <div className="mt-12 flex flex-wrap gap-4">
@@ -112,7 +112,7 @@ export default function UserLogin() {
           </div>
 
           <div className="relative z-10 flex items-center gap-6 text-sm font-medium text-slate-400">
-            <span>© 2026 ThinkSyncSpace</span>
+            <span>Copyright 2026 ThinkSyncSpace</span>
             <div className="h-1 w-1 rounded-full bg-slate-600" />
             <span>v2.4.0</span>
           </div>
@@ -127,9 +127,7 @@ export default function UserLogin() {
               <h2 className="text-4xl font-bold tracking-tight text-slate-900">
                 Welcome back
               </h2>
-              <p className="mt-3 text-slate-500">
-                Log in to continue.
-              </p>
+              <p className="mt-3 text-slate-500">Log in to continue.</p>
             </div>
 
             <form onSubmit={onSubmit} className="space-y-6">
@@ -141,25 +139,33 @@ export default function UserLogin() {
                   type="text"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder="e.g. alex@workspace.com"
+                  placeholder="e.g. alex@workspace.com or +911234567890"
                   className="w-full rounded-2xl border border-slate-200 bg-slate-50/50 px-5 py-4 text-slate-900 transition-all focus:border-orange-500 focus:bg-white focus:ring-4 focus:ring-orange-500/5 placeholder:text-slate-400"
                 />
               </div>
 
-              {error && (
-                <div className="flex items-center gap-3 rounded-2xl bg-red-50 p-4 text-sm text-red-700 border border-red-100">
-                  <svg className="h-5 w-5 shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                    <path
-                      fillRule="evenodd"
-                      d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z"
-                      clipRule="evenodd"
-                    />
-                  </svg>
-                  {error}
+              {error ? (
+                <div className="rounded-2xl border border-red-100 bg-red-50 p-4 text-sm text-red-700">
+                  <div className="flex items-start gap-3">
+                    <svg className="mt-0.5 h-5 w-5 shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                      <path
+                        fillRule="evenodd"
+                        d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z"
+                        clipRule="evenodd"
+                      />
+                    </svg>
+                    <div className="space-y-2">
+                      <p>{error}</p>
+                      <p className="text-xs text-red-600/90">
+                        If you are a new user, create a personal account. If you are onboarding a
+                        workspace, use admin registration.
+                      </p>
+                    </div>
+                  </div>
                 </div>
-              )}
+              ) : null}
 
-              {message && (
+              {message ? (
                 <div className="flex items-center gap-3 rounded-2xl bg-emerald-50 p-4 text-sm text-emerald-700 border border-emerald-100">
                   <svg className="h-5 w-5 shrink-0" fill="currentColor" viewBox="0 0 20 20">
                     <path
@@ -170,7 +176,7 @@ export default function UserLogin() {
                   </svg>
                   {message}
                 </div>
-              )}
+              ) : null}
 
               <button
                 type="submit"
@@ -202,18 +208,42 @@ export default function UserLogin() {
               </button>
             </form>
 
-         
-
-            <p className="text-center text-sm text-slate-500 pt-4">
-              Protected by Enterprise Shield. <br className="sm:hidden" />
-              <a href="#" className="font-semibold text-orange-600 hover:text-orange-700 transition-colors">
-                Terms
-              </a>{" "}
-              &{" "}
-              <a href="#" className="font-semibold text-orange-600 hover:text-orange-700 transition-colors">
-                Privacy
-              </a>
-            </p>
+            <div className="space-y-4 border-t border-slate-100 pt-6 text-center">
+              <p className="text-sm text-slate-500">
+                New user?{" "}
+                <Link
+                  href="/signup"
+                  className="font-semibold text-orange-600 hover:text-orange-700 transition-colors"
+                >
+                  Create your account
+                </Link>
+              </p>
+              <p className="text-sm text-slate-500">
+                Want to onboard a workspace as partner admin?{" "}
+                <Link
+                  href="/admin-registration"
+                  className="font-semibold text-slate-900 hover:text-orange-600 transition-colors"
+                >
+                  Register as admin
+                </Link>
+              </p>
+              <p className="text-sm text-slate-500">
+                Protected by Enterprise Shield.{" "}
+                <Link
+                  href="/terms"
+                  className="font-semibold text-orange-600 hover:text-orange-700 transition-colors"
+                >
+                  Terms
+                </Link>{" "}
+                &{" "}
+                <Link
+                  href="/privacy"
+                  className="font-semibold text-orange-600 hover:text-orange-700 transition-colors"
+                >
+                  Privacy
+                </Link>
+              </p>
+            </div>
           </div>
         </div>
       </div>

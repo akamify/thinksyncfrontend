@@ -1,22 +1,34 @@
-// components/UserRegistrationForm.jsx
 "use client";
 
-import Image from "next/image";
-import React, { useState } from "react";
+import Link from "next/link";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { registerAdminOtp } from "../../lib/api"; // keep your existing import/name
-import useUserRedirectIfLoggedIn from "../../hooks/useAdminRedirect"; // adjust path if needed
+import { registerAdminOtp } from "../../lib/api";
+import useUserRedirectIfLoggedIn from "../../hooks/useAdminRedirect";
+import { isValidIdentifier, normalizeIdentifier } from "../../lib/auth";
+
+const FeatureTag = ({ text }) => (
+  <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-medium text-white/90 backdrop-blur-xl transition-all hover:bg-white/10 hover:border-orange-500/30">
+    <div className="flex h-5 w-5 items-center justify-center rounded-full bg-orange-500/20 text-orange-400">
+      <svg className="h-3 w-3" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
+        <path
+          fillRule="evenodd"
+          d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+          clipRule="evenodd"
+        />
+      </svg>
+    </div>
+    {text}
+  </div>
+);
 
 export default function UserRegistrationForm() {
   const router = useRouter();
-
-  // auto-redirect if already logged in (no intent present)
   useUserRedirectIfLoggedIn();
 
   const [username, setUsername] = useState("");
   const [contact, setContact] = useState("");
   const [termsChecked, setTermsChecked] = useState(false);
-
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [message, setMessage] = useState(null);
@@ -27,29 +39,33 @@ export default function UserRegistrationForm() {
     setMessage(null);
 
     const name = username.trim();
-    const id = contact.trim();
+    const id = normalizeIdentifier(contact);
 
     if (!name || !id) {
-      setError("Name and email/phone are required");
+      setError("Name and email or phone number are required.");
+      return;
+    }
+
+    if (!isValidIdentifier(id)) {
+      setError("Enter a valid email address or phone number.");
       return;
     }
 
     if (!termsChecked) {
-      setError("Please agree to the Terms and Privacy Policy");
+      setError("Please agree to the Terms and Privacy Policy.");
       return;
     }
 
     setLoading(true);
     try {
-      // keep using your existing registerAdminOtp call (you said keep routes same)
       await registerAdminOtp(name, id);
-
-      setMessage("Signup OTP sent successfully");
-      // redirect to verify page WITHOUT intent param
+      setMessage("Verification code sent successfully.");
       router.push(`/user-verification?identifier=${encodeURIComponent(id)}`);
     } catch (err) {
       setError(
-        err?.response?.data?.message || err?.message || "Signup failed. Try again later."
+        err?.response?.data?.message ||
+          err?.message ||
+          "Signup failed. Please try again later.",
       );
     } finally {
       setLoading(false);
@@ -57,31 +73,83 @@ export default function UserRegistrationForm() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col justify-center items-center lg:p-2">
-      <div className="w-full max-w-md relative z-10">
-        <div className="bg-white rounded-[2.5rem] border border-slate-100 p-8 lg:p-10 transition-all">
-          <div className="flex flex-col items-center text-center mb-10">
-            <div className="bg-orange-50 p-3 rounded-2xl mb-6 shadow-sm">
-              <Image
-                src="/thinkSyncLogo.png"
-                alt="Logo"
-                width={120}
-                height={40}
-                className="h-10 w-auto object-contain"
-              />
+    <div className="min-h-screen bg-[#F8FAFC] font-sans antialiased selection:bg-orange-100 selection:text-orange-900">
+      <div className="flex min-h-screen flex-col lg:flex-row">
+        <div className="relative hidden w-full flex-col justify-between overflow-hidden p-10 lg:flex lg:w-1/2 xl:w-[60%]">
+          <div
+            className="absolute inset-0 scale-110 bg-cover bg-center transition-transform duration-[30s] ease-linear motion-safe:animate-[pulse_10s_infinite]"
+            style={{
+              backgroundImage:
+                "url('https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1600&q=80')",
+            }}
+          />
+          <div className="absolute inset-0 bg-[#0B1B3D]/90 mix-blend-multiply" />
+          <div className="absolute inset-0 bg-gradient-to-tr from-[#0B1B3D] via-transparent to-orange-500/20" />
+
+          <div className="relative z-10">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-xl bg-white p-2 shadow-lg">
+                <img src="/favicon.png" alt="Logo" className="h-full w-full object-contain" />
+              </div>
+              <span className="text-xl font-bold tracking-tight text-white">ThinkSync</span>
             </div>
-            <h2 className="text-3xl font-extrabold text-slate-900 tracking-tight">
-              Create User
-            </h2>
-            <p className="text-slate-500 mt-2 font-medium">Join our community in a few clicks</p>
+
+            <div className="mt-12 max-w-2xl">
+              <div className="mb-8 inline-flex items-center gap-2 rounded-full border border-orange-500/30 bg-orange-500/10 px-3 py-1 text-xs font-bold uppercase tracking-widest text-orange-400 backdrop-blur-md">
+                <span className="relative flex h-2 w-2">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-orange-400 opacity-75" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-orange-500" />
+                </span>
+                Join ThinkSync
+              </div>
+
+              <h1 className="text-5xl font-extrabold leading-[1.1] text-white xl:text-7xl">
+                Create your
+                <br />
+                <span className="bg-gradient-to-r from-orange-400 via-orange-300 to-orange-500 bg-clip-text text-transparent">
+                  workspace account.
+                </span>
+              </h1>
+
+              <p className="mt-8 max-w-lg text-lg leading-relaxed text-slate-300/90">
+                Sign up in minutes, verify your contact details, and start exploring flexible
+                workspaces, bookings, and member features in one place.
+              </p>
+
+              <div className="mt-12 flex flex-wrap gap-4">
+                <FeatureTag text="OTP Verification" />
+                <FeatureTag text="Fast Onboarding" />
+                <FeatureTag text="Secure Access" />
+              </div>
+            </div>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-6">
-            <div className="group space-y-2">
-              <label htmlFor="username" className="block text-sm font-bold text-slate-700 ml-1">
-                Full Name or Username
-              </label>
-              <div className="relative">
+          <div className="relative z-10 flex items-center gap-6 text-sm font-medium text-slate-400">
+            <span>Copyright 2026 ThinkSyncSpace</span>
+            <div className="h-1 w-1 rounded-full bg-slate-600" />
+            <span>Account Creation Flow</span>
+          </div>
+        </div>
+
+        <div className="flex w-full flex-1 flex-col items-center justify-center bg-white px-6 py-12 lg:px-20 xl:w-[40%]">
+          <div className="w-full max-w-md space-y-10">
+            <div className="text-center lg:text-left">
+              <div className="mb-6 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-50 text-orange-600 lg:hidden">
+                <img src="/favicon.png" alt="Logo" className="h-8 w-8" />
+              </div>
+              <h2 className="text-4xl font-bold tracking-tight text-slate-900">
+                Create account
+              </h2>
+              <p className="mt-3 text-slate-500">
+                Sign up to continue with OTP verification.
+              </p>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-6">
+              <div className="space-y-2">
+                <label htmlFor="username" className="ml-1 text-sm font-semibold text-slate-700">
+                  Full Name or Username
+                </label>
                 <input
                   id="username"
                   name="username"
@@ -89,88 +157,127 @@ export default function UserRegistrationForm() {
                   required
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder="John Doe"
-                  className="w-full px-5 py-4 rounded-2xl bg-slate-50 border-2 border-slate-50 focus:bg-white focus:border-orange-500 transition-all outline-none text-slate-900 font-medium placeholder:text-slate-400 ring-offset-2 focus:ring-2 ring-orange-100"
+                  placeholder="e.g. Alex Johnson"
+                  className="w-full rounded-2xl border border-slate-200 bg-slate-50/50 px-5 py-4 text-slate-900 transition-all placeholder:text-slate-400 focus:border-orange-500 focus:bg-white focus:ring-4 focus:ring-orange-500/5"
                 />
               </div>
-            </div>
 
-            <div className="group space-y-2">
-              <label htmlFor="contact" className="block text-sm font-bold text-slate-700 ml-1">
-                Email or Phone Number
-              </label>
-              <input
-                id="contact"
-                name="contact"
-                type="text"
-                required
-                value={contact}
-                onChange={(e) => setContact(e.target.value)}
-                placeholder="hello@company.com or +91XXXXXXXXXX"
-                className="w-full px-5 py-4 rounded-2xl bg-slate-50 border-2 border-slate-50 focus:bg-white focus:border-orange-500 transition-all outline-none text-slate-900 font-medium placeholder:text-slate-400 ring-offset-2 focus:ring-2 ring-orange-100"
-              />
-            </div>
+              <div className="space-y-2">
+                <label htmlFor="contact" className="ml-1 text-sm font-semibold text-slate-700">
+                  Email or Phone Number
+                </label>
+                <input
+                  id="contact"
+                  name="contact"
+                  type="text"
+                  required
+                  value={contact}
+                  onChange={(e) => setContact(e.target.value)}
+                  placeholder="e.g. alex@workspace.com or +911234567890"
+                  autoComplete="username"
+                  spellCheck="false"
+                  autoCapitalize="none"
+                  className="w-full rounded-2xl border border-slate-200 bg-slate-50/50 px-5 py-4 text-slate-900 transition-all placeholder:text-slate-400 focus:border-orange-500 focus:bg-white focus:ring-4 focus:ring-orange-500/5"
+                />
+              </div>
 
-            <div className="flex items-center gap-3 py-1 group cursor-pointer">
-              <div className="relative flex items-center">
+              <label
+                htmlFor="terms"
+                className="flex cursor-pointer items-start gap-3 rounded-2xl border border-slate-100 bg-slate-50/70 p-4"
+              >
                 <input
                   id="terms"
                   type="checkbox"
                   checked={termsChecked}
                   onChange={(e) => setTermsChecked(e.target.checked)}
-                  className="peer h-5 w-5 border-2 border-slate-300 rounded-md checked:bg-orange-500 checked:border-orange-500 transition-all cursor-pointer appearance-none"
+                  className="mt-1 h-4 w-4 rounded border-slate-300 text-orange-600 focus:ring-orange-500"
                 />
-                <svg
-                  className="absolute w-3 h-3 text-white pointer-events-none hidden peer-checked:block left-1"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="4" d="M5 13l4 4L19 7" />
-                </svg>
-              </div>
-              <label htmlFor="terms" className="text-sm text-slate-500 leading-tight cursor-pointer select-none">
-                I agree to the{" "}
-                <a className="text-orange-600 font-bold hover:underline" href="#">
-                  Terms
-                </a>{" "}
-                and{" "}
-                <a className="text-orange-600 font-bold hover:underline" href="#">
-                  Privacy Policy
-                </a>
-                .
+                <span className="text-sm text-slate-600">
+                  I agree to the{" "}
+                  <Link href="/terms" className="font-semibold text-orange-600 hover:text-orange-700">
+                    Terms
+                  </Link>{" "}
+                  and{" "}
+                  <Link href="/privacy" className="font-semibold text-orange-600 hover:text-orange-700">
+                    Privacy Policy
+                  </Link>
+                  .
+                </span>
               </label>
+
+              {error ? (
+                <div className="flex items-start gap-3 rounded-2xl border border-red-100 bg-red-50 p-4 text-sm text-red-700">
+                  <svg className="mt-0.5 h-5 w-5 shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                    <path
+                      fillRule="evenodd"
+                      d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z"
+                      clipRule="evenodd"
+                    />
+                  </svg>
+                  <p>{error}</p>
+                </div>
+              ) : null}
+
+              {message ? (
+                <div className="flex items-start gap-3 rounded-2xl border border-emerald-100 bg-emerald-50 p-4 text-sm text-emerald-700">
+                  <svg className="mt-0.5 h-5 w-5 shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                    <path
+                      fillRule="evenodd"
+                      d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                      clipRule="evenodd"
+                    />
+                  </svg>
+                  <p>{message}</p>
+                </div>
+              ) : null}
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="group relative w-full overflow-hidden rounded-2xl bg-[#0B1B3D] px-8 py-4 font-bold text-white shadow-xl shadow-blue-900/10 transition-all hover:bg-[#152952] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-70"
+              >
+                <div className="relative z-10 flex items-center justify-center gap-2">
+                  {loading ? (
+                    <div className="h-5 w-5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                  ) : (
+                    <>
+                      <span>Create Account</span>
+                      <svg
+                        className="h-4 w-4 transition-transform group-hover:translate-x-1"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M14 5l7 7m0 0l-7 7m7-7H3"
+                        />
+                      </svg>
+                    </>
+                  )}
+                </div>
+              </button>
+            </form>
+
+            <div className="space-y-4 border-t border-slate-100 pt-6 text-center">
+              <p className="text-sm text-slate-500">
+                Already have an account?{" "}
+                <Link href="/login" className="font-semibold text-orange-600 hover:text-orange-700">
+                  Log in
+                </Link>
+              </p>
+              <p className="text-sm text-slate-500">
+                Listing your workspace as a partner?{" "}
+                <Link
+                  href="/admin-registration"
+                  className="font-semibold text-slate-900 hover:text-orange-600"
+                >
+                  Register as admin
+                </Link>
+              </p>
             </div>
-
-            {error && <p className="text-red-600 text-center mb-0">{error}</p>}
-            {message && <p className="text-green-600 text-center mb-0">{message}</p>}
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full py-4 bg-orange-500 hover:bg-orange-600 text-white font-bold rounded-2xl shadow-lg transition-all active:scale-[0.97] flex items-center justify-center gap-3 disabled:opacity-60"
-            >
-              <span className="text-lg">{loading ? "Sending OTP..." : "Create Account"}</span>
-              <svg className="w-5 h-5 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3" />
-              </svg>
-            </button>
-
-            <p className="text-center text-sm font-semibold text-slate-400 mt-4">
-              Already have an account?{" "}
-              <a href="/login" className="text-slate-900 hover:text-orange-600 font-bold underline">
-                Sign in
-              </a>
-            </p>
-          </form>
-
-          <div className="mt-10 pt-6 border-t border-slate-100 flex items-center justify-center gap-2 opacity-50">
-            <svg className="w-4 h-4 text-slate-900" fill="currentColor" viewBox="0 0 20 20">
-              <path fillRule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clipRule="evenodd" />
-            </svg>
-            <span className="text-[10px] uppercase tracking-[0.15em] font-black text-slate-900">
-              Secure AES-256 Encryption
-            </span>
           </div>
         </div>
       </div>
