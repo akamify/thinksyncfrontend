@@ -1,5 +1,6 @@
 // lib/centralapi.js
 import axios from "axios";
+import { clearAuthStorage, getLoginRouteForPath } from "./auth";
 
 const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_BASE || "http://localhost:5000/api",
@@ -11,6 +12,10 @@ const api = axios.create({
 
 // Automatic token attach (har request mein)
 api.interceptors.request.use((config) => {
+  if (typeof window === "undefined") {
+    return config;
+  }
+
   const token = localStorage.getItem("accessToken");
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
@@ -21,6 +26,7 @@ api.interceptors.request.use((config) => {
 // Automatic refresh on 401
 let isRefreshing = false;
 let failedQueue = [];
+const PUBLIC_ENDPOINTS = ["/send-otp", "/verify-otp", "/signup"];
 
 const processQueue = (error, token = null) => {
   failedQueue.forEach((prom) => {
@@ -34,8 +40,19 @@ api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
+    const requestUrl = originalRequest?.url || "";
+    const isPublicEndpoint = PUBLIC_ENDPOINTS.some((endpoint) =>
+      requestUrl.includes(endpoint),
+    );
+    const hasToken =
+      typeof window !== "undefined" && Boolean(localStorage.getItem("accessToken"));
 
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    if (
+      error.response?.status === 401 &&
+      !originalRequest?._retry &&
+      !isPublicEndpoint &&
+      hasToken
+    ) {
       if (isRefreshing) {
         return new Promise((resolve, reject) => {
           failedQueue.push({ resolve, reject });
@@ -67,8 +84,13 @@ api.interceptors.response.use(
         return api(originalRequest);
       } catch (refreshError) {
         processQueue(refreshError, null);
-        localStorage.removeItem("accessToken");
-        window.location.href = "/login";
+        clearAuthStorage();
+
+        if (typeof window !== "undefined") {
+          const loginRoute = getLoginRouteForPath(window.location.pathname);
+          window.location.replace(loginRoute);
+        }
+
         return Promise.reject(refreshError);
       } finally {
         isRefreshing = false;

@@ -11,7 +11,7 @@ export default function UserRegistrationForm() {
   const router = useRouter();
 
   // auto-redirect if already logged in (no intent present)
-  useUserRedirectIfLoggedIn({ redirectUrl: "http://localhost:4028/landing-page" });
+  useUserRedirectIfLoggedIn();
 
   const [username, setUsername] = useState("");
   const [contact, setContact] = useState("");
@@ -158,7 +158,7 @@ export default function UserRegistrationForm() {
 
             <p className="text-center text-sm font-semibold text-slate-400 mt-4">
               Already have an account?{" "}
-              <a href="/admin/login" className="text-slate-900 hover:text-orange-600 font-bold underline">
+              <a href="/login" className="text-slate-900 hover:text-orange-600 font-bold underline">
                 Sign in
               </a>
             </p>

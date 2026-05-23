@@ -1,4 +1,5 @@
 import api from './centralapi';
+import { clearAuthStorage } from './auth';
 
 /* listing */
 export const fetchSpaces = async ({ queryKey }) => {
@@ -135,6 +136,8 @@ export const changePassword = async (currentPassword, newPassword) => {
 
 // TOKEN HELPERS (same)
 export const setAccessToken = (token) => {
+  if (typeof window === 'undefined') return;
+
   if (token) localStorage.setItem('accessToken', token);
   else localStorage.removeItem('accessToken');
 };
@@ -312,7 +315,11 @@ export async function getCities() {
 }
 
 // ACCESS TOKEM
-export const getAccessToken = () => localStorage.getItem('accessToken');
+export const getAccessToken = () =>
+  typeof window !== 'undefined' ? localStorage.getItem('accessToken') : null;
 
 // CLEAR ACCESS TOKEN
-export const clearAccessToken = () => localStorage.removeItem('accessToken');
+export const clearAccessToken = () => {
+  if (typeof window === 'undefined') return;
+  clearAuthStorage();
+};

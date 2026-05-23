@@ -178,9 +178,12 @@ export default function AdminPlatformOverview() {
             </div>
             
             <div className="flex flex-col gap-4 w-full sm:w-auto">
-              <button className="px-10 py-5 bg-orange-500 hover:bg-orange-600 text-white font-bold rounded-2xl shadow-2xl shadow-orange-500/20 transition-all hover:-translate-y-1 active:scale-95">
+              <a
+                href="/admin-registration"
+                className="px-10 py-5 bg-orange-500 hover:bg-orange-600 text-white font-bold rounded-2xl shadow-2xl shadow-orange-500/20 transition-all hover:-translate-y-1 active:scale-95 text-center"
+              >
                 Create Admin Account
-              </button>
+              </a>
               <button className="px-10 py-5 bg-white/5 hover:bg-white/10 text-white font-bold rounded-2xl border border-white/10 backdrop-blur-md transition-all">
                 Request a Demo
               </button>

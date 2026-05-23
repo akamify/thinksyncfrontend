@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { sendOtp } from "../../lib/api";
+import useUserRedirectIfLoggedIn from "../../hooks/useAdminRedirect";
+import { isValidIdentifier, normalizeIdentifier } from "../../lib/auth";
 
 
 const FeatureTag = ({ text }) => (
@@ -22,6 +24,7 @@ const FeatureTag = ({ text }) => (
 
 export default function UserLogin() {
   const router = useRouter();
+  useUserRedirectIfLoggedIn();
 
   const [identifier, setIdentifier] = useState("");
   const [loading, setLoading] = useState(false);
@@ -33,25 +36,30 @@ export default function UserLogin() {
     setError(null);
     setMessage(null);
 
-    const trimmed = identifier.trim();
-    if (!trimmed) {
+    const normalized = normalizeIdentifier(identifier);
+    if (!normalized) {
       setError("Please enter your email address or phone number.");
+      return;
+    }
+
+    if (!isValidIdentifier(normalized)) {
+      setError("Enter a valid email address or phone number.");
       return;
     }
 
     setLoading(true);
     try {
-      await sendOtp({ identifier: trimmed });
+      await sendOtp({ identifier: normalized });
 
       setMessage("OTP has been sent. Please check your email or SMS.");
-      router.push(`/user-verification?identifier=${encodeURIComponent(trimmed)}`);
+      router.push(`/user-verification?identifier=${encodeURIComponent(normalized)}`);
     } catch (err) {
       const serverMessage = err?.response?.data?.message || err?.message;
       setError(serverMessage || "Something went wrong. Please try again.");
     } finally {
       setLoading(false);
     }
-  }; 
+  };
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] font-sans antialiased selection:bg-orange-100 selection:text-orange-900">

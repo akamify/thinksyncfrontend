@@ -2,13 +2,17 @@
 
 import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import Icon from '@/components/ui/AppIcon';
+import { useAuth } from '@/context/AuthContext';
 
 interface UserAccountMenuProps {
   className?: string;
 }
 
 const UserAccountMenu = ({ className = '' }: UserAccountMenuProps) => {
+  const router = useRouter();
+  const { logout } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -37,9 +41,9 @@ const UserAccountMenu = ({ className = '' }: UserAccountMenuProps) => {
   }, [isOpen]);
 
   const menuItems = [
-    { label: 'My Bookings', href: '/my-bookings', icon: 'CalendarIcon' },
+    { label: 'My Bookings', href: '/dashboard/bookings', icon: 'CalendarIcon' },
     { label: 'Favorites', href: '/favorites', icon: 'HeartIcon' },
-    { label: 'Profile Settings', href: '/profile', icon: 'UserIcon' },
+    { label: 'Profile Settings', href: '/dashboard/profile', icon: 'UserIcon' },
     { label: 'Payment Methods', href: '/payment-methods', icon: 'CreditCardIcon' },
     { label: 'Help & Support', href: '/support', icon: 'QuestionMarkCircleIcon' },
   ];
@@ -79,7 +83,7 @@ const UserAccountMenu = ({ className = '' }: UserAccountMenuProps) => {
                 onClick={() => setIsOpen(false)}
                 className="flex items-center space-x-3 rounded-lg px-4 py-3 font-body text-sm font-medium text-foreground transition-smooth hover:bg-muted"
               >
-                <Icon name={item.icon as any} size={18} className="text-muted-foreground" />
+                <Icon name={item.icon} size={18} className="text-muted-foreground" />
                 <span>{item.label}</span>
               </Link>
             ))}
@@ -90,6 +94,8 @@ const UserAccountMenu = ({ className = '' }: UserAccountMenuProps) => {
             <button
               onClick={() => {
                 setIsOpen(false);
+                logout?.();
+                router.replace('/login');
               }}
               className="flex w-full items-center space-x-3 rounded-lg px-4 py-3 font-body text-sm font-medium text-error transition-smooth hover:bg-error/10"
             >

@@ -1,11 +1,10 @@
-
-
-
 "use client";
 
 import { useEffect } from "react";
-import { useRouter } from "next/navigation";
-import { clearAccessToken, getAccessToken, getKycConfigAndStatus } from "../lib/api";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useAuth } from "@/context/AuthContext";
+import { clearAccessToken, getAccessToken, getKycConfigAndStatus } from "@/lib/api";
+import { getAdminDestination, getPostLoginDestination, redirectTo } from "@/lib/auth";
 
 export const useRedirectIfLoggedIn = () => {
   const router = useRouter();
@@ -18,26 +17,24 @@ export const useRedirectIfLoggedIn = () => {
       if (!token) return;
 
       try {
-        const { role, customRoles } = await getKycConfigAndStatus();
+        const { role, customRoles, status } = await getKycConfigAndStatus();
         if (!alive) return;
 
-        const hasCustomRoles = Array.isArray(customRoles) && customRoles.length > 0;
-
-        if (role === "pending_admin") {
-          router.replace("/kyc");
-          return;
-        }
-
-        if (role === "admin" || role === "super_admin" || hasCustomRoles) {
-          router.replace("/admin");
-          return;
-        }
-
+        redirectTo(
+          getPostLoginDestination({
+            role,
+            status,
+            customRoles,
+          }),
+          router,
+        );
+      } catch (error) {
+        console.error("Admin redirect check failed:", error);
         clearAccessToken();
-        router.replace("/admin-login");
-      } catch {
-        clearAccessToken();
-        router.replace("/admin-login");
+
+        if (alive) {
+          router.replace("/admin-login");
+        }
       }
     };
 
@@ -49,28 +46,53 @@ export const useRedirectIfLoggedIn = () => {
   }, [router]);
 };
 
-export const useRequireIdentifier = (identifier) => {
+export const useRequireIdentifier = (identifier, fallback = "/admin-login") => {
   const router = useRouter();
 
   useEffect(() => {
     if (!identifier) {
-      router.replace("/admin-login");
+      router.replace(fallback);
     }
-  }, [identifier, router]);
+  }, [fallback, identifier, router]);
 };
 
-export default function useUserRedirectIfLoggedIn({ redirectUrl = "/landing-page" } = {}) {
+export default function useUserRedirectIfLoggedIn() {
+  const auth = useAuth();
+  const pathname = usePathname();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
   useEffect(() => {
+    if (auth?.loading) return;
+
     const token = getAccessToken();
-    if (!token) return;
+    if (!token || searchParams?.get("intent")) return;
 
-    const params =
-      typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
-    const intent = params?.get("intent");
-    if (intent) return;
+    if (auth?.isAdmin) {
+      redirectTo(getAdminDestination(), router);
+      return;
+    }
 
-    window.location.replace(redirectUrl);
-  }, [redirectUrl]);
+    if (auth?.isPendingAdmin) {
+      router.replace("/kyc");
+      return;
+    }
+
+    if (auth?.role) {
+      router.replace(getPostLoginDestination({ role: auth.role, status: auth.status }));
+      return;
+    }
+
+    clearAccessToken();
+    router.replace(pathname === "/signup" ? "/signup" : "/login");
+  }, [
+    auth?.isAdmin,
+    auth?.isPendingAdmin,
+    auth?.loading,
+    auth?.role,
+    auth?.status,
+    pathname,
+    router,
+    searchParams,
+  ]);
 }
-
-

@@ -7,6 +7,7 @@ import Image from "next/image";
 import Icon from "@/components/ui/AppIcon";
 import MobileMenu from "./MobileMenu";
 import { useAuth } from "@/context/AuthContext";
+import { getAdminDestination, redirectTo } from "@/lib/auth";
 
 const HOVER_CLOSE_DELAY = 180;
 
@@ -20,11 +21,11 @@ const Header = () => {
   const accountRef = useRef(null);
   const closeTimerRef = useRef(null);
 
-  const { role, status, loading, logout } = useAuth();
+  const { role, status, loading, logout, user } = useAuth();
 
   const isAdmin = role === "admin" || role === "super_admin";
   const isPendingAdmin = role === "pending_admin" || status === "pending";
-  const isLoggedIn = Boolean(role);
+  const isLoggedIn = Boolean(role || user);
 
   const navigationItems = [
     { label: "Home", href: "/", icon: "HomeIcon" },
@@ -85,7 +86,7 @@ const Header = () => {
 
   const getCtaConfig = () => {
     if (loading) return { text: "Loading...", href: "#", disabled: true };
-    if (isAdmin) return { text: "Admin Panel", href: "http://localhost:3000/admin/" };
+    if (isAdmin) return { text: "Admin Panel", href: getAdminDestination() };
     if (isPendingAdmin) return { text: "Complete KYC", href: "/kyc" };
     return { text: "List Space", href: "/admin-registration" };
   };
@@ -94,7 +95,7 @@ const Header = () => {
 
   const getAccountLabel = () => {
     if (!isLoggedIn) return "Login";
-    if (isAdmin) return "User Panel";
+    if (isAdmin) return "Admin Panel";
     return "Dashboard";
   };
 
@@ -112,6 +113,25 @@ const Header = () => {
 
     setIsAccountOpen(false);
     router.replace("/");
+  };
+
+  const handleAccountAction = () => {
+    if (!isLoggedIn) {
+      router.push("/login");
+      return;
+    }
+
+    if (isAdmin) {
+      redirectTo(getAdminDestination(), router);
+      return;
+    }
+
+    if (isPendingAdmin) {
+      router.push("/kyc");
+      return;
+    }
+
+    setIsAccountOpen((prev) => !prev);
   };
 
   const renderDropdown = () => {
@@ -132,9 +152,8 @@ const Header = () => {
       return (
         <div className="grid gap-1">
           <DropdownItem href="/kyc" icon="DocumentCheckIcon" label="KYC / Onboarding" />
-          <DropdownItem href="/admin-registration" icon="BuildingOfficeIcon" label="List Space" />
+          <DropdownItem href="/dashboard/profile" icon="UserCircleIcon" label="Profile" />
           <div className="h-px bg-gray-100 dark:bg-white/5 my-1" />
-          <DropdownItem href="/our-spaces" icon="BuildingOfficeIcon" label="Our Spaces" />
           <MenuButton onClick={handleLogout} icon="ArrowLeftOnRectangleIcon" label="Logout" />
         </div>
       );
@@ -143,9 +162,10 @@ const Header = () => {
     if (isAdmin) {
       return (
         <div className="grid gap-1">
-          <DropdownItem href="/dashboard" icon="Cog8ToothIcon" label="User Dashboard" />
-          <DropdownItem href="/dashboard/profile" icon="BuildingOfficeIcon" label="Profile" />
-          <DropdownItem href="/dashboard/booking" icon="BuildingOfficeIcon" label="Booking" />
+          <DropdownItem href={getAdminDestination()} icon="Cog8ToothIcon" label="Admin Panel" />
+          <DropdownItem href="/dashboard" icon="HomeIcon" label="User Dashboard" />
+          <DropdownItem href="/dashboard/profile" icon="UserCircleIcon" label="Profile" />
+          <DropdownItem href="/dashboard/bookings" icon="CalendarDaysIcon" label="Bookings" />
           <div className="h-px bg-gray-100 dark:bg-white/5 my-1" />
           <MenuButton onClick={handleLogout} icon="ArrowLeftOnRectangleIcon" label="Logout" />
         </div>
@@ -154,10 +174,10 @@ const Header = () => {
 
     return (
       <div className="grid gap-1">
-        <DropdownItem href="/profile" icon="UserCircleIcon" label="My Profile" />
-        <DropdownItem href="/bookings" icon="CalendarDaysIcon" label="Bookings" />
+        <DropdownItem href="/dashboard" icon="HomeIcon" label="Dashboard" />
+        <DropdownItem href="/dashboard/profile" icon="UserCircleIcon" label="My Profile" />
+        <DropdownItem href="/dashboard/bookings" icon="CalendarDaysIcon" label="Bookings" />
         <div className="h-px bg-gray-100 dark:bg-white/5 my-1" />
-        <DropdownItem href="/our-spaces" icon="BuildingOfficeIcon" label="Our Spaces" />
         <MenuButton onClick={handleLogout} icon="ArrowLeftOnRectangleIcon" label="Logout" />
       </div>
     );
@@ -219,26 +239,24 @@ const Header = () => {
                   }
                 }}
               >
-                <Link href={"/dashboard"}>
-                  <button
-                    type="button"
-                    onClick={() => setIsAccountOpen((prev) => !prev)}
-                    className={`flex items-center gap-2 px-5 py-2.5 rounded-full border border-gray-200 dark:border-white/10 font-semibold text-sm transition-all duration-300 hover:border-primary/50 hover:shadow-md active:scale-95 ${isAccountOpen ? "bg-gray-50 dark:bg-white/5" : "bg-white dark:bg-slate-800"
-                      }`}
-                    aria-expanded={isAccountOpen}
-                    aria-haspopup="menu"
-                  >
-                    <Icon name="UserCircleIcon" size={18} className="text-primary" />
-                    <span>{getAccountLabel()}</span>
-                    {isLoggedIn && (
-                      <Icon
-                        name="ChevronDownIcon"
-                        size={14}
-                        className={`transition-transform duration-300 ${isAccountOpen ? "rotate-180" : ""}`}
-                      />
-                    )}
-                  </button>
-                </Link>
+                <button
+                  type="button"
+                  onClick={handleAccountAction}
+                  className={`flex items-center gap-2 px-5 py-2.5 rounded-full border border-gray-200 dark:border-white/10 font-semibold text-sm transition-all duration-300 hover:border-primary/50 hover:shadow-md active:scale-95 ${isAccountOpen ? "bg-gray-50 dark:bg-white/5" : "bg-white dark:bg-slate-800"
+                    }`}
+                  aria-expanded={isAccountOpen}
+                  aria-haspopup="menu"
+                >
+                  <Icon name="UserCircleIcon" size={18} className="text-primary" />
+                  <span>{getAccountLabel()}</span>
+                  {isLoggedIn && (
+                    <Icon
+                      name="ChevronDownIcon"
+                      size={14}
+                      className={`transition-transform duration-300 ${isAccountOpen ? "rotate-180" : ""}`}
+                    />
+                  )}
+                </button>
 
                 {isAccountOpen && (
                   <div
@@ -253,6 +271,17 @@ const Header = () => {
 
               <Link
                 href={cta.href}
+                onClick={(event) => {
+                  if (cta.disabled) {
+                    event.preventDefault();
+                    return;
+                  }
+
+                  if (cta.href === getAdminDestination()) {
+                    event.preventDefault();
+                    redirectTo(cta.href, router);
+                  }
+                }}
                 className={`hidden sm:flex items-center px-6 py-2.5 bg-primary text-white rounded-full text-sm font-bold shadow-lg shadow-primary/25 hover:shadow-primary/40 hover:-translate-y-0.5 transition-all active:scale-95 ${cta.disabled ? "pointer-events-none opacity-60" : ""
                   }`}
               >

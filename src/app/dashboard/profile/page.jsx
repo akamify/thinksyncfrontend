@@ -7,9 +7,11 @@ import Link from "next/link";
 import Icon from "../../../components/ui/AppIcon";
 import { getUserProfile } from "../../../lib/api";
 import VerifyModal from "./components/VerifyModal"; // adjust path if needed
+import { useAuth } from "../../../context/AuthContext";
 
 export default function ProfilePage() {
   const router = useRouter();
+  const { logout } = useAuth();
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -101,6 +103,11 @@ export default function ProfilePage() {
     try { return new Date(iso).toLocaleString(); } catch { return iso; }
   };
 
+  const handleLogout = () => {
+    logout?.();
+    router.replace("/login");
+  };
+
   return (
     <div className="min-h-[70vh] py-12 px-4">
       <div className="max-w-4xl mx-auto">
@@ -108,7 +115,7 @@ export default function ProfilePage() {
           <h1 className="text-2xl font-bold">My Profile</h1>
           <div className="flex items-center gap-3">
             <Link href="/dashboard/profile/edit" className="px-4 py-2 border rounded-md hover:shadow-sm">Edit Profile</Link>
-            <Link href="/logout" className="px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700">Logout</Link>
+            <button onClick={handleLogout} className="px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700">Logout</button>
           </div>
         </div>
 

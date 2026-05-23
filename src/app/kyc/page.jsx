@@ -6,8 +6,12 @@ import BusinessVerification from "./components/BusinessVerification";
 import SelfieVerification from "./components/SelfieVerification";
 import { getKycConfigAndStatus } from "../../lib/api";
 import { useRouter } from "next/navigation";
+import { useProtectPendingAdminRoute } from "../../hooks/useAdminProtection";
+import { getAdminDestination, redirectTo } from "../../lib/auth";
 
 export default function AdminKycPage() {
+  useProtectPendingAdminRoute();
+
   const [step, setStep] = useState(1);
   const [config, setConfig] = useState({});
   const [status, setStatus] = useState("pending");
@@ -31,7 +35,7 @@ export default function AdminKycPage() {
 
   useEffect(() => {
     if (status === "approved") {
-      router.replace("http://localhost:3000/admin");
+      redirectTo(getAdminDestination(), router);
     }
   }, [status, router]);
 

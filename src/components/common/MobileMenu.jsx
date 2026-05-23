@@ -2,10 +2,14 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import Icon from "@/components/ui/AppIcon";
 import { useAuth } from "@/context/AuthContext";
+import { getAdminDestination, redirectTo } from "@/lib/auth";
 
 const MobileMenu = ({ isOpen, onClose, navigationItems, currentPath }) => {
+  const router = useRouter();
+
   useEffect(() => {
     document.body.style.overflow = isOpen ? "hidden" : "unset";
     return () => {
@@ -14,17 +18,24 @@ const MobileMenu = ({ isOpen, onClose, navigationItems, currentPath }) => {
   }, [isOpen]);
 
   const isActive = (href) => currentPath === href;
-  const { role, status, loading } = useAuth();
+  const { role, status, loading, logout, user } = useAuth();
+  const isLoggedIn = Boolean(role || user);
 
   // CTA in footer only; quick actions in body should NOT duplicate CTA
   const getCtaConfig = () => {
     if (loading) return { text: "Loading...", href: "#" };
     if (!role) return { text: "List Your Space", href: "/admin-registration" };
     if (role === "pending_admin" || status === "pending") return { text: "Complete KYC", href: "/kyc" };
-    if (role === "admin" || role === "super_admin") return { text: "Go Admin", href: "/admin" };
-    return { text: "Bookings", href: "/bookings" };
+    if (role === "admin" || role === "super_admin") return { text: "Go Admin", href: getAdminDestination() };
+    return { text: "Bookings", href: "/dashboard/bookings" };
   };
   const cta = getCtaConfig();
+
+  const handleLogout = () => {
+    logout?.();
+    onClose?.();
+    router.replace("/");
+  };
 
   return (
     <>
@@ -61,7 +72,7 @@ const MobileMenu = ({ isOpen, onClose, navigationItems, currentPath }) => {
 
             {/* Quick Actions (no CTA repetition) */}
             <div className="grid gap-2 px-4">
-              {!role && (
+              {!isLoggedIn && (
                 <>
                   <Link href="/login" onClick={onClose} className="flex items-center gap-4 px-5 py-4 text-slate-600 dark:text-slate-400 font-semibold">
                     <Icon name="UserCircleIcon" size={22} /> Login
@@ -74,40 +85,43 @@ const MobileMenu = ({ isOpen, onClose, navigationItems, currentPath }) => {
 
               {role === "pending_admin" && (
                 <>
-                  <Link href="/profile" onClick={onClose} className="flex items-center gap-4 px-5 py-4 text-slate-600 dark:text-slate-400 font-semibold">
+                  <Link href="/dashboard/profile" onClick={onClose} className="flex items-center gap-4 px-5 py-4 text-slate-600 dark:text-slate-400 font-semibold">
                     <Icon name="UserIcon" size={22} /> My Profile
                   </Link>
-                  <Link href="/logout" onClick={onClose} className="flex items-center gap-4 px-5 py-4 text-slate-600 dark:text-slate-400 font-semibold">
+                  <button onClick={handleLogout} className="flex items-center gap-4 px-5 py-4 text-slate-600 dark:text-slate-400 font-semibold text-left">
                     <Icon name="ArrowLeftOnRectangleIcon" size={22} /> Logout
-                  </Link>
+                  </button>
                 </>
               )}
 
               {(role === "admin" || role === "super_admin") && (
                 <>
-                  <Link href="/admin" onClick={onClose} className="flex items-center gap-4 px-5 py-4 text-slate-600 dark:text-slate-400 font-semibold">
+                  <button onClick={() => {
+                    onClose?.();
+                    redirectTo(getAdminDestination(), router);
+                  }} className="flex items-center gap-4 px-5 py-4 text-slate-600 dark:text-slate-400 font-semibold text-left">
                     <Icon name="Cog8ToothIcon" size={22} /> Admin Panel
-                  </Link>
-                  <Link href="/profile" onClick={onClose} className="flex items-center gap-4 px-5 py-4 text-slate-600 dark:text-slate-400 font-semibold">
+                  </button>
+                  <Link href="/dashboard/profile" onClick={onClose} className="flex items-center gap-4 px-5 py-4 text-slate-600 dark:text-slate-400 font-semibold">
                     <Icon name="UserIcon" size={22} /> My Profile
                   </Link>
-                  <Link href="/logout" onClick={onClose} className="flex items-center gap-4 px-5 py-4 text-slate-600 dark:text-slate-400 font-semibold">
+                  <button onClick={handleLogout} className="flex items-center gap-4 px-5 py-4 text-slate-600 dark:text-slate-400 font-semibold text-left">
                     <Icon name="ArrowLeftOnRectangleIcon" size={22} /> Logout
-                  </Link>
+                  </button>
                 </>
               )}
 
               {role && role !== "pending_admin" && role !== "admin" && role !== "super_admin" && (
                 <>
-                  <Link href="/profile" onClick={onClose} className="flex items-center gap-4 px-5 py-4 text-slate-600 dark:text-slate-400 font-semibold">
+                  <Link href="/dashboard/profile" onClick={onClose} className="flex items-center gap-4 px-5 py-4 text-slate-600 dark:text-slate-400 font-semibold">
                     <Icon name="UserIcon" size={22} /> My Profile
                   </Link>
-                  <Link href="/bookings" onClick={onClose} className="flex items-center gap-4 px-5 py-4 text-slate-600 dark:text-slate-400 font-semibold">
+                  <Link href="/dashboard/bookings" onClick={onClose} className="flex items-center gap-4 px-5 py-4 text-slate-600 dark:text-slate-400 font-semibold">
                     <Icon name="CalendarDaysIcon" size={22} /> Bookings
                   </Link>
-                  <Link href="/logout" onClick={onClose} className="flex items-center gap-4 px-5 py-4 text-slate-600 dark:text-slate-400 font-semibold">
+                  <button onClick={handleLogout} className="flex items-center gap-4 px-5 py-4 text-slate-600 dark:text-slate-400 font-semibold text-left">
                     <Icon name="ArrowLeftOnRectangleIcon" size={22} /> Logout
-                  </Link>
+                  </button>
                 </>
               )}
             </div>
@@ -115,7 +129,17 @@ const MobileMenu = ({ isOpen, onClose, navigationItems, currentPath }) => {
 
           {/* Mobile Footer CTA (single place for CTA) */}
           <div className="p-6 bg-gray-50 dark:bg-slate-800/50 border-t border-gray-100 dark:border-white/5">
-            <Link href={cta.href} onClick={onClose} className="flex items-center justify-center w-full py-4 bg-primary text-white rounded-2xl font-bold shadow-xl shadow-primary/20 active:scale-95 transition-transform">
+            <Link
+              href={cta.href}
+              onClick={(event) => {
+                onClose?.();
+                if (cta.href === getAdminDestination()) {
+                  event.preventDefault();
+                  redirectTo(cta.href, router);
+                }
+              }}
+              className="flex items-center justify-center w-full py-4 bg-primary text-white rounded-2xl font-bold shadow-xl shadow-primary/20 active:scale-95 transition-transform"
+            >
               {cta.text}
             </Link>
           </div>

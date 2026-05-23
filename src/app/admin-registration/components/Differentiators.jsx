@@ -135,7 +135,7 @@ export default function Differentiators() {
           </div>
           <div className="flex items-center gap-6 shrink-0 relative z-10">
             <a
-              href="/admin/registration"
+              href="/admin-registration"
               className="px-8 py-4 bg-orange-500 hover:bg-orange-600 text-white font-bold rounded-2xl shadow-lg shadow-orange-500/20 transition-all active:scale-95"
             >
               Get Started Now

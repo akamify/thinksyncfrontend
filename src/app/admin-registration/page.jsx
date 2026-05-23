@@ -1,6 +1,7 @@
 "use client";
-import React from 'react';
-import AdminRegistrationDetails from '../admin-registration/components/AdminRegistrationDetails';
+
+import React from "react";
+import AdminRegistrationDetails from "../admin-registration/components/AdminRegistrationDetails";
 
 export default function AdminRegistrationPage() {
   return (
@@ -9,9 +10,9 @@ export default function AdminRegistrationPage() {
         <AdminRegistrationDetails />
       </main>
 
-      <footer className="py-10 text-center border-t border-slate-100">
-        <p className="text-sm text-slate-400 font-medium">
-          © {new Date().getFullYear()} Think Sync Space. All rights reserved.
+      <footer className="border-t border-slate-100 py-10 text-center">
+        <p className="text-sm font-medium text-slate-400">
+          Copyright {new Date().getFullYear()} Think Sync Space. All rights reserved.
         </p>
       </footer>
     </div>

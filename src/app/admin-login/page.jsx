@@ -5,24 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { sendAdminOtp } from '../../lib/api';
 import { useRedirectIfLoggedIn } from '../../hooks/useAdminRedirect';
-
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PHONE_REGEX = /^\+?[1-9]\d{9,14}$/;
-
-function normalizeIdentifier(value) {
-  const trimmed = value.trim();
-  if (!trimmed) return '';
-
-  if (trimmed.includes('@')) {
-    return trimmed.toLowerCase();
-  }
-  // Keep only digits and leading plus for phone numbers
-  return trimmed.replace(/(?!^\+)[^\d]/g, '');
-}
-
-function isValidIdentifier(value) {
-  return EMAIL_REGEX.test(value) || PHONE_REGEX.test(value);
-}
+import { isValidIdentifier, normalizeIdentifier } from '../../lib/auth';
 
 const FeatureTag = ({ text }) => (
   <div className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-sm font-medium text-white/90 backdrop-blur-xl transition-all duration-300 hover:-translate-y-0.5 hover:bg-white/10 hover:border-sky-400/30 hover:shadow-[0_0_15px_rgba(56,189,248,0.15)] cursor-default">
@@ -69,7 +52,7 @@ export default function AdminLogin() {
 
     try {
       await sendAdminOtp(normalized);
-      router.push(`/verify?identifier=${encodeURIComponent(normalized)}&intent=admin`);
+      router.push(`/admin-verify?identifier=${encodeURIComponent(normalized)}&intent=admin`);
     } catch (err) {
       const serverMessage =
         err?.response?.data?.message || err?.response?.data?.error || err?.message;
@@ -112,7 +95,7 @@ export default function AdminLogin() {
           <h1 className="text-4xl font-extrabold leading-[1.15] text-white lg:text-5xl xl:text-6xl drop-shadow-md">
             Manage your platform
             <br />
-            <span className="inline-block bg-gradient-to-r from-sky-300 via-cyan-200 to-sky-400 bg-clip-text pb-1.5 text-orange-600">
+            <span className="inline-block bg-gradient-to-r from-sky-300 via-cyan-200 to-sky-400 bg-clip-text pb-1.5 text-transparent">
               with confidence.
             </span>
           </h1>
@@ -129,9 +112,9 @@ export default function AdminLogin() {
           </div>
         </div>
 
-        <div className="relative z-10 flex items-center gap-4 text-sm font-medium text-orange-700">
-          <span>© {new Date().getFullYear()} Think Sync Space</span>
-          <div className="h-1 w-1 rounded-full text-orange-500" />
+        <div className="relative z-10 flex items-center gap-4 text-sm font-medium text-slate-400">
+          <span>Copyright {new Date().getFullYear()} Think Sync Space</span>
+          <div className="h-1 w-1 rounded-full bg-slate-600" />
           <span className="cursor-pointer transition-colors hover:text-white">
             Admin Login Gateway
           </span>
@@ -149,7 +132,7 @@ export default function AdminLogin() {
               Welcome back
             </h2>
             <p className="mt-2 text-sm font-medium text-slate-500 lg:text-base">
-              Sign in to continue to the dashboard.
+              Sign in to continue to the admin dashboard.
             </p>
           </div>
 
@@ -201,14 +184,7 @@ export default function AdminLogin() {
             <button
               type="submit"
               disabled={loading}
-              className="group relative mt-2 w-full overflow-hidden rounded-2xl 
-  bg-gradient-to-r from-sky-500 to-cyan-500 
-  px-8 py-3.5 font-bold text-white 
-  transition-all duration-300 
-  hover:from-sky-600 hover:to-cyan-600 
-  hover:shadow-[0_10px_30px_-10px_rgba(6,182,212,0.6)] 
-  active:scale-[0.98] 
-  disabled:opacity-70"
+              className="group relative mt-2 w-full overflow-hidden rounded-2xl bg-gradient-to-r from-sky-500 to-cyan-500 px-8 py-3.5 font-bold text-white transition-all duration-300 hover:from-sky-600 hover:to-cyan-600 hover:shadow-[0_10px_30px_-10px_rgba(6,182,212,0.6)] active:scale-[0.98] disabled:opacity-70"
             >
               <div className="relative z-10 flex items-center justify-center gap-2">
                 {loading ? (
@@ -243,14 +219,9 @@ export default function AdminLogin() {
 
             <Link
               href="/admin-registration"
-              className="inline-flex items-center justify-center gap-2 
-    w-full rounded-2xl border border-sky-200 
-    bg-sky-50 px-5 py-3 font-semibold text-orange-700 
-    transition-all duration-300 
-    hover:bg-sky-100 hover:border-sky-300 
-    hover:shadow-md hover:-translate-y-0.5"
+              className="inline-flex items-center justify-center gap-2 w-full rounded-2xl border border-sky-200 bg-sky-50 px-5 py-3 font-semibold text-sky-700 transition-all duration-300 hover:bg-sky-100 hover:border-sky-300 hover:shadow-md hover:-translate-y-0.5"
             >
-              🚀 Register as Admin
+              Register as Admin
             </Link>
           </div>
         </div>

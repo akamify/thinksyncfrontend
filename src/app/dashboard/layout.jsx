@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -17,6 +18,8 @@ import {
   Loader2,
 } from "lucide-react";
 import { getUserProfile } from "../../lib/api";
+import { useAuth } from "../../context/AuthContext";
+import { useProtectUserRoute } from "../../hooks/useAdminProtection";
 
 const navItems = [
   { key: "dashboard", label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
@@ -121,9 +124,12 @@ function SidebarNav({ pathname, onNavigate }) {
 export default function DashboardLayout({
   children,
   user: initialUser = null,
-  onLogout,
 }) {
+  useProtectUserRoute();
+
+  const router = useRouter();
   const pathname = usePathname();
+  const { logout } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [profile, setProfile] = useState(initialUser);
@@ -132,8 +138,6 @@ export default function DashboardLayout({
   const closeMobile = () => setMobileMenuOpen(false);
 
   useEffect(() => {
-    let mounted = true;
-
     const loadProfile = async () => {
       try {
         setProfileLoading(true);
@@ -152,11 +156,12 @@ export default function DashboardLayout({
     };
 
     loadProfile();
-
-    return () => {
-      mounted = false;
-    };
   }, [initialUser]);
+
+  const handleLogout = () => {
+    logout?.();
+    router.replace("/login");
+  };
 
   const resolvedUser = useMemo(() => {
     return {
@@ -201,7 +206,7 @@ export default function DashboardLayout({
 
             <div className="mt-auto border-t border-slate-100 p-4 lg:p-5">
               <button
-                onClick={onLogout}
+                onClick={handleLogout}
                 className="group flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold text-slate-500 transition-all hover:bg-rose-50 hover:text-rose-600"
               >
                 <LogOut className="h-5 w-5 shrink-0 transition-transform group-hover:-translate-x-1" />
@@ -345,7 +350,7 @@ export default function DashboardLayout({
                 </div>
 
                 <button
-                  onClick={onLogout}
+                  onClick={handleLogout}
                   className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-rose-600 shadow-sm transition hover:border-rose-100 hover:bg-rose-50"
                 >
                   <LogOut className="h-4 w-4" />

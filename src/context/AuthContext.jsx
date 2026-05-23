@@ -7,21 +7,14 @@ import {
   getUserProfile,
   clearAccessToken,
 } from "../lib/api";
+import { buildAuthState, getAuthUserFromResponse, getDefaultAuthState } from "../lib/auth";
 
 const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
   const [auth, setAuth] = useState({
+    ...getDefaultAuthState(),
     loading: true,
-    role: null,
-    accountType: null,
-    isEmployee: false,
-    isCompanyAdmin: false,
-    isAdmin: false,
-    isPendingAdmin: false,
-    status: null,
-    customRoles: [],
-    user: null,
   });
 
   useEffect(() => {
@@ -31,66 +24,41 @@ export const AuthProvider = ({ children }) => {
 
         if (!token) {
           setAuth({
-            loading: false,
-            role: null,
-            accountType: null,
-            isEmployee: false,
-            isCompanyAdmin: false,
-            isAdmin: false,
-            isPendingAdmin: false,
-            status: null,
-            customRoles: [],
-            user: null,
+            ...getDefaultAuthState(),
           });
           return;
         }
 
-        const [kycRes, userRes] = await Promise.all([
-          getKycConfigAndStatus(),
+        const [userRes, kycResult] = await Promise.allSettled([
           getUserProfile(),
+          getKycConfigAndStatus(),
         ]);
 
-        const u = userRes?.user || userRes;
-        const accountType = kycRes?.accountType || null;
-        const roleValue = kycRes?.role || null;
+        if (userRes.status !== "fulfilled" || !userRes.value) {
+          throw userRes.status === "rejected" ? userRes.reason : new Error("Profile not found.");
+        }
 
-        // Determine role flags
-        const isAdmin = roleValue === "admin" || roleValue === "super_admin";
-        const isPendingAdmin = roleValue === "pending_admin";
-        const hasCustomRoles = kycRes?.customRoles?.length > 0;
+        const profile = userRes.value?.user || userRes.value;
+        const kycRes = kycResult.status === "fulfilled" ? kycResult.value : null;
+        const authUser = getAuthUserFromResponse(profile);
 
-        setAuth({
-          loading: false,
-          role: roleValue,
-          accountType,
-          isEmployee: accountType === "employee" || kycRes?.isEmployee === true,
-          isCompanyAdmin:
-            accountType === "company_admin" || kycRes?.isCompanyAdmin === true,
-          isAdmin: isAdmin || hasCustomRoles,
-          isPendingAdmin,
-          status: kycRes?.status || null,
-          customRoles: kycRes?.customRoles || [],
-          user: {
-            _id: u?._id,
-            username: u?.username,
-            email: u?.email,
-            phoneNumber: u?.phoneNumber,
-          },
-        });
+        setAuth(
+          buildAuthState({
+            role: kycRes?.role || authUser.role,
+            accountType: kycRes?.accountType || profile?.accountType || null,
+            isEmployee:
+              kycRes?.isEmployee === true || profile?.isEmployee === true,
+            isCompanyAdmin:
+              kycRes?.isCompanyAdmin === true || profile?.isCompanyAdmin === true,
+            status: kycRes?.status || authUser.status || profile?.status || null,
+            customRoles: kycRes?.customRoles || authUser.customRoles,
+            user: authUser.user,
+          }),
+        );
       } catch (err) {
         console.error("Auth init error:", err);
-        setAuth({
-          loading: false,
-          role: null,
-          accountType: null,
-          isEmployee: false,
-          isCompanyAdmin: false,
-          isAdmin: false,
-          isPendingAdmin: false,
-          status: null,
-          customRoles: [],
-          user: null,
-        });
+        clearAccessToken?.();
+        setAuth(getDefaultAuthState());
       }
     }
 
@@ -106,23 +74,17 @@ export const AuthProvider = ({ children }) => {
     customRoles = [],
     user = null,
   }) => {
-    const normalizedRole = role ? String(role).toLowerCase() : null;
-    const isAdmin = normalizedRole === "admin" || normalizedRole === "super_admin";
-    const isPendingAdmin = normalizedRole === "pending_admin";
-    const hasCustomRoles = customRoles?.length > 0;
-
     setAuth((prev) => ({
       ...prev,
-      loading: false,
-      role: normalizedRole,
-      accountType: accountType || null,
-      isEmployee: Boolean(isEmployee),
-      isCompanyAdmin: Boolean(isCompanyAdmin),
-      isAdmin: isAdmin || hasCustomRoles,
-      isPendingAdmin,
-      status: status || null,
-      customRoles,
-      user,
+      ...buildAuthState({
+        role,
+        accountType,
+        isEmployee,
+        isCompanyAdmin,
+        status,
+        customRoles,
+        user,
+      }),
     }));
   };
 
@@ -135,21 +97,7 @@ export const AuthProvider = ({ children }) => {
 
   const logout = () => {
     clearAccessToken?.();
-    localStorage.removeItem("accessToken");
-    localStorage.removeItem("refreshToken");
-    localStorage.removeItem("user");
-    setAuth({
-      loading: false,
-      role: null,
-      accountType: null,
-      isEmployee: false,
-      isCompanyAdmin: false,
-      isAdmin: false,
-      isPendingAdmin: false,
-      status: null,
-      customRoles: [],
-      user: null,
-    });
+    setAuth(getDefaultAuthState());
   };
 
   return (
