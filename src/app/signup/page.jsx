@@ -270,15 +270,6 @@ export default function UserRegistrationForm() {
                   Log in
                 </Link>
               </p>
-              <p className="text-sm text-slate-500">
-                Listing your workspace as a partner?{" "}
-                <Link
-                  href="/admin-registration"
-                  className="font-semibold text-slate-900 hover:text-orange-600"
-                >
-                  Register as admin
-                </Link>
-              </p>
             </div>
           </div>
         </div>

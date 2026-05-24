@@ -13,7 +13,7 @@ import {
   User,
   Camera,
   Sparkles,
-  BadgeCheck,
+  BadgeCheck, 
   ArrowRight,
   Lock,
   Zap,

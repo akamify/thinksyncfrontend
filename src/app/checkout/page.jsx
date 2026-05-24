@@ -196,7 +196,7 @@ export default function CheckoutPage() {
       }
 
       return chargeLines.map((line, index) => ({
-        id: `${item.id || 'item'}-${line.planType}-${index}`,
+        id: `${item._id || item.id || crypto.randomUUID()}-${line.planType}-${index}`,
         name: item.name || 'Item',
         type: line.planType,
         qty: Number(line.units || 0) * qty,
@@ -288,6 +288,10 @@ export default function CheckoutPage() {
     // resource booking must be persisted in resources[]
     const bookingResourceEntries = [];
 
+
+
+ 
+
     if (isResourceBooking) {
       bookingResourceEntries.push({
         resourceId: mainItem.id,
@@ -296,13 +300,75 @@ export default function CheckoutPage() {
       });
     }
 
-    resourceItems.forEach((r) => {
-      bookingResourceEntries.push({
-        resourceId: r.id,
-        qty: Math.max(1, Number(r.qty || 1)),
-        unitPrice: Number(getUnitPriceFor(r, bookingWindow.bookingType) || 0),
-      });
+    resourceItems.forEach((item) => {
+      const source = String(
+        item?.source || ''
+      ).toLowerCase();
+
+      // =========================
+      // RESOURCE
+      // =========================
+      if (source === 'resource') {
+        bookingResourceEntries.push({
+          resourceId:
+            item._id || item.id,
+          name:
+            item.name || '',
+
+          type:
+            item.type || '',
+
+          quantity: Math.max(
+            1,
+            Number(item.qty || 1)
+          ),
+
+          unitPrice: Number(
+            getUnitPriceFor(
+              item,
+              bookingWindow.bookingType
+            ) || 0
+          ),
+        });
+
+
+      }
+
+      // =========================
+      // ADDON
+      // =========================
+      if (source === 'addon') {
+        bookingAddonEntries.push({
+          addonId:
+            item._id || item.id,
+
+
+          title:
+            item.title ||
+            item.name ||
+            '',
+
+          type:
+            item.type || '',
+
+          quantity: Math.max(
+            1,
+            Number(item.qty || 1)
+          ),
+
+          unitPrice: Number(
+            item.unitPrice ||
+            item.price ||
+            item.meta?.price ||
+            item.meta?.foodPrice ||
+            0
+          ),
+        });
+
+
+      }
     });
+
 
     const payloadSpaceType = isResourceBooking
       ? mainItem?.type ||
@@ -319,8 +385,13 @@ export default function CheckoutPage() {
       // (e.g., meeting_room) instead of the parent space's type (e.g., privateOffice).
       // For space/plan bookings we keep the selected space type.
       spaceType: payloadSpaceType,
-      resources: bookingResourceEntries,
-      bookingType: bookingWindow.bookingType,
+      resources: bookingResourceEntries.filter(
+        (r) => r.resourceId
+      ),
+
+      addons: bookingAddonEntries.filter(
+        (a) => a.addonId
+      ), bookingType: bookingWindow.bookingType,
       plan: chosenPlanId
         ? {
           type: bookingWindow.bookingType,

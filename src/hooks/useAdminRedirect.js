@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { clearAccessToken, getAccessToken, getKycConfigAndStatus } from "@/lib/api";
-import { getAdminDestination, getPostLoginDestination, redirectTo } from "@/lib/auth";
+import { getPostLoginDestination, redirectTo } from "@/lib/auth";
 
 export const useRedirectIfLoggedIn = () => {
   const router = useRouter();
@@ -17,7 +17,7 @@ export const useRedirectIfLoggedIn = () => {
       if (!token) return;
 
       try {
-        const { role, customRoles, status } = await getKycConfigAndStatus();
+        const { role, status, customRoles } = await getKycConfigAndStatus();
         if (!alive) return;
 
         redirectTo(
@@ -29,11 +29,11 @@ export const useRedirectIfLoggedIn = () => {
           router,
         );
       } catch (error) {
-        console.error("Admin redirect check failed:", error);
+        console.error("Redirect check failed:", error);
         clearAccessToken();
 
         if (alive) {
-          router.replace("/admin-login");
+          router.replace("/login");
         }
       }
     };
@@ -46,7 +46,7 @@ export const useRedirectIfLoggedIn = () => {
   }, [router]);
 };
 
-export const useRequireIdentifier = (identifier, fallback = "/admin-login") => {
+export const useRequireIdentifier = (identifier, fallback = "/login") => {
   const router = useRouter();
 
   useEffect(() => {
@@ -68,16 +68,6 @@ export default function useUserRedirectIfLoggedIn() {
     const token = getAccessToken();
     if (!token || searchParams?.get("intent")) return;
 
-    if (auth?.isAdmin) {
-      redirectTo(getAdminDestination(), router);
-      return;
-    }
-
-    if (auth?.isPendingAdmin) {
-      router.replace("/kyc");
-      return;
-    }
-
     if (auth?.role) {
       router.replace(getPostLoginDestination({ role: auth.role, status: auth.status }));
       return;
@@ -85,14 +75,5 @@ export default function useUserRedirectIfLoggedIn() {
 
     clearAccessToken();
     router.replace(pathname === "/signup" ? "/signup" : "/login");
-  }, [
-    auth?.isAdmin,
-    auth?.isPendingAdmin,
-    auth?.loading,
-    auth?.role,
-    auth?.status,
-    pathname,
-    router,
-    searchParams,
-  ]);
+  }, [auth?.loading, auth?.role, auth?.status, pathname, router, searchParams]);
 }

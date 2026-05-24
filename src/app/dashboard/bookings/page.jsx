@@ -117,22 +117,38 @@ function getStatusStyles(status) {
 }
 
 function getBookingItems(booking) {
-  const raw = booking?.resources || booking?.items || booking?.addons || [];
-  if (!Array.isArray(raw)) return [];
+  const resources = Array.isArray(booking?.resources)
+    ? booking.resources
+    : [];
+
+  const addons = Array.isArray(booking?.addons)
+    ? booking.addons
+    : [];
+
+  const raw = [
+    ...resources,
+    ...addons,
+  ];
 
   return raw
     .map((entry) => {
-      const resource = entry?.resourceId || entry?.itemId || entry;
+      const resource =
+        entry?.resourceId ||
+        entry?.addonId ||
+        entry?.itemId ||
+        entry;
+
+
       const name =
-        resource?.name ||
         entry?.name ||
-        entry?.label ||
+        resource?.name ||
         resource?.title ||
+        entry?.label ||
         "Item";
 
       const type =
-        resource?.type ||
         entry?.type ||
+        resource?.type ||
         entry?.category ||
         booking?.bookingType ||
         "item";
@@ -144,7 +160,11 @@ function getBookingItems(booking) {
         resource?.startingPrice ??
         0;
 
-      const qty = Number(entry?.quantity || entry?.qty || 1);
+      const qty = Number(
+        entry?.quantity ||
+        entry?.qty ||
+        1
+      );
 
       const image =
         resource?.images?.[0]?.url ||
@@ -154,7 +174,11 @@ function getBookingItems(booking) {
         null;
 
       return {
-        id: resource?._id || entry?._id || `${name}-${type}`,
+        id:
+          resource?._id ||
+          entry?._id ||
+          `${name}-${type}`,
+
         name,
         type,
         unitPrice: Number(unitPrice) || 0,
@@ -163,7 +187,10 @@ function getBookingItems(booking) {
       };
     })
     .filter(Boolean);
+
+
 }
+
 
 function getResourceLabel(type) {
   if (!type) return "Item";
@@ -255,15 +282,14 @@ function BookingRow({ item, onCancel, isCancelling, onView }) {
               {item?.space?.name || "Workspace"}
             </h3>
             <span
-              className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                state === "cancelled"
-                  ? "bg-rose-100 text-rose-700"
-                  : state === "completed"
+              className={`rounded-full px-3 py-1 text-xs font-semibold ${state === "cancelled"
+                ? "bg-rose-100 text-rose-700"
+                : state === "completed"
                   ? "bg-blue-100 text-blue-700"
                   : state === "current"
-                  ? "bg-emerald-100 text-emerald-700"
-                  : "bg-amber-100 text-amber-700"
-              }`}
+                    ? "bg-emerald-100 text-emerald-700"
+                    : "bg-amber-100 text-amber-700"
+                }`}
             >
               {state}
             </span>
@@ -288,7 +314,7 @@ function BookingRow({ item, onCancel, isCancelling, onView }) {
           <div className="mt-3 flex flex-wrap gap-2">
             {bookedItems.slice(0, 3).map((bi) => (
               <span
-                key={bi.id}
+                key={`${bi.id}-${index}`}
                 className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-700 ring-1 ring-slate-200"
               >
                 <Package className="h-3.5 w-3.5" />
@@ -357,7 +383,7 @@ export default function Booking() {
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [cancellingId, setCancellingId] = useState(null);
-  const [filter, setFilter] = useState("current");
+  const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [limit] = useState(6);
@@ -468,9 +494,8 @@ export default function Booking() {
             className="group flex items-center justify-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-slate-200 transition-all hover:bg-slate-50 active:scale-95 disabled:opacity-50"
           >
             <RefreshCcw
-              className={`h-4 w-4 transition-transform group-hover:rotate-180 ${
-                loading ? "animate-spin" : ""
-              }`}
+              className={`h-4 w-4 transition-transform group-hover:rotate-180 ${loading ? "animate-spin" : ""
+                }`}
             />
             Sync Data
           </button>
@@ -482,16 +507,14 @@ export default function Booking() {
               whileHover={{ y: -2 }}
               key={f.key}
               onClick={() => setFilter(f.key)}
-              className={`relative overflow-hidden rounded-2xl p-4 text-left transition-all ${
-                filter === f.key
-                  ? "bg-slate-900 text-white shadow-xl shadow-slate-900/20 ring-1 ring-slate-900"
-                  : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-slate-300 hover:shadow-md"
-              }`}
+              className={`relative overflow-hidden rounded-2xl p-4 text-left transition-all ${filter === f.key
+                ? "bg-slate-900 text-white shadow-xl shadow-slate-900/20 ring-1 ring-slate-900"
+                : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-slate-300 hover:shadow-md"
+                }`}
             >
               <p
-                className={`text-xs font-bold uppercase tracking-wider ${
-                  filter === f.key ? "text-slate-300" : "text-slate-500"
-                }`}
+                className={`text-xs font-bold uppercase tracking-wider ${filter === f.key ? "text-slate-300" : "text-slate-500"
+                  }`}
               >
                 {f.label}
               </p>
@@ -767,9 +790,8 @@ function BookingModal({ booking, onClose, onCancel, cancellingId }) {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`relative flex items-center gap-2 whitespace-nowrap py-4 px-4 text-sm font-bold transition-colors ${
-                activeTab === tab.id ? "text-blue-600" : "text-slate-400 hover:text-slate-600"
-              }`}
+              className={`relative flex items-center gap-2 whitespace-nowrap py-4 px-4 text-sm font-bold transition-colors ${activeTab === tab.id ? "text-blue-600" : "text-slate-400 hover:text-slate-600"
+                }`}
             >
               {tab.icon}
               {tab.label}
@@ -915,9 +937,9 @@ function BookingModal({ booking, onClose, onCancel, cancellingId }) {
 
                 {bookedItems.length > 0 ? (
                   <div className="space-y-4">
-                    {bookedItems.map((item) => (
+                    {bookedItems.map((item, index) => (
                       <div
-                        key={item.id}
+                        key={`${item.id}-${index}`}
                         className="flex gap-4 rounded-3xl border border-slate-100 bg-white p-4 shadow-sm"
                       >
                         <div className="h-20 w-20 shrink-0 overflow-hidden rounded-2xl bg-slate-100">

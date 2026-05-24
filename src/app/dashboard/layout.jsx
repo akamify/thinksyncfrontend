@@ -1,9 +1,8 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import {
   CalendarDays,
   CreditCard,
@@ -16,10 +15,10 @@ import {
   Menu,
   X,
   Loader2,
+  ArrowLeft,
 } from "lucide-react";
 import { getUserProfile } from "../../lib/api";
 import { useAuth } from "../../context/AuthContext";
-// import { useProtectUserRoute } from "../../hooks/useAdminProtection";
 
 const navItems = [
   { key: "dashboard", label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
@@ -37,7 +36,9 @@ function getDisplayName(profile, fallback = "User") {
   const username = safeTrim(profile?.username);
   const name = safeTrim(profile?.name);
   const email = safeTrim(profile?.email);
-  const phone = safeTrim(profile?.phone || profile?.mobile || profile?.phoneNumber || profile?.mobileNumber);
+  const phone = safeTrim(
+    profile?.phone || profile?.mobile || profile?.phoneNumber || profile?.mobileNumber
+  );
 
   if (username) return username;
   if (name) return name;
@@ -48,7 +49,9 @@ function getDisplayName(profile, fallback = "User") {
 
 function getContactLabel(profile) {
   const email = safeTrim(profile?.email);
-  const phone = safeTrim(profile?.phone || profile?.mobile || profile?.phoneNumber || profile?.mobileNumber);
+  const phone = safeTrim(
+    profile?.phone || profile?.mobile || profile?.phoneNumber || profile?.mobileNumber
+  );
 
   if (email) return email;
   if (phone) return phone;
@@ -70,9 +73,10 @@ function getInitials(profile) {
     return parts[0].slice(0, 2).toUpperCase();
   }
 
-  const phone = safeTrim(profile?.phone || profile?.mobile || profile?.phoneNumber || profile?.mobileNumber);
-  if (phone) return phone.slice(-2).padStart(2, "0");
-  return "U";
+  const phone = safeTrim(
+    profile?.phone || profile?.mobile || profile?.phoneNumber || profile?.mobileNumber
+  );
+  return phone ? phone.slice(-2).padStart(2, "0") : "U";
 }
 
 function getVerificationLabel(profile) {
@@ -103,14 +107,16 @@ function SidebarNav({ pathname, onNavigate }) {
               key={item.key}
               href={item.href}
               onClick={onNavigate}
-              className={`group flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold transition-all duration-300 ${active
-                ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/20"
-                : "text-slate-500 hover:bg-slate-50 hover:text-indigo-600"
-                }`}
+              className={`group flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold transition-all duration-300 ${
+                active
+                  ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/20"
+                  : "text-slate-500 hover:bg-slate-50 hover:text-indigo-600"
+              }`}
             >
               <Icon
-                className={`h-5 w-5 shrink-0 transition-transform duration-300 ${active ? "scale-110" : "group-hover:scale-110"
-                  }`}
+                className={`h-5 w-5 shrink-0 transition-transform duration-300 ${
+                  active ? "scale-110" : "group-hover:scale-110"
+                }`}
               />
               <span>{item.label}</span>
             </Link>
@@ -121,15 +127,11 @@ function SidebarNav({ pathname, onNavigate }) {
   );
 }
 
-export default function DashboardLayout({
-  children,
-  user: initialUser = null,
-}) {
-  // useProtectUserRoute();
-
+export default function DashboardLayout({ children, user: initialUser = null }) {
   const router = useRouter();
   const pathname = usePathname();
   const { logout } = useAuth();
+
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [profile, setProfile] = useState(initialUser);
@@ -141,13 +143,8 @@ export default function DashboardLayout({
     const loadProfile = async () => {
       try {
         setProfileLoading(true);
-
         const user = await getUserProfile();
-
-        console.log("USER:", user);
-
         setProfile(user);
-
       } catch (error) {
         console.error("getUserProfile failed:", error);
       } finally {
@@ -164,22 +161,26 @@ export default function DashboardLayout({
   };
 
   const resolvedUser = useMemo(() => {
+    const current = profile || initialUser;
     return {
-      name: getDisplayName(profile || initialUser),
-      contact: getContactLabel(profile || initialUser),
-      initials: getInitials(profile || initialUser),
-      verification: getVerificationLabel(profile || initialUser),
-      verificationTone: getVerificationTone(profile || initialUser),
-      role: profile?.role || initialUser?.role || "user",
+      name: getDisplayName(current),
+      contact: getContactLabel(current),
+      initials: getInitials(current),
+      verification: getVerificationLabel(current),
+      verificationTone: getVerificationTone(current),
+      role: current?.role || "user",
     };
   }, [profile, initialUser]);
 
   useEffect(() => {
-    const handleScroll = (e) => setScrolled(e.target.scrollTop > 20);
     const mainRef = document.getElementById("main-scroll-area");
-    if (mainRef) mainRef.addEventListener("scroll", handleScroll);
+    if (!mainRef) return;
+
+    const handleScroll = (e) => setScrolled(e.target.scrollTop > 20);
+    mainRef.addEventListener("scroll", handleScroll);
+
     return () => {
-      if (mainRef) mainRef.removeEventListener("scroll", handleScroll);
+      mainRef.removeEventListener("scroll", handleScroll);
     };
   }, []);
 
@@ -188,13 +189,24 @@ export default function DashboardLayout({
       <div className="grid h-screen lg:grid-cols-[280px_1fr]">
         <aside className="relative z-30 hidden h-screen overflow-hidden border-r border-slate-200/60 bg-white lg:flex lg:flex-col">
           <div className="flex h-full flex-col">
-            <div className="flex items-center justify-between p-6 lg:py-8">
+            <div className="border-b border-slate-100 p-5 lg:p-6">
+              <button
+                type="button"
+                onClick={() => router.back()}
+                className="mb-4 inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 hover:text-indigo-600"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                <span>Back</span>
+              </button>
+
               <div className="flex items-center gap-3">
                 <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-indigo-700 text-white shadow-lg shadow-indigo-500/30">
                   <LayoutDashboard className="h-5 w-5" />
                 </div>
                 <div>
-                  <h1 className="text-xl font-black tracking-tight text-slate-900">WorkSpace</h1>
+                  <h1 className="text-xl font-black tracking-tight text-slate-900">
+                    WorkSpace
+                  </h1>
                   <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
                     Dashboard
                   </p>
@@ -206,6 +218,7 @@ export default function DashboardLayout({
 
             <div className="mt-auto border-t border-slate-100 p-4 lg:p-5">
               <button
+                type="button"
                 onClick={handleLogout}
                 className="group flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold text-slate-500 transition-all hover:bg-rose-50 hover:text-rose-600"
               >
@@ -218,13 +231,15 @@ export default function DashboardLayout({
 
         <main className="relative flex h-screen min-w-0 flex-col overflow-hidden">
           <header
-            className={`sticky top-0 z-20 transition-all duration-300 ${scrolled
-              ? "border-b border-slate-200/50 bg-white/80 shadow-sm backdrop-blur-xl"
-              : "border-b border-transparent bg-transparent"
-              }`}
+            className={`sticky top-0 z-20 transition-all duration-300 ${
+              scrolled
+                ? "border-b border-slate-200/50 bg-white/80 shadow-sm backdrop-blur-xl"
+                : "border-b border-transparent bg-transparent"
+            }`}
           >
             <div className="flex items-center gap-3 px-4 py-3 sm:px-6 lg:px-8 lg:py-4">
               <button
+                type="button"
                 onClick={() => setMobileMenuOpen(true)}
                 className="rounded-xl p-2.5 text-slate-600 transition-all hover:bg-white hover:shadow-sm lg:hidden"
                 aria-label="Open menu"
@@ -244,7 +259,10 @@ export default function DashboardLayout({
               <div className="flex-1 sm:hidden" />
 
               <div className="flex items-center gap-2 sm:gap-4">
-                <button className="relative rounded-full p-2.5 text-slate-500 transition-all hover:bg-white hover:text-indigo-600 hover:shadow-sm">
+                <button
+                  type="button"
+                  className="relative rounded-full p-2.5 text-slate-500 transition-all hover:bg-white hover:text-indigo-600 hover:shadow-sm"
+                >
                   <Bell className="h-5 w-5" />
                   <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white" />
                 </button>
@@ -298,7 +316,16 @@ export default function DashboardLayout({
 
           <aside className="absolute bottom-0 left-0 top-0 w-[85%] max-w-sm bg-white shadow-2xl transition-transform animate-in slide-in-from-left">
             <div className="flex h-full flex-col overflow-hidden">
-              <div className="flex items-center justify-between border-b border-slate-100 p-5">
+              <div className="border-b border-slate-100 p-5">
+                <button
+                  type="button"
+                  onClick={() => router.back()}
+                  className="mb-4 inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 hover:text-indigo-600"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                  <span>Back</span>
+                </button>
+
                 <div className="flex items-center gap-3">
                   <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-white">
                     <LayoutDashboard className="h-5 w-5" />
@@ -307,14 +334,11 @@ export default function DashboardLayout({
                     <h1 className="text-lg font-black tracking-tight text-slate-900">
                       WorkSpace
                     </h1>
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                      Dashboard
+                    </p>
                   </div>
                 </div>
-                <button
-                  onClick={closeMobile}
-                  className="rounded-full p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
-                >
-                  <X className="h-5 w-5" />
-                </button>
               </div>
 
               <div className="flex-1 overflow-y-auto py-4">
@@ -350,6 +374,7 @@ export default function DashboardLayout({
                 </div>
 
                 <button
+                  type="button"
                   onClick={handleLogout}
                   className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-rose-600 shadow-sm transition hover:border-rose-100 hover:bg-rose-50"
                 >

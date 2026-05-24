@@ -106,35 +106,12 @@ export function clearAuthStorage() {
   });
 }
 
-export function getAdminDestination() {
-  const configured = process.env.NEXT_PUBLIC_ADMIN_APP_URL?.trim();
-  if (configured) {
-    return configured;
-  }
-
-  return "http://localhost:3000/admin";
-}
-
-export function getPostLoginDestination({
-  role,
-  status = null,
-  customRoles = [],
-} = {}) {
-  if (isPendingAdminRole(role, status)) {
-    return "/kyc";
-  }
-
-  if (isAdminRole(role, customRoles)) {
-    return getAdminDestination();
-  }
-
+export function getPostLoginDestination() {
   return "/dashboard";
 }
 
-export function getLoginRouteForPath(pathname = "") {
-  return pathname.startsWith("/admin") || pathname.startsWith("/kyc")
-    ? "/admin-login"
-    : "/login";
+export function getLoginRouteForPath() {
+  return "/login";
 }
 
 export function isAbsoluteUrl(value) {

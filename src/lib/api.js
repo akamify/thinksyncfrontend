@@ -258,7 +258,7 @@ export const getMyBookings = async (params = {}) => {
     const query = new URLSearchParams(params).toString();
 
     const res = await api.get(`/payout/me/bookings?${query}`);
-
+    
     return res.data;
   } catch (err) {
     console.error('getMyBookings error:', err);

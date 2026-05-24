@@ -221,15 +221,6 @@ export default function UserLogin() {
                 </Link>
               </p>
               <p className="text-sm text-slate-500">
-                Want to onboard a workspace as partner admin?{" "}
-                <Link
-                  href="/admin-registration"
-                  className="font-semibold text-slate-900 hover:text-orange-600 transition-colors"
-                >
-                  Register as admin
-                </Link>
-              </p>
-              <p className="text-sm text-slate-500">
                 Protected by Enterprise Shield.{" "}
                 <Link
                   href="/terms"
