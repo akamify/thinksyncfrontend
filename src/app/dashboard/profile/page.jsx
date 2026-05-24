@@ -181,16 +181,35 @@ export default function ProfilePage() {
 
           <div className="md:col-span-2 space-y-6">
             <div className="bg-white rounded-lg shadow p-6">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-md font-semibold">KYC Summary</h3>
-                <div
-                  className={`text-sm font-semibold px-3 py-1 rounded-full ${
-                    (kyc?.status === "approved" && "bg-green-100 text-green-700") ||
-                    (kyc?.status === "pending" && "bg-yellow-100 text-yellow-800") ||
-                    "bg-slate-100 text-slate-700"
-                  }`}
-                >
-                  {(kyc?.status || "not_submitted").toUpperCase()}
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-4">
+                <div>
+                  <h3 className="text-md font-semibold">KYC Summary</h3>
+                  <p className="text-sm text-slate-500 mt-1">
+                    {kyc?.status === "approved"
+                      ? "Your KYC is complete. You can book coworking space without interruption."
+                      : "Complete your KYC to unlock bookings, space access, and full membership features."
+                    }
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <div
+                    className={`text-sm font-semibold px-3 py-1 rounded-full ${
+                      (kyc?.status === "approved" && "bg-green-100 text-green-700") ||
+                      (kyc?.status === "pending" && "bg-yellow-100 text-yellow-800") ||
+                      "bg-slate-100 text-slate-700"
+                    }`}
+                  >
+                    {(kyc?.status || "not_submitted").toUpperCase()}
+                  </div>
+                  {kyc?.status !== "approved" ? (
+                    <button
+                      type="button"
+                      onClick={() => router.push("/user-kyc")}
+                      className="rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800"
+                    >
+                      {kyc?.status === "pending" ? "Continue KYC" : "Complete KYC"}
+                    </button>
+                  ) : null}
                 </div>
               </div>
 

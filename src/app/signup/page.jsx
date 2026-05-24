@@ -60,7 +60,9 @@ export default function UserRegistrationForm() {
     try {
       await registerAdminOtp(name, id);
       setMessage("Verification code sent successfully.");
-      router.push(`/user-verification?identifier=${encodeURIComponent(id)}`);
+      router.push(
+        `/user-verification?identifier=${encodeURIComponent(id)}&source=signup`,
+      );
     } catch (err) {
       setError(
         err?.response?.data?.message ||

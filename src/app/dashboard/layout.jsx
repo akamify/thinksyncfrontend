@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { getUserProfile } from "../../lib/api";
 import { useAuth } from "../../context/AuthContext";
-import { useProtectUserRoute } from "../../hooks/useAdminProtection";
+// import { useProtectUserRoute } from "../../hooks/useAdminProtection";
 
 const navItems = [
   { key: "dashboard", label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
@@ -125,7 +125,7 @@ export default function DashboardLayout({
   children,
   user: initialUser = null,
 }) {
-  useProtectUserRoute();
+  // useProtectUserRoute();
 
   const router = useRouter();
   const pathname = usePathname();

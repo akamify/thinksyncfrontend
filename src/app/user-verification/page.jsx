@@ -51,6 +51,7 @@ export default function UserVerifyOtp() {
 
   const [identifierFromUrl, setIdentifierFromUrl] = useState("");
   const [identifier, setIdentifier] = useState("");
+  const [source, setSource] = useState("login");
   const [otp, setOtp] = useState("");
   const [loading, setLoading] = useState(false);
   const [resendLoading, setResendLoading] = useState(false);
@@ -60,14 +61,16 @@ export default function UserVerifyOtp() {
 
   useEffect(() => {
     const nextIdentifier = normalizeIdentifier(searchParams?.get("identifier"));
+    const nextSource = searchParams?.get("source") || "login";
 
     if (!nextIdentifier) {
-      router.replace("/login");
+      router.replace(nextSource === "signup" ? "/signup" : "/login");
       return;
     }
 
     setIdentifierFromUrl(nextIdentifier);
     setIdentifier(nextIdentifier);
+    setSource(nextSource);
   }, [router, searchParams]);
 
   useEffect(() => {
@@ -281,7 +284,9 @@ export default function UserVerifyOtp() {
 
                 <button
                   type="button"
-                  onClick={() => router.replace("/login")}
+                  onClick={() =>
+                    router.replace(source === "signup" ? "/signup" : "/login")
+                  }
                   className="text-sm text-slate-500 transition-colors hover:text-slate-700"
                 >
                   {identifierMeta.changeLabel}

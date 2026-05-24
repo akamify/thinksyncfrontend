@@ -303,7 +303,7 @@ export const createEnquiry = async (payload) => {
   }
 };
 
-export async function getCities() {
+export async function getCities() { 
   try {
     const res = await api.get('/location/getCity');
 

@@ -51,7 +51,9 @@ export default function UserLogin() {
     try {
       await sendOtp({ identifier: normalized });
       setMessage("OTP has been sent. Please check your email or SMS.");
-      router.push(`/user-verification?identifier=${encodeURIComponent(normalized)}`);
+      router.push(
+        `/user-verification?identifier=${encodeURIComponent(normalized)}&source=login`,
+      );
     } catch (err) {
       const serverMessage = err?.response?.data?.message || err?.message;
       setError(serverMessage || "Something went wrong. Please try again.");
