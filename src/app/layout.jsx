@@ -2,6 +2,7 @@ import "../styles/index.css";
 import Providers from "./providers";
 import { AuthProvider } from "@/context/AuthContext";
 import Script from "next/script"; // ✅ Import this
+import VisitorFeedbackWidget from "@/components/VisitorFeedbackWidget";
 
 export const viewport = {
   width: "device-width",
@@ -23,6 +24,8 @@ export default function RootLayout({ children }) {
         <Providers>
           <AuthProvider>{children}</AuthProvider>
         </Providers>
+
+        <VisitorFeedbackWidget />
 
         <Script
           id="razorpay-checkout-js"

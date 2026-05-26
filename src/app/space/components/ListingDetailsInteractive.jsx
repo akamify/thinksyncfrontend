@@ -86,7 +86,12 @@ function createBookingTarget(space, resourceId = null) {
 
   return {
     id: resourceId || space._id || null,
+
     resourceId: resourceId || null,
+
+    // ✅ IMPORTANT FIX
+    mode: resourceId ? 'resource' : 'space',
+
     spaceType: space.spaceType || null,
   };
 }

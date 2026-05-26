@@ -294,21 +294,19 @@ function ProfileSummaryCard({ profile }) {
 
       <div className="mt-4 flex flex-wrap gap-2">
         <span
-          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ring-1 ${
-            isEmailVerified
+          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ring-1 ${isEmailVerified
               ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
               : "bg-slate-50 text-slate-600 ring-slate-200"
-          }`}
+            }`}
         >
           <BadgeCheck className="h-3.5 w-3.5" />
           {isEmailVerified ? "Email verified" : "Email not verified"}
         </span>
         <span
-          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ring-1 ${
-            isPhoneVerified
+          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ring-1 ${isPhoneVerified
               ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
               : "bg-slate-50 text-slate-600 ring-slate-200"
-          }`}
+            }`}
         >
           <Phone className="h-3.5 w-3.5" />
           {isPhoneVerified ? "Phone verified" : "Phone not verified"}
@@ -379,9 +377,9 @@ function BookingRow({ item, onCancel, isCancelling }) {
 
           {bookedItems.length > 0 && (
             <div className="mt-3 flex flex-wrap gap-2">
-              {bookedItems.slice(0, 3).map((bi) => (
+              {bookedItems.slice(0, 3).map((bi, index) => (
                 <span
-                  key={bi.id}
+                  key={`${bi.id}-${index}`}
                   className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-700 ring-1 ring-slate-200"
                 >
                   <Package className="h-3.5 w-3.5" />

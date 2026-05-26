@@ -289,17 +289,21 @@ export default function CheckoutPage() {
     const bookingResourceEntries = [];
 
 
+    const bookingAddonEntries = [];
 
- 
 
     if (isResourceBooking) {
       bookingResourceEntries.push({
         resourceId: mainItem.id,
         qty: Math.max(1, Number(mainItem.qty || 1)),
-        unitPrice: Number(getUnitPriceFor(mainItem, bookingWindow.bookingType) || 0),
+        unitPrice: Number(
+          getUnitPriceFor(
+            mainItem,
+            bookingWindow.bookingType
+          ) || 0
+        ),
       });
     }
-
     resourceItems.forEach((item) => {
       const source = String(
         item?.source || ''
