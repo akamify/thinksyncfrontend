@@ -17,13 +17,15 @@ const MobileMenu = ({ isOpen, onClose, navigationItems, currentPath }) => {
   }, [isOpen]);
 
   const isActive = (href) => currentPath === href;
-  const { role, status, loading, logout, user } = useAuth();
+  const { role, status, loading, logout, user, workspaceHome, isEmployee } = useAuth();
   const isLoggedIn = Boolean(role || user);
+  const hasWorkspaceEntry = Boolean(isEmployee && workspaceHome);
 
   // CTA in footer only; quick actions in body should NOT duplicate CTA
   const getCtaConfig = () => {
     if (loading) return { text: "Loading...", href: "#" };
     if (!isLoggedIn) return { text: "Sign Up", href: "/signup" };
+    if (hasWorkspaceEntry) return { text: "Workspace", href: workspaceHome };
     return { text: "Bookings", href: "/dashboard/bookings" };
   };
   const cta = getCtaConfig();
@@ -82,6 +84,11 @@ const MobileMenu = ({ isOpen, onClose, navigationItems, currentPath }) => {
 
               {isLoggedIn && (
                 <>
+                  {hasWorkspaceEntry ? (
+                    <Link href={workspaceHome} onClick={onClose} className="flex items-center gap-4 px-5 py-4 text-slate-600 dark:text-slate-400 font-semibold">
+                      <Icon name="BuildingOfficeIcon" size={22} /> Workspace
+                    </Link>
+                  ) : null}
                   <Link href="/dashboard/profile" onClick={onClose} className="flex items-center gap-4 px-5 py-4 text-slate-600 dark:text-slate-400 font-semibold">
                     <Icon name="UserIcon" size={22} /> My Profile
                   </Link>

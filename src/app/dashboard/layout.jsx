@@ -130,7 +130,7 @@ function SidebarNav({ pathname, onNavigate }) {
 export default function DashboardLayout({ children, user: initialUser = null }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { logout } = useAuth();
+  const { logout, isEmployee, workspaceHome, company } = useAuth();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -212,6 +212,16 @@ export default function DashboardLayout({ children, user: initialUser = null }) 
                   </p>
                 </div>
               </div>
+
+              {isEmployee && workspaceHome ? (
+                <Link
+                  href={workspaceHome}
+                  className="mt-4 flex items-center justify-between rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-100"
+                >
+                  <span>{company?.displayName || "Workspace"}</span>
+                  <span>Open</span>
+                </Link>
+              ) : null}
             </div>
 
             <SidebarNav pathname={pathname} onNavigate={closeMobile} />

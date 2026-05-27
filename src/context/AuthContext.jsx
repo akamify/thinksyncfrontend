@@ -46,6 +46,12 @@ export const AuthProvider = ({ children }) => {
           buildAuthState({
             role: kycRes?.role || authUser.role,
             accountType: kycRes?.accountType || profile?.accountType || null,
+            companyId: kycRes?.companyId || profile?.companyId || null,
+            company: kycRes?.company || profile?.company || null,
+            workspaceAccess: kycRes?.workspaceAccess || null,
+            workspaceHome: kycRes?.workspaceHome || null,
+            whiteLabel: kycRes?.whiteLabel || null,
+            branding: kycRes?.branding || null,
             isEmployee:
               kycRes?.isEmployee === true || profile?.isEmployee === true,
             isCompanyAdmin:
@@ -68,6 +74,12 @@ export const AuthProvider = ({ children }) => {
   const setAuthData = ({
     role,
     accountType,
+    companyId = null,
+    company = null,
+    workspaceAccess = null,
+    workspaceHome = null,
+    whiteLabel = null,
+    branding = null,
     isEmployee = false,
     isCompanyAdmin = false,
     status,
@@ -79,6 +91,12 @@ export const AuthProvider = ({ children }) => {
       ...buildAuthState({
         role,
         accountType,
+        companyId,
+        company,
+        workspaceAccess,
+        workspaceHome,
+        whiteLabel,
+        branding,
         isEmployee,
         isCompanyAdmin,
         status,

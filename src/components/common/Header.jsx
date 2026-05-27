@@ -20,8 +20,9 @@ const Header = () => {
   const accountRef = useRef(null);
   const closeTimerRef = useRef(null);
 
-  const { role, status, loading, logout, user } = useAuth();
+  const { role, status, loading, logout, user, workspaceHome, isEmployee, company } = useAuth();
   const isLoggedIn = Boolean(role || user);
+  const hasWorkspaceEntry = Boolean(isEmployee && workspaceHome);
 
   const navigationItems = [
     { label: "Home", href: "/", icon: "HomeIcon" },
@@ -83,6 +84,12 @@ const Header = () => {
   const getCtaConfig = () => {
     if (loading) return { text: "Loading...", href: "#", disabled: true };
     if (!isLoggedIn) return { text: "Create Account", href: "/signup" };
+    if (hasWorkspaceEntry) {
+      return {
+        text: pathname?.startsWith("/space/") ? "Workspace" : "Go To Workspace",
+        href: workspaceHome,
+      };
+    }
     return { text: "Dashboard", href: "/dashboard" };
   };
 
@@ -130,6 +137,13 @@ const Header = () => {
 
     return (
       <div className="grid gap-1">
+        {hasWorkspaceEntry ? (
+          <DropdownItem
+            href={workspaceHome}
+            icon="BuildingOfficeIcon"
+            label={company?.displayName ? `${company.displayName} Workspace` : "Workspace"}
+          />
+        ) : null}
         <DropdownItem href="/dashboard" icon="HomeIcon" label="Dashboard" />
         <DropdownItem href="/dashboard/profile" icon="UserCircleIcon" label="My Profile" />
         <DropdownItem href="/dashboard/bookings" icon="CalendarDaysIcon" label="Bookings" />

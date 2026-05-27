@@ -6,6 +6,7 @@ import { useSpaceStore } from '../../../store/useSpaceStore';
 import { useQuery } from '@tanstack/react-query';
 import axios from 'axios';
 import { useRouter } from 'next/navigation';
+import { createInternalWorkspaceBooking } from '../../../lib/api';
 import {
   buildChargeBreakdown,
   createBookingSignature,
@@ -99,6 +100,7 @@ export default function BookingCard({
   spaceName: propSpaceName,
   basePrice: propBasePrice = 150,
   selection = null,
+  submissionMode = 'checkout',
   className = '',
 }) {
   const router = useRouter();
@@ -113,9 +115,12 @@ export default function BookingCard({
   const setBaseItem = useSpaceStore((s) => s.setBaseItem);
   const clearSelectedBooking = useSpaceStore((s) => s.clearSelectedBooking);
   const setSelectedBooking = useSpaceStore((s) => s.setSelectedBooking);
+  const clearBaseItem = useSpaceStore((s) => s.clearBaseItem);
+  const clearCart = useSpaceStore((s) => s.clearCart);
 
   const [selectedPlan, setSelectedPlan] = useState('daily');
   const [localError, setLocalError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [addonsOpen, setAddonsOpen] = useState(false);
   const dropdownRef = useRef(null);
 
@@ -301,6 +306,28 @@ export default function BookingCard({
       return true;
     });
   }, [cart, baseKey, isPlanBooking]);
+
+  const isAddonCheckoutFlow = useMemo(() => {
+    const baseSource = String(baseItem?.source || '').toLowerCase();
+    const baseType = String(baseItem?.type || '').toLowerCase();
+
+    if (
+      baseSource === 'addon' ||
+      baseType === 'shop' ||
+      baseType === 'food'
+    ) {
+      return true;
+    }
+
+    return addonItems.some((item) => {
+      const source = String(item?.source || '').toLowerCase();
+      const type = String(item?.type || '').toLowerCase();
+      return source === 'addon' || type === 'shop' || type === 'food';
+    });
+  }, [addonItems, baseItem]);
+
+  const isInternalReservation =
+    submissionMode === 'internal' && !isAddonCheckoutFlow;
 
 
   const selectionChargeLines = useMemo(() => {
@@ -555,7 +582,7 @@ export default function BookingCard({
     setLocalError('');
   };
 
-  const handleBookNow = () => {
+  const handleBookNow = async () => {
     if (!baseItem) {
       setLocalError('Select a pricing plan or resource first.');
       return;
@@ -572,6 +599,79 @@ export default function BookingCard({
 
     const payload = buildCartPayload();
     if (!payload) return;
+
+    if (isInternalReservation) {
+      try {
+        setSubmitting(true);
+        setLocalError('');
+
+        const startDateTime =
+          payload?.meta?.startDateTime || selection?.startDateTime || null;
+        const endDateTime =
+          payload?.meta?.endDateTime || selection?.endDateTime || null;
+        const bookingType = normalizePlan(
+          selection?.bookingType || selectedPlan || 'daily',
+        );
+
+        const response = await createInternalWorkspaceBooking({
+          space: space?._id,
+          spaceType: space?.spaceType || null,
+          bookingType,
+          startDateTime,
+          endDateTime,
+          timezone: 'Asia/Kolkata',
+          resources: [
+            {
+              resourceId: baseItem.id,
+              name: baseItem.name,
+              type: baseItem.type,
+              quantity: Math.max(1, Number(baseItem.qty || 1)),
+              unitPrice: Number(primaryUnitPrice || baseItem.unitPrice || 0),
+            },
+          ],
+          bookingDuration: {
+            startDate: startDateTime,
+            endDate: endDateTime,
+            startTime: selection?.startTime || null,
+            endTime: selection?.endTime || null,
+            totalDays:
+              bookingType === 'daily' ||
+              bookingType === 'weekly' ||
+              bookingType === 'monthly'
+                ? Number(selection?.durationCount || 1)
+                : 0,
+            totalHours:
+              bookingType === 'hourly'
+                ? Number(selection?.durationCount || selectedSlots.length || 1)
+                : 0,
+          },
+          priceBreakdown: {
+            basePrice: subtotal,
+            gstPercentage: 18,
+            gstAmount,
+            totalAmount: total,
+          },
+          payment: {
+            method: 'internal',
+          },
+        });
+
+        if (!response?.success) {
+          throw new Error(response?.error || response?.message || 'Internal booking failed');
+        }
+
+        clearSelectedBooking?.();
+        clearBaseItem?.();
+        clearCart?.();
+        router.push('/dashboard/bookings');
+        return;
+      } catch (error) {
+        setLocalError(error?.message || 'Failed to reserve this workspace resource.');
+        return;
+      } finally {
+        setSubmitting(false);
+      }
+    }
 
     addToCart(payload);
     router.push('/checkout');
@@ -906,19 +1006,26 @@ export default function BookingCard({
         <div className="mt-auto flex flex-col gap-3">
           <button
             onClick={handleBookNow}
+            disabled={submitting}
             className="w-full rounded-xl bg-gradient-to-r from-orange-500 to-orange-600 py-3.5 text-base font-bold text-white shadow-[0_4px_14px_0_rgba(249,115,22,0.39)] transition-all hover:from-orange-600 hover:to-orange-700 hover:shadow-[0_6px_20px_rgba(249,115,22,0.23)] active:scale-[0.98]"
             type="button"
           >
-            Book Now
+            {submitting
+              ? 'Reserving...'
+              : isInternalReservation
+                ? 'Reserve Resource'
+                : 'Book Now'}
           </button>
 
-          <button
-            onClick={handleAddToCart}
-            className="w-full rounded-xl border-2 border-slate-200 bg-transparent py-3 text-base font-bold text-slate-700 transition-all hover:border-slate-300 hover:bg-slate-50 active:scale-[0.98]"
-            type="button"
-          >
-            Add to Cart
-          </button>
+          {!isInternalReservation ? (
+            <button
+              onClick={handleAddToCart}
+              className="w-full rounded-xl border-2 border-slate-200 bg-transparent py-3 text-base font-bold text-slate-700 transition-all hover:border-slate-300 hover:bg-slate-50 active:scale-[0.98]"
+              type="button"
+            >
+              Add to Cart
+            </button>
+          ) : null}
         </div>
       )}
 

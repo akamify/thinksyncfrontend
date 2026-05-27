@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
   CalendarDays,
   Clock3,
@@ -22,6 +23,7 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { getMyBookings, cancelMyBooking, getUserProfile } from "../../lib/api";
+import { useAuth } from "../../context/AuthContext";
 
 const savedSpaces = [
   {
@@ -448,6 +450,7 @@ function SavedCard({ item }) {
 }
 
 export default function DashboardPage() {
+  const { isEmployee, company, workspaceHome } = useAuth() || {};
   const [bookings, setBookings] = useState([]);
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -553,11 +556,13 @@ export default function DashboardPage() {
       change: "Revoked reservations",
     },
     {
-      title: "Saved Spaces",
-      value: savedSpaces.length,
+      title: isEmployee ? "Workspace Usage" : "Saved Spaces",
+      value: isEmployee ? stats.upcoming.length + stats.completed.length : savedSpaces.length,
       iconBg: "bg-violet-500",
-      icon: Bookmark,
-      change: "Your favorite picks",
+      icon: isEmployee ? Package : Bookmark,
+      change: isEmployee
+        ? `${company?.displayName || company?.legalName || "Company"} access active`
+        : "Your favorite picks",
     },
   ];
 
@@ -677,6 +682,36 @@ export default function DashboardPage() {
           </button>
         </div>
       </div>
+
+      {isEmployee ? (
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="rounded-[2rem] border border-emerald-200/70 bg-[linear-gradient(135deg,rgba(240,253,250,0.95)_0%,rgba(255,251,235,0.95)_100%)] p-6 shadow-sm"
+        >
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div>
+              <p className="text-[11px] font-black uppercase tracking-[0.18em] text-emerald-700">
+                Employee Workspace
+              </p>
+              <h3 className="mt-2 text-2xl font-black tracking-tight text-slate-900">
+                {company?.displayName || company?.legalName || "Assigned company workspace"}
+              </h3>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
+                Track your assigned workspace usage, active reservations, and company-linked booking activity from one place.
+              </p>
+            </div>
+            {workspaceHome ? (
+              <Link
+                href={workspaceHome}
+                className="inline-flex items-center justify-center rounded-[1.4rem] bg-slate-900 px-6 py-4 text-sm font-bold text-white shadow-lg shadow-slate-900/10 transition hover:-translate-y-0.5 hover:bg-slate-800"
+              >
+                Open Workspace
+              </Link>
+            ) : null}
+          </div>
+        </motion.div>
+      ) : null}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {statCards.map((item, idx) => (

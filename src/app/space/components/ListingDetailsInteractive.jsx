@@ -47,23 +47,22 @@ import ListingHeroHeader from './ListingHeroHeader';
 
 
 
-function getUIVisibility(space, accountType) {
+function getUIVisibility(space, { isWorkspaceEmployeeFlow = false } = {}) {
   const variant = getSpaceVariant(space);
-  const isEmployee = accountType === 'employee';
-  const isPrivateEmployeeFlow = variant === 'private_office' && isEmployee;
   const isShortTerm = variant === 'coworking_short_term';
 
   return {
-    resources: isShortTerm || isPrivateEmployeeFlow,
-    calendar: isShortTerm || isPrivateEmployeeFlow,
-    booking: isShortTerm,
-    addons: isShortTerm || isPrivateEmployeeFlow,
+    resources: isShortTerm || isWorkspaceEmployeeFlow,
+    calendar: isShortTerm || isWorkspaceEmployeeFlow,
+    booking: isShortTerm || isWorkspaceEmployeeFlow,
+    addons: isShortTerm || isWorkspaceEmployeeFlow,
     pricing: isShortTerm,
-    offers: !isEmployee,
+    offers: !isWorkspaceEmployeeFlow,
     sponsored: false,
-    leadLayout: !isEmployee && !isShortTerm,
+    leadLayout: !isWorkspaceEmployeeFlow && !isShortTerm,
     seatingOptions:
-      !isEmployee && ['coworking_long_term', 'private_office', 'managed_office'].includes(variant),
+      !isWorkspaceEmployeeFlow &&
+      ['coworking_long_term', 'private_office', 'managed_office'].includes(variant),
     virtualPlans: variant === 'virtual_office',
   };
 }
@@ -124,6 +123,7 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
     bookingTarget,
     setBookingTarget,
     baseItem,
+    setBaseItem,
     setSelectedBooking,
   } = useSpaceStore();
 
@@ -157,9 +157,14 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
   const space = data || selectedSpace || null;
   const spaceType = space?.spaceType || null;
   const variant = useMemo(() => getSpaceVariant(space || { spaceType }), [space, spaceType]);
-  const ui = useMemo(() => getUIVisibility(space, accountType), [space, accountType]);
-  const isPrivateOffice = variant === 'private_office';
-  const isInternalPrivateOfficeFlow = isPrivateOffice && isEmployee;
+  const isInternalWorkspaceFlow =
+    isEmployee &&
+    Boolean(space?.workspaceAccess?.hasInternalWorkspaceAccess) &&
+    ['private_office', 'coworking_long_term'].includes(variant);
+  const ui = useMemo(
+    () => getUIVisibility(space, { isWorkspaceEmployeeFlow: isInternalWorkspaceFlow }),
+    [isInternalWorkspaceFlow, space],
+  );
   const isLeadLayout = ui.leadLayout;
 
   useEffect(() => {
@@ -352,6 +357,8 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
       meta: addon,
     };
 
+    setBaseItem(item);
+
     // cart add
     addToCart(item);
 
@@ -441,11 +448,11 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
         spaceName={space.name}
         basePrice={space.listingPrices?.daily || 500}
         selection={addonSelection || selection}
-        submissionMode={isInternalPrivateOfficeFlow ? 'internal' : 'checkout'}
+        submissionMode={isInternalWorkspaceFlow ? 'internal' : 'checkout'}
         className="h-full"
       />
     );
-  }, [isInternalPrivateOfficeFlow, selection, space, ui.booking]);
+  }, [addonSelection, isInternalWorkspaceFlow, selection, space, ui.booking]);
 
   const activeResourceId =
     selectedResourceId ||
@@ -564,7 +571,7 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
       return;
     }
 
-    if (isInternalPrivateOfficeFlow) {
+    if (isInternalWorkspaceFlow) {
       setMobileSummaryOpen(true);
       return;
     }
@@ -598,7 +605,7 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
       };
     }
 
-    if (isInternalPrivateOfficeFlow) {
+    if (isInternalWorkspaceFlow) {
       return {
         mode: 'internal-ready',
         icon: Users,
@@ -612,7 +619,7 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
   }, [
     hasBookableSelection,
     hasSelectedResource,
-    isInternalPrivateOfficeFlow,
+    isInternalWorkspaceFlow,
     isLeadLayout,
     space,
     ui.booking,
@@ -623,7 +630,7 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
     mobileStickyState?.mode === 'ready' || mobileStickyState?.mode === 'internal-ready';
   const mobilePrimaryLabel = isLeadLayout
     ? 'Get Best Price'
-    : isInternalPrivateOfficeFlow && hasBookableSelection
+    : isInternalWorkspaceFlow && hasBookableSelection
       ? 'Review slot'
       : 'Book Now';
 
@@ -852,10 +859,10 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
 
                       <div className="min-w-0">
                         <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-purple-600">
-                          {isInternalPrivateOfficeFlow ? 'Internal selection' : 'Total price'}
+                          {isInternalWorkspaceFlow ? 'Internal selection' : 'Total price'}
                         </p>
                         <p className="mt-1 text-[15px] font-bold leading-none text-slate-900">
-                          {isInternalPrivateOfficeFlow
+                          {isInternalWorkspaceFlow
                             ? selectionSummary?.summaryLabel || 'Selected slot ready'
                             : `Rs. ${formatMoney(selectionSummary?.total || 0)}`}
                         </p>
@@ -882,10 +889,10 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
 
                         <div className="mt-3 flex items-center justify-between rounded-xl bg-white px-3 py-2 shadow-sm">
                           <span className="text-[12px] font-medium text-slate-600">
-                            {isInternalPrivateOfficeFlow ? 'Selected' : 'Total'}
+                            {isInternalWorkspaceFlow ? 'Selected' : 'Total'}
                           </span>
                           <span className="text-[15px] font-bold text-slate-900">
-                            {isInternalPrivateOfficeFlow
+                            {isInternalWorkspaceFlow
                               ? selectionSummary?.summaryLabel || 'Selected slot'
                               : `Rs. ${formatMoney(selectionSummary?.total || 0)}`}
                           </span>

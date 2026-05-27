@@ -72,6 +72,11 @@ export const createBooking = async (payload) => {
   return data;
 };
 
+export const createInternalWorkspaceBooking = async (payload) => {
+  const { data } = await api.post('/payout/booking/internal', payload);
+  return data;
+};
+
 // REGISTER ADMIN OTP
 export const registerAdminOtp = async (username, identifier) => {
   const res = await api.post('/signup', { username, identifier });
