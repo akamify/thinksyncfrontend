@@ -22,7 +22,7 @@ import {
   Package,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { getMyBookings, cancelMyBooking, getUserProfile } from "../../lib/api";
+import { getMyBookings, cancelMyBooking, getUserProfile, getGoogleAuthUrl, getGoogleConnectionStatus } from "../../lib/api";
 import { useAuth } from "../../context/AuthContext";
 
 const savedSpaces = [
@@ -254,7 +254,7 @@ function StatCard({ item, index }) {
   );
 }
 
-function ProfileSummaryCard({ profile }) {
+function ProfileSummaryCard({ profile, googleConnected = false }) {
   const name = getDisplayName(profile);
   const contact = getContactLabel(profile);
   const initials = getInitials(profile);
@@ -313,6 +313,36 @@ function ProfileSummaryCard({ profile }) {
           <Phone className="h-3.5 w-3.5" />
           {isPhoneVerified ? "Phone verified" : "Phone not verified"}
         </span>
+      </div>
+
+      {/* Google Calendar Connection Status */}
+      <div className="mt-4">
+        {googleConnected ? (
+          <div className="inline-flex items-center gap-2 rounded-xl bg-emerald-50 px-4 py-2 text-sm font-bold text-emerald-700 ring-1 ring-emerald-200">
+            <span className="text-lg">✅</span>
+            Google Calendar Connected
+          </div>
+        ) : (
+          <button
+            onClick={async () => {
+              try {
+                const resp = await getGoogleAuthUrl();
+                if (resp && resp.url) {
+                  window.location.href = resp.url;
+                } else {
+                  alert('Failed to get Google auth url');
+                }
+              } catch (err) {
+                console.error('Google connect failed', err);
+                alert('Failed to start Google connect');
+              }
+            }}
+            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white hover:bg-indigo-700"
+          >
+            <span className="text-lg">📅</span>
+            Connect Google Calendar
+          </button>
+        )}
       </div>
     </div>
   );
@@ -457,6 +487,17 @@ export default function DashboardPage() {
   const [profileLoading, setProfileLoading] = useState(true);
   const [cancellingId, setCancellingId] = useState(null);
   const [search, setSearch] = useState("");
+  const [googleConnected, setGoogleConnected] = useState(false);
+
+  const fetchGoogleStatus = async () => {
+    try {
+      const res = await getGoogleConnectionStatus();
+      setGoogleConnected(res?.connected || false);
+    } catch (error) {
+      console.error("Fetch Google status failed:", error);
+      setGoogleConnected(false);
+    }
+  };
 
   const fetchBookings = async () => {
     try {
@@ -485,11 +526,21 @@ export default function DashboardPage() {
   };
 
   const fetchAll = async () => {
-    await Promise.all([fetchBookings(), fetchProfile()]);
+    await Promise.all([fetchBookings(), fetchProfile(), fetchGoogleStatus()]);
   };
 
   useEffect(() => {
     fetchAll();
+
+    // Handle OAuth callback - if google_connected=1 in URL, refresh status
+    const url = new URL(window.location);
+    if (url.searchParams.get("google_connected") === "1") {
+      // Clean up URL without reloading
+      url.searchParams.delete("google_connected");
+      window.history.replaceState({}, "", url.toString());
+      // Refresh Google status
+      setTimeout(() => fetchGoogleStatus(), 500);
+    }
   }, []);
 
   const normalizedBookings = useMemo(() => {
@@ -655,7 +706,7 @@ export default function DashboardPage() {
       </motion.div>
 
       <div className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
-        <ProfileSummaryCard profile={profile} />
+        <ProfileSummaryCard profile={profile} googleConnected={googleConnected} />
 
         <div className="rounded-[2rem] border border-slate-200/60 bg-white p-6 shadow-sm">
           <p className="text-sm font-bold uppercase tracking-widest text-slate-400">

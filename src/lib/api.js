@@ -164,6 +164,41 @@ export const getUserProfile = async () => {
   }
 };
 
+export const getGoogleAuthUrl = async () => {
+  const res = await api.get('/auth/google');
+  return res.data;
+};
+
+export const getGoogleConnectionStatus = async () => {
+  try {
+    const res = await api.get('/auth/google/status');
+    return res.data;
+  } catch (err) {
+    console.error('getGoogleConnectionStatus error:', err);
+    return { success: false, connected: false };
+  }
+};
+
+export const getConnectedUsersStats = async () => {
+  try {
+    const res = await api.get('/auth/admin/google/stats');
+    return res.data;
+  } catch (err) {
+    console.error('getConnectedUsersStats error:', err);
+    return { success: false, data: { connectedUsersCount: 0 } };
+  }
+};
+
+export const getConnectedUsersList = async (page = 1, limit = 20) => {
+  try {
+    const res = await api.get('/auth/admin/google/users', { params: { page, limit } });
+    return res.data;
+  } catch (err) {
+    console.error('getConnectedUsersList error:', err);
+    return { success: false, data: { list: [], pagination: {} } };
+  }
+};
+
 export const verifyRazorpayPayment = async (payload) => {
   const res = await api.post('/payout/razorpay/verify', payload);
   return res.data;
