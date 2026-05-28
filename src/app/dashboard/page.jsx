@@ -20,6 +20,9 @@ import {
   BadgeCheck,
   User,
   Package,
+  DoorOpen,
+  QrCode,
+  ShieldCheck,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { getMyBookings, cancelMyBooking, getUserProfile, getGoogleAuthUrl, getGoogleConnectionStatus } from "../../lib/api";
@@ -198,6 +201,19 @@ function getResourceLabel(type) {
   return String(type)
     .replace(/_/g, " ")
     .replace(/\b\w/g, (m) => m.toUpperCase());
+}
+
+function formatAccessLocation(location = {}) {
+  return (
+    [
+      location.entryGate,
+      location.floorLabel,
+      location.workspaceLabel,
+      location.meetingRoomLabel,
+    ]
+      .filter(Boolean)
+      .join(" / ") || "Space-linked entry"
+  );
 }
 
 const Skeleton = ({ className }) => (
@@ -452,6 +468,101 @@ function BookingRow({ item, onCancel, isCancelling }) {
   );
 }
 
+function AccessSpaceCard({ booking }) {
+  const access = booking?.access || null;
+
+  if (!access) {
+    return (
+      <div className="rounded-[2rem] border border-dashed border-slate-200 bg-white p-6 text-sm text-slate-500 shadow-sm">
+        No active booking-linked access pass is available right now.
+      </div>
+    );
+  }
+
+  const locations = Array.isArray(access?.entryPermissions)
+    ? access.entryPermissions
+    : [];
+  const deviceLocations = Array.isArray(access?.locations)
+    ? access.locations.map((location) => ({
+        ...location,
+        entryGate: formatAccessLocation(location),
+        floorLabel: "",
+        workspaceLabel: "",
+        meetingRoomLabel: "",
+      }))
+    : [];
+
+  return (
+    <div className="rounded-[2rem] border border-sky-100 bg-[linear-gradient(135deg,rgba(224,242,254,0.98)_0%,rgba(255,255,255,0.96)_45%,rgba(240,253,250,0.96)_100%)] p-6 shadow-sm">
+      <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+        <div className="max-w-xl">
+          <span className="inline-flex items-center gap-2 rounded-full bg-slate-950 px-3 py-1.5 text-xs font-black uppercase tracking-[0.18em] text-white">
+            <ShieldCheck className="h-3.5 w-3.5" />
+            Access Space
+          </span>
+          <h3 className="mt-4 text-2xl font-black tracking-tight text-slate-950">
+            {booking?.space?.name || "Workspace"}
+          </h3>
+          <p className="mt-2 text-sm text-slate-600">
+            Access code: <span className="font-bold text-slate-900">{access?.accessCode || "N/A"}</span>
+          </p>
+          <p className="mt-1 text-sm text-slate-600">
+            Validity: {access?.validity?.label || "Booking access timing unavailable"}
+          </p>
+          <p className="mt-1 text-sm text-slate-600">
+            Entry details: {locations.join(", ") || "Assigned access-enabled space"}
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {(access?.accessMethods || []).map((method) => (
+              <span
+                key={method}
+                className="rounded-full bg-white px-3 py-1 text-xs font-bold uppercase tracking-[0.16em] text-slate-700 ring-1 ring-slate-200"
+              >
+                {method}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        {access?.qrImage ? (
+          <div className="overflow-hidden rounded-[1.5rem] border border-white/90 bg-white p-3 shadow-sm">
+            <img
+              src={access.qrImage}
+              alt="Access QR"
+              className="h-40 w-40 object-contain"
+            />
+          </div>
+        ) : (
+          <div className="flex h-40 w-40 items-center justify-center rounded-[1.5rem] border border-dashed border-slate-200 bg-white text-slate-400">
+            <QrCode className="h-8 w-8" />
+          </div>
+        )}
+      </div>
+
+      {deviceLocations.length > 0 ? (
+        <div className="mt-5 grid gap-3 md:grid-cols-2">
+          {deviceLocations.slice(0, 2).map((location, index) => (
+            <div
+              key={`${location.deviceId || location.deviceName || "location"}-${index}`}
+              className="rounded-2xl border border-white/90 bg-white p-4 shadow-sm"
+            >
+              <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                <DoorOpen className="h-4 w-4 text-sky-600" />
+                {location.deviceName || "Entry device"}
+              </div>
+              <p className="mt-2 text-sm text-slate-600">
+                {[location.entryGate, location.floorLabel, location.workspaceLabel, location.meetingRoomLabel]
+                  .filter(Boolean)
+                  .join(" • ") || "Space-linked entry"}
+              </p>
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function SavedCard({ item }) {
   return (
     <div className="group flex cursor-pointer items-center gap-4 rounded-2xl border border-slate-200/50 bg-slate-50/50 p-3 transition-all hover:border-indigo-100 hover:bg-white hover:shadow-md sm:p-4">
@@ -624,6 +735,15 @@ export default function DashboardPage() {
       .slice(0, 5);
   }, [normalizedBookings]);
 
+  const nextAccessBooking = useMemo(() => {
+    return (
+      [...normalizedBookings]
+        .filter((booking) => booking?.access?.status === "active")
+        .sort((a, b) => new Date(a.startDateTime) - new Date(b.startDateTime))[0] ||
+      null
+    );
+  }, [normalizedBookings]);
+
   const completedBookings = useMemo(() => {
     return [...normalizedBookings]
       .filter((b) => getBookingState(b) === "completed")
@@ -769,6 +889,13 @@ export default function DashboardPage() {
           <StatCard key={item.title} item={item} index={idx} />
         ))}
       </div>
+
+      <motion.div
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+      >
+        <AccessSpaceCard booking={nextAccessBooking} />
+      </motion.div>
 
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="rounded-[2.5rem] border border-slate-200/60 bg-[#F8FAFC] p-6 shadow-sm sm:p-8 xl:col-span-2">

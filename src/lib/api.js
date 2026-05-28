@@ -319,6 +319,16 @@ export const cancelMyBooking = async (bookingId, reason = '') => {
   }
 };
 
+export const getMyBookingAccess = async (bookingId) => {
+  const res = await api.get(`/security-access/my-bookings/${bookingId}`);
+  return res.data;
+};
+
+export const regenerateMyBookingAccess = async (bookingId) => {
+  const res = await api.post(`/security-access/my-bookings/${bookingId}/regenerate`);
+  return res.data;
+};
+
 export const createEnquiry = async (payload) => {
   try {
     const res = await api.post('/enquiries', {

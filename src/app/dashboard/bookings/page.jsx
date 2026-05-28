@@ -20,8 +20,18 @@ import {
   Ticket,
   CircleDashed,
   Filter,
+  DoorOpen,
+  Fingerprint,
+  History,
+  QrCode,
+  ShieldCheck,
 } from "lucide-react";
-import { getMyBookings, cancelMyBooking } from "../../../lib/api";
+import {
+  cancelMyBooking,
+  getMyBookingAccess,
+  getMyBookings,
+  regenerateMyBookingAccess,
+} from "../../../lib/api";
 
 const FILTERS = [
   { key: "all", label: "All Bookings" },
@@ -225,6 +235,194 @@ function getPrimaryBookingLabel(booking) {
   return items.slice(0, 3).map((item) => item.name).join(" + ");
 }
 
+function getAccessStateLabel(access) {
+  const status = String(access?.status || "").toLowerCase();
+  if (status === "active") return "Active";
+  if (status === "cancelled") return "Cancelled";
+  if (status === "expired") return "Expired";
+  return "Unavailable";
+}
+
+function getAccessStateStyles(access) {
+  const status = String(access?.status || "").toLowerCase();
+  if (status === "active") {
+    return "bg-emerald-50 text-emerald-700 ring-emerald-200";
+  }
+  if (status === "cancelled") {
+    return "bg-rose-50 text-rose-700 ring-rose-200";
+  }
+  if (status === "expired") {
+    return "bg-slate-100 text-slate-600 ring-slate-200";
+  }
+  return "bg-sky-50 text-sky-700 ring-sky-200";
+}
+
+function formatAccessLocation(location = {}) {
+  return (
+    [
+      location.entryGate,
+      location.floorLabel,
+      location.workspaceLabel,
+      location.meetingRoomLabel,
+    ]
+      .filter(Boolean)
+      .join(" / ") || "Space-linked entry"
+  );
+}
+
+function AccessSpacePanel({
+  access,
+  compact = false,
+  onRegenerate = null,
+  regenerating = false,
+}) {
+  if (!access) {
+    return (
+      <div className="rounded-3xl border border-dashed border-slate-200 bg-slate-50 p-5 text-sm text-slate-500">
+        No booking-linked access has been generated yet for this reservation.
+      </div>
+    );
+  }
+
+  const locations = Array.isArray(access?.locations)
+    ? access.locations.map((location) => ({
+        ...location,
+        entryGate: formatAccessLocation(location),
+        floorLabel: "",
+        workspaceLabel: "",
+        meetingRoomLabel: "",
+      }))
+    : [];
+  const entryPermissions = Array.isArray(access?.entryPermissions)
+    ? access.entryPermissions
+    : [];
+  const logs = Array.isArray(access?.logs) ? access.logs : [];
+
+  return (
+    <div
+      className={`rounded-3xl border border-sky-100 bg-[linear-gradient(135deg,rgba(224,242,254,0.9)_0%,rgba(255,255,255,0.98)_48%,rgba(240,253,250,0.9)_100%)] ${
+        compact ? "p-4" : "p-5"
+      }`}
+    >
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-2 rounded-full bg-slate-950 px-3 py-1 text-[10px] font-black uppercase tracking-[0.18em] text-white">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              Access Space
+            </span>
+            <span
+              className={`rounded-full px-3 py-1 text-[10px] font-black uppercase tracking-[0.18em] ring-1 ${getAccessStateStyles(
+                access,
+              )}`}
+            >
+              {getAccessStateLabel(access)}
+            </span>
+          </div>
+
+          <p className="mt-3 text-sm font-semibold text-slate-900">
+            Access code: {access?.accessCode || "N/A"}
+          </p>
+          <p className="mt-1 text-sm text-slate-600">
+            Validity: {access?.validity?.label || "Access timing unavailable"}
+          </p>
+          {!compact && entryPermissions.length > 0 ? (
+            <p className="mt-1 text-sm text-slate-600">
+              Entry permissions: {entryPermissions.join(", ")}
+            </p>
+          ) : null}
+        </div>
+
+        {access?.qrImage ? (
+          <div className="overflow-hidden rounded-[1.5rem] border border-white/90 bg-white p-3 shadow-sm">
+            <img
+              src={access.qrImage}
+              alt="Booking access QR"
+              className={`${compact ? "h-24 w-24" : "h-40 w-40"} object-contain`}
+            />
+          </div>
+        ) : null}
+      </div>
+
+      {!compact && locations.length > 0 ? (
+        <div className="mt-4 grid gap-3 md:grid-cols-2">
+          {locations.map((location, index) => (
+            <div
+              key={`${location.deviceId || location.deviceName || "location"}-${index}`}
+              className="rounded-2xl border border-white/90 bg-white p-4 shadow-sm"
+            >
+              <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                <DoorOpen className="h-4 w-4 text-sky-600" />
+                {location.deviceName || "Entry device"}
+              </div>
+              <p className="mt-2 text-sm text-slate-600">
+                {[location.entryGate, location.floorLabel, location.workspaceLabel, location.meetingRoomLabel]
+                  .filter(Boolean)
+                  .join(" • ") || "Space-linked entry"}
+              </p>
+              <p className="mt-1 text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">
+                {(location.accessMethods || []).join(", ")}
+              </p>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
+      {!compact && logs.length > 0 ? (
+        <div className="mt-4 rounded-2xl border border-white/90 bg-white p-4 shadow-sm">
+          <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
+            <History className="h-4 w-4 text-sky-600" />
+            Access Activity
+          </div>
+          <div className="mt-3 space-y-3">
+            {logs.slice(0, 4).map((log) => (
+              <div
+                key={log._id}
+                className="flex flex-col gap-1 border-b border-slate-100 pb-3 last:border-b-0 last:pb-0"
+              >
+                <div className="flex items-center gap-2">
+                  <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-black uppercase tracking-[0.16em] text-slate-600">
+                    {log.eventType}
+                  </span>
+                  <span
+                    className={`rounded-full px-2 py-1 text-[10px] font-black uppercase tracking-[0.16em] ${
+                      log.result === "granted"
+                        ? "bg-emerald-50 text-emerald-700"
+                        : log.result === "denied"
+                          ? "bg-rose-50 text-rose-700"
+                          : "bg-sky-50 text-sky-700"
+                    }`}
+                  >
+                    {log.result}
+                  </span>
+                </div>
+                <p className="text-sm text-slate-700">{log.message || "Access event recorded."}</p>
+                <p className="text-xs text-slate-500">
+                  {log.createdAt ? new Date(log.createdAt).toLocaleString("en-IN") : ""}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      {onRegenerate ? (
+        <div className="mt-4 flex justify-end">
+          <button
+            type="button"
+            onClick={onRegenerate}
+            disabled={regenerating}
+            className="inline-flex items-center gap-2 rounded-2xl bg-slate-950 px-4 py-3 text-xs font-bold uppercase tracking-[0.16em] text-white transition hover:bg-slate-800 disabled:opacity-60"
+          >
+            {regenerating ? <RefreshCcw className="h-4 w-4 animate-spin" /> : <QrCode className="h-4 w-4" />}
+            {regenerating ? "Regenerating" : "Regenerate QR"}
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function BookingCard({ booking, onView, onCancel, isCancelling }) {
   const state = getBookingState(booking);
   const canCancel = state === "upcoming" || state === "current";
@@ -312,6 +510,12 @@ function BookingCard({ booking, onView, onCancel, isCancelling }) {
           </div>
         )}
 
+        {booking?.access ? (
+          <div className="mb-4">
+            <AccessSpacePanel access={booking.access} compact />
+          </div>
+        ) : null}
+
         <div className="mt-auto flex gap-2">
           <button
             onClick={onView}
@@ -358,7 +562,14 @@ function ModalField({ icon, label, value, subValue }) {
   );
 }
 
-function BookingModal({ booking, onClose, onCancel, cancellingId }) {
+function BookingModal({
+  booking,
+  onClose,
+  onCancel,
+  cancellingId,
+  onRegenerateAccess,
+  regeneratingAccessId,
+}) {
   const [activeTab, setActiveTab] = useState("overview");
   const state = getBookingState(booking);
   const canCancel = state === "upcoming" || state === "current";
@@ -384,6 +595,7 @@ function BookingModal({ booking, onClose, onCancel, cancellingId }) {
 
   const tabs = [
     { id: "overview", label: "Overview", icon: <FileText className="h-4 w-4" /> },
+    { id: "access", label: "Access Space", icon: <ShieldCheck className="h-4 w-4" /> },
     { id: "space", label: "Space & Unit", icon: <Building className="h-4 w-4" /> },
     { id: "items", label: "Booked Items", icon: <Package className="h-4 w-4" /> },
     { id: "payment", label: "Payment", icon: <Receipt className="h-4 w-4" /> },
@@ -516,6 +728,35 @@ function BookingModal({ booking, onClose, onCancel, cancellingId }) {
                     </p>
                   </div>
                 )}
+              </motion.div>
+            )}
+
+            {activeTab === "access" && (
+              <motion.div
+                key="access"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                className="space-y-6"
+              >
+                <AccessSpacePanel
+                  access={booking?.access}
+                  onRegenerate={() => onRegenerateAccess?.(booking?._id)}
+                  regenerating={regeneratingAccessId === booking?._id}
+                />
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <ModalField
+                    icon={<QrCode />}
+                    label="Primary Method"
+                    value={booking?.access?.primaryMethod || "qr"}
+                  />
+                  <ModalField
+                    icon={<Fingerprint />}
+                    label="Enabled Methods"
+                    value={(booking?.access?.accessMethods || []).join(", ") || "qr"}
+                  />
+                </div>
               </motion.div>
             )}
 
@@ -775,6 +1016,7 @@ export default function Booking() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [cancellingId, setCancellingId] = useState(null);
+  const [regeneratingAccessId, setRegeneratingAccessId] = useState(null);
   const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -908,6 +1150,60 @@ export default function Booking() {
     }
   };
 
+  const updateBookingAccessInState = useCallback((bookingId, access) => {
+    setBookings((current) =>
+      current.map((booking) =>
+        booking._id === bookingId
+          ? {
+              ...booking,
+              access,
+            }
+          : booking,
+      ),
+    );
+
+    setSelectedBooking((current) =>
+      current && current._id === bookingId
+        ? {
+            ...current,
+            access,
+          }
+        : current,
+    );
+  }, []);
+
+  const refreshBookingAccess = useCallback(
+    async (bookingId) => {
+      if (!bookingId) return;
+      try {
+        const response = await getMyBookingAccess(bookingId);
+        const access = response?.data?.access || null;
+        updateBookingAccessInState(bookingId, access);
+      } catch (err) {
+        console.error("refreshBookingAccess error:", err);
+      }
+    },
+    [updateBookingAccessInState],
+  );
+
+  const handleRegenerateAccess = useCallback(
+    async (bookingId) => {
+      if (!bookingId) return;
+      try {
+        setRegeneratingAccessId(bookingId);
+        const response = await regenerateMyBookingAccess(bookingId);
+        const access = response?.data?.access || null;
+        updateBookingAccessInState(bookingId, access);
+      } catch (err) {
+        console.error("handleRegenerateAccess error:", err);
+        alert(err?.response?.data?.message || err?.message || "Failed to regenerate access QR.");
+      } finally {
+        setRegeneratingAccessId(null);
+      }
+    },
+    [updateBookingAccessInState],
+  );
+
   const filterLabel =
     FILTERS.find((f) => f.key === filter)?.label || "Bookings";
 
@@ -1003,7 +1299,10 @@ export default function Booking() {
                 <BookingCard
                   key={booking._id}
                   booking={booking}
-                  onView={() => setSelectedBooking(booking)}
+                  onView={() => {
+                    setSelectedBooking(booking);
+                    refreshBookingAccess(booking._id);
+                  }}
                   onCancel={handleCancel}
                   isCancelling={cancellingId === booking._id}
                 />
@@ -1044,6 +1343,8 @@ export default function Booking() {
             onClose={() => setSelectedBooking(null)}
             onCancel={handleCancel}
             cancellingId={cancellingId}
+            onRegenerateAccess={handleRegenerateAccess}
+            regeneratingAccessId={regeneratingAccessId}
           />
         )}
       </AnimatePresence>
