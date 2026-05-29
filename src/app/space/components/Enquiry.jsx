@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { CheckCircle, ShieldCheck, Sparkles, X } from "lucide-react";
 
 import { createEnquiry } from "../../../lib/api";
+import { getSpaceVariant } from "../../../utils/workspaceExperience";
 
 const INITIAL_FORM = {
   name: "",
@@ -14,7 +15,64 @@ const INITIAL_FORM = {
   details: "",
 };
 
-export default function Enquiry({ open, onClose, spaceId }) {
+function getCityFromSpace(space) {
+  return (
+    space?.location?.cityName ||
+    space?.location?.citySlug ||
+    space?.address?.city?.name ||
+    space?.address?.city?.slug ||
+    space?.city ||
+    ""
+  );
+}
+
+function getUtmFromLocation() {
+  if (typeof window === "undefined") return {};
+  const params = new URLSearchParams(window.location.search);
+  return {
+    source: params.get("utm_source") || "",
+    medium: params.get("utm_medium") || "",
+    campaign: params.get("utm_campaign") || "",
+    term: params.get("utm_term") || "",
+    content: params.get("utm_content") || "",
+  };
+}
+
+function buildLeadContext({ space, spaceId, consultant, pageType, context }) {
+  const sourceUrl =
+    typeof window !== "undefined" ? `${window.location.pathname}${window.location.search}` : "";
+  const variant = getSpaceVariant(space || {});
+
+  return {
+    consultantId: consultant?._id || null,
+    listingId: space?._id || space?.id || spaceId || null,
+    listingName: space?.name || context?.listingName || "",
+    listingSlug: space?.slug || context?.listingSlug || "",
+    city: getCityFromSpace(space) || context?.city || "",
+    product: context?.product || variant || space?.normalizedSpaceType || space?.spaceType || "",
+    productType: context?.productType || variant || space?.normalizedSpaceType || space?.spaceType || "",
+    spaceType: context?.spaceType || space?.normalizedSpaceType || space?.spaceType || variant || "",
+    pageType: pageType || context?.pageType || (space?._id ? "listing_details" : "listing"),
+    sourceUrl,
+    utm: getUtmFromLocation(),
+    device:
+      typeof navigator !== "undefined"
+        ? {
+            userAgent: navigator.userAgent,
+          }
+        : {},
+  };
+}
+
+export default function Enquiry({
+  open,
+  onClose,
+  spaceId,
+  space = null,
+  consultant = null,
+  context = null,
+  pageType = "",
+}) {
   const [form, setForm] = useState(INITIAL_FORM);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -57,6 +115,7 @@ export default function Enquiry({ open, onClose, spaceId }) {
     const response = await createEnquiry({
       ...form,
       spaceId,
+      ...buildLeadContext({ space, spaceId, consultant, pageType, context }),
     });
 
     setLoading(false);

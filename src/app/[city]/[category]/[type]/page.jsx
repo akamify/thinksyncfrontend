@@ -1,6 +1,6 @@
 'use client';
 
-import React, { use, useEffect, useMemo, useRef, useState } from 'react';
+import React, { use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { MapPinned, MessageSquareMore, Search, Sparkles } from 'lucide-react';
@@ -139,6 +139,9 @@ export default function ListingPage({ params }) {
   const [toast, setToast] = useState(null);
   const [hasToken, setHasToken] = useState(false);
   const [savingId, setSavingId] = useState(null);
+  const [leadConsultant, setLeadConsultant] = useState(null);
+  const [leadContext, setLeadContext] = useState(null);
+  const [enquiryTarget, setEnquiryTarget] = useState(null);
 
   const filterTriggerRef = useRef(null);
   const compareItems = useSpaceStore((state) => state.compareItems);
@@ -263,7 +266,13 @@ export default function ListingPage({ params }) {
     setToast(payload);
   };
 
+  const handleConsultantResolved = useCallback((consultant, context) => {
+    setLeadConsultant(consultant || null);
+    setLeadContext(context || null);
+  }, []);
+
   const openEnquiryFor = (space) => {
+    setEnquiryTarget(space || activeSpace || null);
     setEnquiryOpen(true);
   };
 
@@ -469,8 +478,13 @@ export default function ListingPage({ params }) {
                   />
                 ) : (
                   <ListingLeadPanel
-                    space={null}
-                    staticMode
+                    space={activeSpace}
+                    staticMode={!activeSpace}
+                    city={filters.city === 'all' ? city : filters.city}
+                    product={filters.spaceType === 'all' ? routeSpaceType : filters.spaceType}
+                    spaceType={filters.spaceType === 'all' ? routeSpaceType : filters.spaceType}
+                    pageType="listing"
+                    onConsultantResolved={handleConsultantResolved}
                     onPrimaryAction={() => openEnquiryFor(null)}
                     onSecondaryAction={() => openEnquiryFor(null)}
                   />
@@ -488,7 +502,16 @@ export default function ListingPage({ params }) {
       <Enquiry
         open={enquiryOpen}
         onClose={() => setEnquiryOpen(false)}
-        spaceId={activeSpace?._id || null}
+        spaceId={enquiryTarget?._id || activeSpace?._id || null}
+        space={enquiryTarget || activeSpace || null}
+        consultant={leadConsultant}
+        context={{
+          ...(leadContext || {}),
+          city: leadContext?.cityName || filters.city,
+          product: leadContext?.productType || filters.spaceType,
+          spaceType: leadContext?.spaceType || filters.spaceType,
+        }}
+        pageType="listing"
       />
 
       <CompareTray

@@ -66,6 +66,23 @@ export const fetchSpaceDetails = async (slug) => {
   return data.data;
 };
 
+export const fetchAssignedConsultant = async (params = {}) => {
+  const { data } = await api.get('/lead-routing/consultant', {
+    params: {
+      city: params.city || undefined,
+      product: params.product || params.productType || undefined,
+      productType: params.productType || params.product || undefined,
+      spaceType: params.spaceType || undefined,
+      listingId: params.listingId || params.spaceId || undefined,
+      listingSlug: params.listingSlug || undefined,
+      pageType: params.pageType || undefined,
+      sourceUrl: params.sourceUrl || undefined,
+    },
+  });
+
+  return data?.data || null;
+};
+
 export const getMySavedSpaces = async (params = {}) => {
   const { data } = await api.get('/saved-spaces/me', { params });
   return data;
@@ -377,6 +394,23 @@ export const createEnquiry = async (payload) => {
       budget: payload.budget || '',
       details: payload.details || '',
       spaceId: payload.spaceId || null,
+      resourceId: payload.resourceId || null,
+      consultantId: payload.consultantId || null,
+      listingId: payload.listingId || payload.spaceId || null,
+      listingName: payload.listingName || '',
+      listingSlug: payload.listingSlug || '',
+      city: payload.city || '',
+      product: payload.product || payload.productType || '',
+      productType: payload.productType || payload.product || '',
+      spaceType: payload.spaceType || '',
+      pageType: payload.pageType || '',
+      sourceUrl: payload.sourceUrl || '',
+      leadSource: payload.leadSource || 'website',
+      preferredContactMethod: payload.preferredContactMethod || 'any',
+      teamSize: payload.teamSize || null,
+      moveInDate: payload.moveInDate || null,
+      utm: payload.utm || {},
+      device: payload.device || {},
     });
 
     return res.data;

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { CalendarClock, ChevronDown, MapPin, Users, X } from 'lucide-react';
@@ -138,6 +138,8 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
   const [plansModalOpen, setPlansModalOpen] = useState(false);
   const [openEnquiry, setOpenEnquiry] = useState(false);
   const [mobileSummaryOpen, setMobileSummaryOpen] = useState(false);
+  const [leadConsultant, setLeadConsultant] = useState(null);
+  const [leadContext, setLeadContext] = useState(null);
 
   const calendarRef = useRef(null);
 
@@ -290,6 +292,11 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
       return nextSelection;
     });
   };
+
+  const handleConsultantResolved = useCallback((consultant, context) => {
+    setLeadConsultant(consultant || null);
+    setLeadContext(context || null);
+  }, []);
 
   useEffect(() => {
     if (!space || bookingTarget || selectedResourceId) return;
@@ -769,6 +776,8 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
             <div className="fixed top-24">
               <ListingLeadPanel
                 space={space}
+                pageType="listing_details"
+                onConsultantResolved={handleConsultantResolved}
                 onPrimaryAction={() => setOpenEnquiry(true)}
                 onSecondaryAction={() => setOpenEnquiry(true)}
               />
@@ -970,7 +979,15 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
         </div>
       )}
 
-      <Enquiry open={openEnquiry} onClose={() => setOpenEnquiry(false)} spaceId={space?._id} />
+      <Enquiry
+        open={openEnquiry}
+        onClose={() => setOpenEnquiry(false)}
+        spaceId={space?._id}
+        space={space}
+        consultant={leadConsultant}
+        context={leadContext}
+        pageType="listing_details"
+      />
     </div>
   );
 }
