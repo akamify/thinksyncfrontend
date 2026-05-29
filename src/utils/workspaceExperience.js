@@ -134,6 +134,63 @@ export function getDisplaySpaceTypeLabel(space) {
   return humanizeLabel(space?.spaceType || variant || 'Workspace');
 }
 
+export function getInventoryCategory(space = {}) {
+  const variant = getSpaceVariant(space);
+  const categories = Array.isArray(space?.categories)
+    ? space.categories.map((item) => normalizeText(item).replace(/\s+/g, '_'))
+    : [];
+
+  if (variant === 'virtual_office') return 'virtual_office';
+  if (variant === 'managed_office') return 'managed_office';
+  if (variant === 'private_office') return 'private_office';
+  if (variant === 'coworking_short_term' || categories.includes('short_term_leasing')) {
+    return 'short_term_leasing';
+  }
+  if (variant === 'coworking_long_term' || categories.includes('long_term_leasing')) {
+    return 'long_term_leasing';
+  }
+
+  return normalizeText(space?.spaceType || variant || 'workspace').replace(/\s+/g, '_');
+}
+
+export function getInventoryCategoryLabel(spaceOrCategory = {}) {
+  const category =
+    typeof spaceOrCategory === 'string'
+      ? spaceOrCategory
+      : getInventoryCategory(spaceOrCategory);
+
+  const labels = {
+    short_term_leasing: 'Short-term leasing',
+    long_term_leasing: 'Long-term leasing',
+    private_office: 'Private office',
+    managed_office: 'Managed office',
+    virtual_office: 'Virtual office',
+  };
+
+  return labels[category] || humanizeLabel(category);
+}
+
+export function isPhysicalVisitEligible(spaceOrCategory = {}) {
+  const category =
+    typeof spaceOrCategory === 'string'
+      ? spaceOrCategory
+      : getInventoryCategory(spaceOrCategory);
+
+  return category !== 'virtual_office';
+}
+
+export function canCompareTogether(spaces = []) {
+  const categories = [
+    ...new Set(
+      (Array.isArray(spaces) ? spaces : [])
+        .map((space) => getInventoryCategory(space))
+        .filter(Boolean)
+    ),
+  ];
+
+  return categories.length <= 1;
+}
+
 export function getLeadCtaLabel(space) {
   if (space?.ctaLabel) return space.ctaLabel;
 

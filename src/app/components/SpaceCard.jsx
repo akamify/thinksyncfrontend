@@ -260,6 +260,8 @@ export default function SpaceCard({
   isActive = false,
   isShortlisted = false,
   isCompared = false,
+  isCompareDisabled = false,
+  compareDisabledReason = "Please compare spaces from the same category.",
   onToggleShortlist,
   onToggleCompare,
   onHoverStart,
@@ -487,6 +489,7 @@ export default function SpaceCard({
                 onToggleShortlist?.(space);
               }}
               aria-pressed={Boolean(isShortlisted)}
+              title={isShortlisted ? "Remove from Shortlist" : "Add to My Shortlist"}
               className={cn(
                 "inline-flex h-8 items-center gap-1.5 border px-2.5 text-[11px] font-medium transition",
                 isShortlisted
@@ -495,19 +498,24 @@ export default function SpaceCard({
               )}
             >
               <Heart className={cn("h-3.5 w-3.5", isShortlisted && "fill-current")} />
-              Shortlist
+              {isShortlisted ? "Saved" : "Shortlist"}
             </button>
 
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
+                if (isCompareDisabled && !isCompared) return;
                 onToggleCompare?.(space);
               }}
               aria-pressed={Boolean(isCompared)}
+              disabled={isCompareDisabled && !isCompared}
+              title={isCompareDisabled && !isCompared ? compareDisabledReason : "Compare workspace"}
               className={cn(
                 "inline-flex h-8 items-center gap-1.5 border px-2.5 text-[11px] font-medium transition",
-                isCompared
+                isCompareDisabled && !isCompared
+                  ? "cursor-not-allowed border-slate-100 bg-slate-50 text-slate-300"
+                  : isCompared
                   ? "border-indigo-200 bg-indigo-50 text-indigo-700"
                   : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
               )}

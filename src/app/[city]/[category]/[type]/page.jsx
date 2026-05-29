@@ -2,18 +2,32 @@
 
 import React, { use, useEffect, useMemo, useRef, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useRouter } from 'next/navigation';
 import { MapPinned, MessageSquareMore, Search, Sparkles } from 'lucide-react';
 import Header from '@/components/common/Header';
+import CompareTray from '@/app/components/CompareTray';
 import ListingLeadPanel from '@/app/components/ListingLeadPanel';
 import ListingOffersStrip from '@/app/components/ListingOffersStrip';
 import RealDiscoveryMap from '@/app/components/ShortTermDiscoveryMap';
 import SpaceCard from '@/app/components/SpaceCard';
 import SpacesFilters from '@/app/components/SpacesFilters';
+import ShortlistToast from '@/app/components/ShortlistToast';
 import Enquiry from '@/app/space/components/Enquiry';
-import { fetchSpaces, getCities } from '@/lib/api';
 import {
+  addSavedSpace,
+  fetchSpaces,
+  getAccessToken,
+  getCities,
+  getMySavedSpaces,
+  removeSavedSpace,
+} from '@/lib/api';
+import { useSpaceStore } from '@/store/useSpaceStore';
+import {
+  canCompareTogether,
+  getInventoryCategory,
   getSpaceVariant,
   humanizeLabel,
+  isPhysicalVisitEligible,
   matchesWorkspaceFilters,
   slugifyText,
   sortWorkspaceResults,
@@ -96,6 +110,7 @@ function ListingSkeleton() {
 }
 
 export default function ListingPage({ params }) {
+  const router = useRouter();
   const resolvedParams = use(params);
   const { city, category, type } = resolvedParams || {};
 
@@ -121,10 +136,27 @@ export default function ListingPage({ params }) {
   const [enquiryOpen, setEnquiryOpen] = useState(false);
   const [isDesktopWide, setIsDesktopWide] = useState(false);
   const [showStickyFilters, setShowStickyFilters] = useState(false);
+  const [toast, setToast] = useState(null);
+  const [hasToken, setHasToken] = useState(false);
+  const [savingId, setSavingId] = useState(null);
 
   const filterTriggerRef = useRef(null);
+  const compareItems = useSpaceStore((state) => state.compareItems);
+  const addCompareItem = useSpaceStore((state) => state.addCompareItem);
+  const removeCompareItem = useSpaceStore((state) => state.removeCompareItem);
+  const clearCompareItems = useSpaceStore((state) => state.clearCompareItems);
 
   useEffect(() => setFilters(defaults), [defaults]);
+
+  useEffect(() => {
+    setHasToken(Boolean(getAccessToken()));
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return undefined;
+    const timer = window.setTimeout(() => setToast(null), 4200);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
 
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 1280px)');
@@ -184,6 +216,14 @@ export default function ListingPage({ params }) {
     staleTime: 1000 * 60 * 30,
   });
 
+  const { data: savedPayload, refetch: refetchSavedSpaces } = useQuery({
+    queryKey: ['saved-spaces-me'],
+    queryFn: () => getMySavedSpaces(),
+    enabled: hasToken,
+    retry: false,
+    staleTime: 1000 * 30,
+  });
+
   const displaySpaces = useMemo(() => {
     const spaces = Array.isArray(listingData) ? listingData : [];
     return sortWorkspaceResults(
@@ -202,8 +242,109 @@ export default function ListingPage({ params }) {
   const isShortTermLayout = filters.listingMode === 'short-term';
   const showRightPanel = !isShortTermLayout || mapEnabled;
 
+  const savedByListingId = useMemo(() => {
+    const map = new Map();
+    const rows = Array.isArray(savedPayload?.data) ? savedPayload.data : [];
+    rows.forEach((record) => {
+      const id = String(record?.listing?._id || record?.listingId || '');
+      if (id) map.set(id, record);
+    });
+    return map;
+  }, [savedPayload]);
+
+  const compareIdSet = useMemo(
+    () => new Set(compareItems.map((item) => String(item?._id || item?.id))),
+    [compareItems]
+  );
+
+  const compareCategory = compareItems[0] ? getInventoryCategory(compareItems[0]) : null;
+
+  const showListingToast = (payload) => {
+    setToast(payload);
+  };
+
   const openEnquiryFor = (space) => {
     setEnquiryOpen(true);
+  };
+
+  const handleToggleShortlist = async (space) => {
+    const listingId = space?._id || space?.id;
+    if (!listingId || savingId) return;
+
+    if (!hasToken) {
+      router.push(`/login?next=${encodeURIComponent(window.location.pathname)}`);
+      return;
+    }
+
+    const existing = savedByListingId.get(String(listingId));
+
+    try {
+      setSavingId(String(listingId));
+
+      if (existing) {
+        await removeSavedSpace(existing?._id || listingId);
+        await refetchSavedSpaces();
+        showListingToast({
+          title: 'Removed from My Shortlist',
+          message: 'Workspace has been removed from Saved Spaces.',
+          actionLabel: 'View Saved Spaces',
+          href: '/dashboard/saved-spaces',
+        });
+        return;
+      }
+
+      await addSavedSpace(listingId);
+      await refetchSavedSpaces();
+
+      const physical = isPhysicalVisitEligible(space);
+      showListingToast({
+        title: 'Added to My Shortlist',
+        message: physical
+          ? 'Workspace has been added to My Shortlist. You can schedule visits from there.'
+          : 'Virtual office saved. You can request a quote or talk to sales from the listing.',
+        actionLabel: physical ? 'Schedule Visit' : 'View Saved Spaces',
+        href: physical
+          ? `/schedule-visit?spaceId=${encodeURIComponent(listingId)}`
+          : '/dashboard/saved-spaces',
+      });
+    } catch (error) {
+      showListingToast({
+        title: 'Could not update shortlist',
+        message: error?.response?.data?.message || error?.message || 'Please try again.',
+      });
+    } finally {
+      setSavingId(null);
+    }
+  };
+
+  const handleToggleCompare = (space) => {
+    const id = String(space?._id || space?.id || '');
+    if (!id) return;
+
+    if (compareIdSet.has(id)) {
+      removeCompareItem(id);
+      return;
+    }
+
+    const nextItems = [...compareItems, space];
+
+    if (!canCompareTogether(nextItems)) {
+      showListingToast({
+        title: 'Please compare spaces from the same category.',
+        message: 'Clear the current comparison tray to start a different inventory type.',
+      });
+      return;
+    }
+
+    if (compareItems.length >= 4) {
+      showListingToast({
+        title: 'Compare tray is full',
+        message: 'You can compare up to four spaces at once.',
+      });
+      return;
+    }
+
+    addCompareItem(space);
   };
 
   return (
@@ -286,6 +427,15 @@ export default function ListingPage({ params }) {
                 <SpaceCard
                   key={space._id}
                   listing={space}
+                  isShortlisted={savedByListingId.has(String(space._id))}
+                  isCompared={compareIdSet.has(String(space._id))}
+                  isCompareDisabled={
+                    Boolean(compareCategory) &&
+                    !compareIdSet.has(String(space._id)) &&
+                    getInventoryCategory(space) !== compareCategory
+                  }
+                  onToggleShortlist={handleToggleShortlist}
+                  onToggleCompare={handleToggleCompare}
                   onHoverStart={(s) => setHoveredSlug(s?.slug || null)}
                   onHoverEnd={() => setHoveredSlug(null)}
                   onSelect={(s) => setActiveSlug(s?.slug || null)}
@@ -340,6 +490,14 @@ export default function ListingPage({ params }) {
         onClose={() => setEnquiryOpen(false)}
         spaceId={activeSpace?._id || null}
       />
+
+      <CompareTray
+        items={compareItems}
+        onRemove={removeCompareItem}
+        onClear={clearCompareItems}
+      />
+
+      <ShortlistToast toast={toast} onClose={() => setToast(null)} />
     </div>
   );
 }

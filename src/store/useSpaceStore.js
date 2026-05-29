@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { produce } from 'immer';
+import { getInventoryCategory } from '@/utils/workspaceExperience';
 
 export const useSpaceStore = create((set) => ({
   selectedSpace: null,
@@ -21,6 +22,55 @@ export const useSpaceStore = create((set) => ({
   selectedBooking: null,
   setSelectedBooking: (booking) => set({ selectedBooking: booking }),
   clearSelectedBooking: () => set({ selectedBooking: null }),
+
+  compareItems: [],
+  addCompareItem: (space) =>
+    set(
+      produce((state) => {
+        const id = String(space?._id || space?.id || '');
+        if (!id) return;
+        if (state.compareItems.some((item) => String(item?._id || item?.id) === id)) return;
+        if (state.compareItems.length >= 4) return;
+        state.compareItems.push(space);
+      })
+    ),
+  removeCompareItem: (spaceId) =>
+    set(
+      produce((state) => {
+        const id = String(spaceId || '');
+        state.compareItems = state.compareItems.filter(
+          (item) => String(item?._id || item?.id) !== id
+        );
+      })
+    ),
+  toggleCompareItem: (space) =>
+    set(
+      produce((state) => {
+        const id = String(space?._id || space?.id || '');
+        if (!id) return;
+
+        const existingIndex = state.compareItems.findIndex(
+          (item) => String(item?._id || item?.id) === id
+        );
+
+        if (existingIndex >= 0) {
+          state.compareItems.splice(existingIndex, 1);
+          return;
+        }
+
+        if (state.compareItems.length >= 4) return;
+
+        const currentCategory = state.compareItems[0]
+          ? getInventoryCategory(state.compareItems[0])
+          : null;
+        const nextCategory = getInventoryCategory(space);
+
+        if (currentCategory && nextCategory && currentCategory !== nextCategory) return;
+
+        state.compareItems.push(space);
+      })
+    ),
+  clearCompareItems: () => set({ compareItems: [] }),
 
   cart: [],
 

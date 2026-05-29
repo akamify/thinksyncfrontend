@@ -66,6 +66,44 @@ export const fetchSpaceDetails = async (slug) => {
   return data.data;
 };
 
+export const getMySavedSpaces = async (params = {}) => {
+  const { data } = await api.get('/saved-spaces/me', { params });
+  return data;
+};
+
+export const addSavedSpace = async (listingId) => {
+  const { data } = await api.post('/saved-spaces', { listingId });
+  return data;
+};
+
+export const removeSavedSpace = async (id) => {
+  const { data } = await api.delete(`/saved-spaces/${id}`);
+  return data;
+};
+
+export const getCompareData = async (ids = []) => {
+  const normalizedIds = Array.isArray(ids) ? ids : String(ids || '').split(',');
+  const { data } = await api.get('/compare', {
+    params: { ids: normalizedIds.filter(Boolean).join(',') },
+  });
+  return data;
+};
+
+export const createCompareSession = async (listingIds = []) => {
+  const { data } = await api.post('/compare', { listingIds });
+  return data;
+};
+
+export const createVisitRequest = async (payload) => {
+  const { data } = await api.post('/visit-requests', payload);
+  return data;
+};
+
+export const getMyVisitRequests = async () => {
+  const { data } = await api.get('/visit-requests/me');
+  return data;
+};
+
 /* ✅ BOOKING (FINAL ADD) */
 export const createBooking = async (payload) => {
   const { data } = await api.post('/payout/booking', payload);
