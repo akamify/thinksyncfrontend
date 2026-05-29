@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { useRouter } from "next/navigation";
 import { registerAdminOtp } from "../../lib/api";
 import useUserRedirectIfLoggedIn from "../../hooks/useAdminRedirect";
@@ -22,7 +22,11 @@ const FeatureTag = ({ text }) => (
   </div>
 );
 
-export default function UserRegistrationForm() {
+function UserRegistrationFallback() {
+  return <div className="min-h-screen bg-[#F8FAFC]" />;
+}
+
+function UserRegistrationFormContent() {
   const router = useRouter();
   useUserRedirectIfLoggedIn();
 
@@ -275,5 +279,13 @@ export default function UserRegistrationForm() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function UserRegistrationForm() {
+  return (
+    <Suspense fallback={<UserRegistrationFallback />}>
+      <UserRegistrationFormContent />
+    </Suspense>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { verifyUserOtp, setAccessToken, sendOtp } from "../../lib/api";
 import { useAuth } from "../../context/AuthContext";
@@ -43,7 +43,11 @@ function getIdentifierMeta(identifier) {
   };
 }
 
-export default function UserVerifyOtp() {
+function UserVerifyOtpFallback() {
+  return <div className="min-h-screen bg-[#F8FAFC]" />;
+}
+
+function UserVerifyOtpContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const timerRef = useRef(null);
@@ -356,5 +360,13 @@ export default function UserVerifyOtp() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function UserVerifyOtp() {
+  return (
+    <Suspense fallback={<UserVerifyOtpFallback />}>
+      <UserVerifyOtpContent />
+    </Suspense>
   );
 }

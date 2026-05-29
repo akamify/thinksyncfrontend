@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -22,7 +22,11 @@ function todayInputValue() {
   return date.toISOString().slice(0, 10);
 }
 
-export default function ScheduleVisitPage() {
+function ScheduleVisitFallback() {
+  return <main className="min-h-screen bg-slate-50 px-4 py-8 lg:px-8" />;
+}
+
+function ScheduleVisitPageContent() {
   const searchParams = useSearchParams();
   const requestedSpaceId = searchParams.get("spaceId") || "";
 
@@ -340,5 +344,13 @@ export default function ScheduleVisitPage() {
         </section>
       </div>
     </main>
+  );
+}
+
+export default function ScheduleVisitPage() {
+  return (
+    <Suspense fallback={<ScheduleVisitFallback />}>
+      <ScheduleVisitPageContent />
+    </Suspense>
   );
 }

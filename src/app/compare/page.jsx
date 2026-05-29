@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -31,7 +31,11 @@ function formatValue(value) {
   return String(value);
 }
 
-export default function ComparePage() {
+function CompareFallback() {
+  return <main className="min-h-screen bg-white px-4 py-8 lg:px-8" />;
+}
+
+function ComparePageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const ids = useMemo(
@@ -214,3 +218,10 @@ export default function ComparePage() {
   );
 }
 
+export default function ComparePage() {
+  return (
+    <Suspense fallback={<CompareFallback />}>
+      <ComparePageContent />
+    </Suspense>
+  );
+}
