@@ -16,7 +16,7 @@ const SearchBar = ({ variant = 'hero', className = '', onSearch }: any) => {
       const params = new URLSearchParams();
       if (searchQuery) params.set('q', searchQuery);
       if (location) params.set('location', location);
-      router.push(`/listings-grid?${params.toString()}`);
+      router.push(`/spaces?${params.toString()}`);
     }
   };
 

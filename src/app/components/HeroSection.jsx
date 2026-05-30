@@ -105,7 +105,11 @@ function getRouteForSelection(citySlug, mainTab, subTab, query) {
   }
 
   if (mainTab === "on_demand") {
-    path = `/${base}/flexi/coworking-space-in-${base}`;
+    if (subTab === "event_space") {
+      path = `/${base}/event-space/event-space-in-${base}`;
+    } else {
+      path = `/${base}/flexi/coworking-space-in-${base}`;
+    }
   }
 
   if (mainTab === "virtual") {
@@ -327,30 +331,34 @@ export default function HeroSection({ city = "", cityLabel }) {
   const isShortTerm = activeMainTab === "on_demand";
 
   return (
-    <section className="relative flex min-h-[85vh] flex-col justify-center overflow-visible bg-slate-50 px-4 pb-20 pt-12 sm:px-6 sm:pt-16 lg:px-8 lg:pb-28">
-      <div className="absolute inset-0 -z-10 overflow-hidden">
-        <div className="absolute -top-[20%] left-[10%] h-[500px] w-[500px] rounded-full bg-indigo-400/20 blur-[100px]" />
-        <div className="absolute right-[10%] top-[20%] h-[400px] w-[400px] rounded-full bg-orange-400/10 blur-[100px]" />
-        <div className="absolute bottom-[-10%] left-[40%] h-[600px] w-[600px] rounded-full bg-blue-300/15 blur-[120px]" />
+    <section className="relative flex min-h-[86vh] flex-col justify-center overflow-visible bg-slate-950 px-4 pb-20 pt-12 text-white sm:px-6 sm:pt-16 lg:px-8 lg:pb-24">
+      <div className="absolute inset-0 overflow-hidden">
+        <img
+          src="https://images.unsplash.com/photo-1497366811353-6870744d04b2?auto=format&fit=crop&w=1800&q=80"
+          alt=""
+          className="h-full w-full object-cover"
+        />
+        <div className="absolute inset-0 bg-slate-900/45" />
+        <div className="absolute inset-0 " />
       </div>
 
       <div className="relative z-10 mx-auto w-full max-w-7xl">
         <div className="flex flex-col items-center text-center">
-          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-orange-200 bg-white/70 px-4 py-1.5 text-xs font-semibold tracking-[0.18em] text-orange-700 shadow-sm backdrop-blur-md">
+          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-1.5 text-xs font-semibold tracking-[0.18em] text-sky-100 shadow-sm backdrop-blur-md">
             <Sparkles className="h-3.5 w-3.5" />
             NEXT-GEN COWORKING MARKETPLACE
           </div>
 
           <h1
-            className={`${poppins.className} mx-auto text-balance text-4xl font-extrabold tracking-tight text-slate-900 sm:text-5xl lg:text-6xl`}
+            className={`${poppins.className} mx-auto text-balance text-4xl font-extrabold tracking-tight text-white sm:text-5xl lg:text-6xl`}
           >
             Flexible workspaces in <br className="hidden" />
-            <span className="bg-gradient-to-r from-indigo-600 via-blue-600 to-emerald-500 bg-clip-text text-transparent">
+            <span className="text-sky-200">
               {formatCityLabel(selectedCityLabel || cityLabel || city)}
             </span>
           </h1>
 
-          <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-slate-600 sm:text-lg lg:text-xl">
+          <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-slate-200 sm:text-lg lg:text-xl">
             Discover premium coworking spaces, private offices, and managed
             workspaces tailored for your team.
           </p>
@@ -372,7 +380,7 @@ export default function HeroSection({ city = "", cityLabel }) {
                       "group relative flex flex-col justify-center rounded-[1.5rem] border p-5 text-left transition-all duration-300 hover:-translate-y-1",
                       active
                         ? "border-transparent bg-slate-900 text-white shadow-xl shadow-slate-900/20"
-                        : "border-white/60 bg-white/60 text-slate-900 backdrop-blur-md hover:bg-white hover:shadow-lg",
+                        : "border-white/60 bg-white/85 text-slate-900 backdrop-blur-md hover:bg-white hover:shadow-lg",
                     ].join(" ")}
                   >
                     {active && (

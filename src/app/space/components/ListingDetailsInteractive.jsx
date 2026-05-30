@@ -28,7 +28,6 @@ import LocationMap from './LocationMap';
 import Resources from './Resources';
 import AddonsSection from './AddonsSection';
 import BookingDrawer from './BookingDrawer';
-import OffersDropdown from './OffersDropdown';
 import PricingPlanBtn from './PricingPlanBtn';
 import Enquiry from './Enquiry';
 import SeatingOptionsSection from './SeatingOptionsSection';
@@ -57,7 +56,7 @@ function getUIVisibility(space, { isWorkspaceEmployeeFlow = false } = {}) {
     booking: isShortTerm || isWorkspaceEmployeeFlow,
     addons: isShortTerm || isWorkspaceEmployeeFlow,
     pricing: isShortTerm,
-    offers: !isWorkspaceEmployeeFlow,
+    offers: false,
     sponsored: false,
     leadLayout: !isWorkspaceEmployeeFlow && !isShortTerm,
     seatingOptions:
@@ -65,19 +64,6 @@ function getUIVisibility(space, { isWorkspaceEmployeeFlow = false } = {}) {
       ['coworking_long_term', 'private_office', 'managed_office'].includes(variant),
     virtualPlans: variant === 'virtual_office',
   };
-}
-
-function isOfferActive(offer) {
-  if (!offer || !offer.isActive) return false;
-
-  const now = new Date();
-  const validFrom = offer.validFrom ? new Date(offer.validFrom) : null;
-  const validTill = offer.validTill ? new Date(offer.validTill) : null;
-
-  if (validFrom && now < validFrom) return false;
-  if (validTill && now > validTill) return false;
-
-  return true;
 }
 
 function createBookingTarget(space, resourceId = null) {
@@ -175,13 +161,6 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
     setBookingTarget(null);
     setMobileSummaryOpen(false);
   }, [slug, setBookingTarget, setSelectedResourceId]);
-
-  const activeOffers = useMemo(() => {
-    const offers = Array.isArray(space?.offers) ? space.offers : [];
-    return offers.filter(isOfferActive);
-  }, [space?.offers]);
-
-  const hasActiveOffers = activeOffers.length > 0;
 
   useEffect(() => {
     const mediaQuery = window.matchMedia('(min-width: 1024px)');
@@ -714,12 +693,6 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
       )}
 
       <AmenitiesSection space={space} spaceType={spaceType} role={role} variant={variant} />
-
-      {isLeadLayout && hasActiveOffers && ui.offers && (
-        <InlineCard subtitle="Offers" title="Current offers">
-          <OffersDropdown offers={activeOffers} />
-        </InlineCard>
-      )}
 
       {ui.resources && (
         <div id="resources-section">

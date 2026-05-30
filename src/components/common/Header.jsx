@@ -26,10 +26,10 @@ const Header = () => {
 
   const navigationItems = [
     { label: "Home", href: "/", icon: "HomeIcon" },
-    { label: "Browse", href: "/listings-grid", icon: "BuildingOfficeIcon" },
-    { label: "Pricing", href: "/pricing-plans", icon: "CurrencyRupeeIcon" },
-    { label: "Offers", href: "/offers-and-coupons", icon: "TagIcon" },
-    { label: "Contact", href: "/contact-form", icon: "EnvelopeIcon" },
+    { label: "Browse", href: "/spaces", icon: "BuildingOfficeIcon" },
+    { label: "Consultants", href: "/consultants", icon: "UserGroupIcon" },
+    { label: "Blogs", href: "/blogs", icon: "BookOpenIcon" },
+    { label: "Support", href: "/support", icon: "QuestionMarkCircleIcon" },
   ];
 
   const clearCloseTimer = useCallback(() => {
@@ -129,8 +129,8 @@ const Header = () => {
           <DropdownItem href="/login" icon="ArrowRightOnRectangleIcon" label="Login" />
           <DropdownItem href="/signup" icon="UserPlusIcon" label="Create Account" />
           <div className="h-px bg-gray-100 dark:bg-white/5 my-1" />
-          <DropdownItem href="/listings-grid" icon="BuildingOfficeIcon" label="Browse Spaces" />
-          <DropdownItem href="/book-space" icon="CalendarDaysIcon" label="Book a Visit" />
+          <DropdownItem href="/spaces" icon="BuildingOfficeIcon" label="Browse Spaces" />
+          <DropdownItem href="/schedule-visit" icon="CalendarDaysIcon" label="Book a Visit" />
         </div>
       );
     }

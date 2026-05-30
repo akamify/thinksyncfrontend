@@ -26,16 +26,16 @@ const Footer = () => {
 
   const footerLinks = {
     company: [
-      { label: 'About Us', href: '/about' },
-      { label: 'Careers', href: '/careers' },
-      { label: 'Press', href: '/press' },
-      { label: 'Blog', href: '/blog' },
+      { label: 'Browse Spaces', href: '/spaces' },
+      { label: 'Consultants', href: '/consultants' },
+      { label: 'Blog', href: '/blogs' },
+      { label: 'Docs', href: '/docs' },
     ],
     resources: [
-      { label: 'Help Center', href: '/help' },
-      { label: 'Community', href: '/community' },
-      { label: 'Guides', href: '/guides' },
-      { label: 'Partners', href: '/partners' },
+      { label: 'Support Tickets', href: '/support' },
+      { label: 'Compare Spaces', href: '/compare' },
+      { label: 'Saved Spaces', href: '/dashboard/saved-spaces' },
+      { label: 'Schedule Visit', href: '/schedule-visit' },
     ],
     legal: [
       { label: 'Privacy Policy', href: '/privacy' },
@@ -44,7 +44,7 @@ const Footer = () => {
     ],
     contact: [
       { label: 'Support', href: '/support' },
-      { label: 'Locations', href: '/locations' },
+      { label: 'Marketplace Docs', href: '/docs' },
       { label: 'List Your Space', href: '/list-space' },
     ],
   };
@@ -125,7 +125,7 @@ const Footer = () => {
           <div className="flex flex-col items-center justify-between gap-6 md:flex-row">
             <div className="flex flex-col items-center gap-2 md:items-start">
               <p className="text-xs font-medium text-slate-500 dark:text-slate-500">
-                © {currentYear} PARTNERSPLACE VENTURES PRIVATE LIMITED. Built for the modern professional.
+                (c) {currentYear} PARTNERSPLACE VENTURES PRIVATE LIMITED. Built for the modern professional.
               </p>
               <div className="flex gap-4">
                 <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-400">

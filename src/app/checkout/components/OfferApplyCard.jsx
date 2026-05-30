@@ -26,7 +26,7 @@ export default function OfferApplyCard({
     setMessage("");
 
     if (!code.trim()) {
-      setError("Coupon code enter karo");
+      setError("Enter a coupon code");
       return;
     }
 
@@ -49,7 +49,7 @@ export default function OfferApplyCard({
       });
 
       setMessage(
-        `Offer applied. You save ₹${Number(data.discountAmount || 0).toFixed(2)}`
+        `Offer applied. You save INR ${Number(data.discountAmount || 0).toFixed(2)}`
       );
     } catch (err) {
       onCleared?.();
@@ -70,7 +70,7 @@ export default function OfferApplyCard({
     <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
       <div className="mb-3">
         <h3 className="text-base font-semibold text-gray-900">Offers / Coupon</h3>
-        <p className="text-sm text-gray-500">Checkout par coupon code apply karo</p>
+        <p className="text-sm text-gray-500">Apply a platform or listing coupon code.</p>
       </div>
 
       <div className="flex gap-2">
@@ -101,7 +101,7 @@ export default function OfferApplyCard({
           <div>
             <div className="font-medium text-gray-900">{appliedOffer.code}</div>
             <div className="text-gray-500">
-              Discount: ₹{Number(appliedOffer.discountAmount || 0).toFixed(2)}
+              Discount: INR {Number(appliedOffer.discountAmount || 0).toFixed(2)}
             </div>
           </div>
           <button

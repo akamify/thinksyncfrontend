@@ -44,7 +44,7 @@ const CARDS = [
     icon: Clock3,
     bullets: [
       "Desk-by-the-day in coworking spaces",
-      "Starting at ₹200/day",
+      "Starting at INR 200/day",
       "Ideal for individual or small teams",
     ],
     image:
@@ -216,7 +216,7 @@ export default function RentShortTerm({ city = "", cityLabel = "" }) {
   };
 
   return (
-    <section className="w-full bg-slate-50/50 px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
+    <section id="short-term-plans" className="w-full bg-slate-50/50 px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
       <div className="mx-auto max-w-[85rem]">
         <motion.div
           initial={{ opacity: 0, y: 14 }}
@@ -309,10 +309,6 @@ export default function RentShortTerm({ city = "", cityLabel = "" }) {
           )}
         </div>
 
-        <p className="mt-4 text-xs text-slate-500">
-          Mobile shows one card per view. On large screens, three cards are
-          visible and the rest can be reached with the arrows.
-        </p>
       </div>
 
       <style jsx>{`

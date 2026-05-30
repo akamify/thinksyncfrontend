@@ -47,6 +47,7 @@ function getSpaceTypeFromSlug(type = '') {
   if (normalized.includes('private')) return 'private_office';
   if (normalized.includes('managed')) return 'managed_office';
   if (normalized.includes('virtual')) return 'virtual_office';
+  if (normalized.includes('event')) return 'event_space';
   if (normalized.includes('cowork')) return 'cowork_space';
   return 'all';
 }

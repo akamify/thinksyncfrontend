@@ -310,7 +310,7 @@ export default function SavedSpacesList() {
                   </Link>
                 ) : (
                   <Link
-                    href={space?.slug ? `/space/${space.slug}` : "/contact-form"}
+                    href={space?.slug ? `/space/${space.slug}` : "/support"}
                     className="inline-flex bg-slate-900 px-5 py-3 text-sm font-bold text-white transition hover:bg-slate-800"
                   >
                     Get Quote

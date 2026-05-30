@@ -1,6 +1,5 @@
 import Header from "@/components/common/Header";
 import HeroSection from "../components/HeroSection";
-import MembershipPackages from "../components/MembershipPackages";
 import OffersBanner from "../components/OffersBanner";
 import PartnersCarousel from "../components/PartnersCarousel";
 import Testimonials from "../components/Testimonials";
@@ -11,6 +10,7 @@ import { formatCityLabel, getBackendCityBySlug } from "@/lib/serverCities";
 import RentLongTerm from "../components/RentLongTerm";
 import RentShortTerm from "../components/RentShortTerm"
 import WhyChoose from "../components/WhyChoose"
+import LandingMarketplaceSections from "../components/LandingMarketplaceSections";
 
 export async function generateMetadata({ params }) {
   const { city } = await params;
@@ -38,8 +38,8 @@ export default async function CityPage({ params }) {
         <HeroSection city={cityRecord?.slug || city} cityLabel={cityRecord?.name} />
         <RentLongTerm city={cityRecord?.slug || city} cityLabel={cityRecord?.name} />
         <RentShortTerm city={cityRecord?.slug || city} cityLabel={cityRecord?.name} />
+        <LandingMarketplaceSections city={cityRecord?.slug || city} cityLabel={cityRecord?.name} />
         <WhyChoose />
-        <MembershipPackages />
         <OffersBanner />
         <PartnersCarousel />
         <Testimonials />

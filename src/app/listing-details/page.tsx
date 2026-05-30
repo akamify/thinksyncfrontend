@@ -301,8 +301,8 @@ export default function ListingDetailsPage() {
         <div className="mx-auto max-w-8xl px-4 md:px-6 lg:px-8">
           <Breadcrumb
             items={[
-              { label: 'Home', href: '/landing-page' },
-              { label: 'Browse Spaces', href: '/listings-grid' },
+              { label: 'Home', href: '/' },
+              { label: 'Browse Spaces', href: '/spaces' },
               { label: spaceName, href: '/listing-details' },
             ]}
           />

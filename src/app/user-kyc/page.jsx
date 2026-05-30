@@ -74,7 +74,7 @@ export default function UserKycPage() {
 
   useEffect(() => {
     if (["approved", "verified"].includes(status)) {
-      const timer = setTimeout(() => router.replace("/listings-grid"), 1500);
+      const timer = setTimeout(() => router.replace("/spaces"), 1500);
       return () => clearTimeout(timer);
     }
   }, [status, router]);
@@ -227,7 +227,7 @@ export default function UserKycPage() {
                   </p>
 
                   <button
-                    onClick={() => router.push("/listings-grid")}
+                    onClick={() => router.push("/spaces")}
                     className="mt-8 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-slate-950 px-5 py-3.5 text-sm font-semibold text-white transition hover:-translate-y-0.5 hover:bg-slate-800 active:translate-y-0"
                   >
                     Continue to Listings
@@ -248,7 +248,7 @@ export default function UserKycPage() {
                   </p>
 
                   <button
-                    onClick={() => router.push("/listings-grid")}
+                    onClick={() => router.push("/spaces")}
                     className="mt-8 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-slate-950 px-5 py-3.5 text-sm font-semibold text-white transition hover:-translate-y-0.5 hover:bg-slate-800 active:translate-y-0"
                   >
                     Continue to Listings

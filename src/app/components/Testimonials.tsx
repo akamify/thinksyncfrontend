@@ -1,261 +1,180 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import Icon from '@/components/ui/AppIcon';
+import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
+import Icon from "@/components/ui/AppIcon";
+import { getMarketplaceContent } from "@/lib/marketplaceContent";
 
 interface Testimonial {
-  id: number;
-  name: string;
-  role: string;
-  company: string;
-  image: string;
-  alt: string;
-  rating: number;
-  review: string;
-  location: string;
+  _id?: string;
+  id?: number;
+  title?: string;
+  personName?: string;
+  role?: string;
+  company?: string;
+  location?: string;
+  rating?: number;
+  content?: string;
+  excerpt?: string;
+  image?: { url?: string; alt?: string };
 }
 
-const mockTestimonials: Testimonial[] = [
+const fallbackTestimonials: Testimonial[] = [
   {
     id: 1,
-    name: "Priya Sharma",
-    role: "Freelance Designer",
-    company: "Independent",
-    image: "/testimonialsImg/image1.png",
-    alt: "Priya Sharma",
+    personName: "Priya Sharma",
+    role: "Founder",
+    company: "Studio North",
+    location: "Bengaluru",
     rating: 5,
-    review: "ThinkSync has completely transformed how I work. The spaces are modern, well-maintained, and the community is incredibly supportive. I've found my perfect workspace in Bangalore!",
-    location: "Bangalore"
+    content: "ThinkSync helped us compare locations, shortlist offices, and book visits without losing a week to back-and-forth calls.",
+    image: { url: "/testimonialsImg/image1.png", alt: "Priya Sharma" },
   },
   {
     id: 2,
-    name: "Rahul Mehta",
-    role: "Startup Founder",
-    company: "TechVenture",
-    image: "/testimonialsImg/image2.png",
-    alt: "Rahul Mehta",
+    personName: "Rahul Mehta",
+    role: "Operations Lead",
+    company: "Vector Labs",
+    location: "Mumbai",
     rating: 5,
-    review: "As a startup founder, flexibility is crucial. ThinkSync's monthly membership gave us the perfect balance of professional space and cost-effectiveness. Highly recommend for growing teams!",
-    location: "Mumbai"
+    content: "The marketplace made private office discovery cleaner. We had pricing, location fit, and consultant support in one flow.",
+    image: { url: "/testimonialsImg/image2.png", alt: "Rahul Mehta" },
   },
   {
     id: 3,
-    name: "Anjali Reddy",
-    role: "Content Writer",
-    company: "Digital Media Co.",
-    image: "/testimonialsImg/image3.png",
-    alt: "Anjali Reddy",
+    personName: "Anjali Reddy",
+    role: "Consultant",
+    company: "Independent",
+    location: "Hyderabad",
     rating: 4,
-    review: "The day pass option is perfect for my flexible schedule. Great WiFi, comfortable seating, and the complimentary coffee is a nice touch. The Hyderabad location is my go-to spot.",
-    location: "Hyderabad"
+    content: "Short-term meeting rooms and team plans are easy to compare. The saved-space flow is especially useful for clients.",
+    image: { url: "/testimonialsImg/image3.png", alt: "Anjali Reddy" },
   },
-  {
-    id: 4,
-    name: "Vikram Singh",
-    role: "Sales Manager",
-    company: "Enterprise Solutions",
-    image: "/testimonialsImg/image4.png",
-    alt: "Vikram Singh",
-    rating: 5,
-    review: "The meeting rooms are excellent for client presentations. Professional ambiance, modern tech setup, and the booking process is seamless. ThinkSync has become our second office in Delhi.",
-    location: "Delhi"
-  },
-  {
-    id: 5,
-    name: "Sneha Patel",
-    role: "Marketing Consultant",
-    company: "Brand Builders",
-    image: "/testimonialsImg/image5.png",
-    alt: "Sneha Patel",
-    rating: 5,
-    review: "I love the flexibility of the flex pass! I can work from different locations across the city depending on my client meetings. The amenities are top-notch and staff is always helpful.",
-    location: "Pune"
-  },
-  {
-    id: 6,
-    name: "Arjun Kumar",
-    role: "Software Developer",
-    company: "CodeCraft",
-    image: "/testimonialsImg/image6.png",
-    alt: "Arjun Kumar",
-    rating: 4,
-    review: "Great workspace for developers. Fast internet, quiet zones for focused work, and the 24/7 access is perfect for my late-night coding sessions. The Chennai location has everything I need.",
-    location: "Chennai"
-  }
 ];
 
-const Testimonials = () => {
+function getName(item: Testimonial) {
+  return item.personName || item.title || "Workspace customer";
+}
+
+function getImage(item: Testimonial) {
+  return item.image?.url || "/testimonialsImg/image1.png";
+}
+
+export default function Testimonials() {
+  const [testimonials, setTestimonials] = useState<Testimonial[]>(fallbackTestimonials);
   const [activeIndex, setActiveIndex] = useState(0);
 
-  const handlePrevious = () => {
-    setActiveIndex((prev) => (prev === 0 ? mockTestimonials.length - 1 : prev - 1));
-  };
+  useEffect(() => {
+    let mounted = true;
 
-  const handleNext = () => {
-    setActiveIndex((prev) => (prev === mockTestimonials.length - 1 ? 0 : prev + 1));
-  };
+    getMarketplaceContent("testimonials", { limit: 10 })
+      .then(({ items }) => {
+        if (mounted && items?.length) setTestimonials(items);
+      })
+      .catch(() => {
+        if (mounted) setTestimonials(fallbackTestimonials);
+      });
 
-  const active = mockTestimonials[activeIndex];
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (activeIndex > testimonials.length - 1) setActiveIndex(0);
+  }, [activeIndex, testimonials.length]);
+
+  const active = testimonials[activeIndex] || testimonials[0];
+  if (!active) return null;
 
   return (
-    <section className="relative overflow-hidden bg-white py-20 dark:bg-slate-950 sm:py-32">
-      {/* Decorative Background Elements */}
-      <div className="absolute top-0 right-0 -z-10 h-96 w-96 rounded-full bg-primary/5 blur-3xl" />
-      <div className="absolute bottom-0 left-0 -z-10 h-96 w-96 rounded-full bg-accent/5 blur-3xl" />
-
-      <div className="mx-auto max-w-8xl px-4">
-        {/* Header */}
-        <div className="mb-16 text-center">
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            className="mb-4 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-4 py-1.5 text-xs font-bold uppercase tracking-widest text-primary"
-          >
-            <Icon name="ChatBubbleLeftRightIcon" size={14} variant="solid" />
-            Member Stories
-          </motion.div>
-          <h2 className="text-3xl font-black tracking-tight text-slate-900 dark:text-white sm:text-5xl">
-            Trusted by the <span className="text-primary">ThinkSync</span> Community
+    <section className="bg-white px-4 py-14 sm:py-20">
+      <div className="mx-auto max-w-7xl">
+        <div className="mb-10 max-w-3xl">
+          <p className="text-xs font-black uppercase tracking-[0.22em] text-indigo-700">
+            Customer stories
+          </p>
+          <h2 className="mt-3 text-3xl font-black tracking-tight text-slate-950 sm:text-4xl">
+            Workspace decisions made with more confidence.
           </h2>
         </div>
 
-        {/* Featured Testimonial Hero */}
-        <div className="relative mx-auto max-w-5xl">
-          {/* Big Quote Mark Ornament */}
-          <div className="absolute -top-12 -left-8 hidden text-[12rem] font-black text-slate-100 dark:text-slate-900 lg:block select-none pointer-events-none">
-            “
-          </div>
+        <div className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
+          <motion.div
+            key={active._id || active.id || getName(active)}
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35 }}
+            className="rounded-[28px] border border-slate-200 bg-slate-950 p-6 text-white sm:p-8"
+          >
+            <div className="flex items-center gap-4">
+              <div className="h-16 w-16 overflow-hidden rounded-2xl bg-slate-800">
+                <img
+                  src={getImage(active)}
+                  alt={active.image?.alt || getName(active)}
+                  className="h-full w-full object-cover"
+                />
+              </div>
+              <div>
+                <h3 className="text-xl font-black">{getName(active)}</h3>
+                <p className="mt-1 text-sm text-slate-300">
+                  {[active.role, active.company].filter(Boolean).join(", ")}
+                </p>
+                <p className="mt-1 text-xs font-bold uppercase tracking-[0.18em] text-sky-200">
+                  {active.location}
+                </p>
+              </div>
+            </div>
 
-          <div className="relative overflow-hidden rounded-[2.5rem] bg-white p-8 shadow-md ring-1 ring-slate-100 dark:bg-slate-900 dark:ring-slate-800 sm:p-12 md:p-16">
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={active.id}
-                initial={{ opacity: 0, x: 20 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -20 }}
-                transition={{ duration: 0.5, ease: "easeOut" }}
-                className="grid gap-12 lg:grid-cols-[auto,1fr]"
+            <blockquote className="mt-8 text-xl font-semibold leading-relaxed sm:text-2xl">
+              "{active.content || active.excerpt}"
+            </blockquote>
+
+            <div className="mt-6 flex gap-1">
+              {Array.from({ length: 5 }).map((_, index) => (
+                <Icon
+                  key={index}
+                  name="StarIcon"
+                  size={18}
+                  variant="solid"
+                  className={index < Number(active.rating || 5) ? "text-amber-400" : "text-slate-700"}
+                />
+              ))}
+            </div>
+          </motion.div>
+
+          <div className="grid gap-3">
+            {testimonials.map((testimonial, index) => (
+              <button
+                key={testimonial._id || testimonial.id || getName(testimonial)}
+                type="button"
+                onClick={() => setActiveIndex(index)}
+                className={`rounded-2xl border p-5 text-left transition ${
+                  index === activeIndex
+                    ? "border-indigo-300 bg-indigo-50"
+                    : "border-slate-200 bg-white hover:bg-slate-50"
+                }`}
               >
-                {/* Image Section */}
-                <div className="flex flex-col items-center gap-6">
-                  <div className="relative">
-                    <div className="absolute -inset-4 rounded-full border border-dashed border-primary/30 animate-spin-slow" />
-                    <div className="relative h-40 w-40 overflow-hidden rounded-full border-4 border-white shadow-xl dark:border-slate-800">
-                      <img 
-                        src={active.image} 
-                        alt={active.alt} 
-                        className="h-full w-full object-cover" 
-                      />
-                    </div>
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <h4 className="font-black text-slate-950">{getName(testimonial)}</h4>
+                    <p className="mt-1 text-sm text-slate-500">
+                      {[testimonial.role, testimonial.company, testimonial.location].filter(Boolean).join(", ")}
+                    </p>
                   </div>
-                  
-                  <div className="flex items-center gap-1">
-                    {[...Array(5)].map((_, i) => (
-                      <Icon 
-                        key={i} 
-                        name="StarIcon" 
-                        size={20} 
-                        variant="solid" 
-                        className={i < active.rating ? 'text-yellow-400' : 'text-slate-200'} 
-                      />
-                    ))}
-                  </div>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-3 py-1 text-xs font-black text-amber-700">
+                    <Icon name="StarIcon" size={13} variant="solid" />
+                    {Number(testimonial.rating || 5).toFixed(1)}
+                  </span>
                 </div>
-
-                {/* Content Section */}
-                <div className="flex flex-col justify-center">
-                  <blockquote className="text-xl font-medium leading-relaxed text-slate-800 dark:text-slate-200 sm:text-2xl md:text-3xl">
-                    "{active.review}"
-                  </blockquote>
-                  
-                  <div className="mt-10 flex flex-wrap items-center justify-between gap-6">
-                    <div>
-                      <h4 className="text-2xl font-bold text-slate-900 dark:text-white">{active.name}</h4>
-                      <p className="text-slate-500">{active.role} at <span className="text-primary font-semibold">{active.company}</span></p>
-                      <div className="mt-2 flex items-center gap-1 text-xs font-bold uppercase tracking-tighter text-slate-400">
-                        <Icon name="MapPinIcon" size={14} />
-                        {active.location}
-                      </div>
-                    </div>
-
-                    {/* Navigation Buttons */}
-                    <div className="flex gap-4">
-                      <button
-                        onClick={handlePrevious}
-                        className="flex h-14 w-14 items-center justify-center rounded-full bg-slate-50 text-slate-900 transition-all hover:bg-primary hover:text-white dark:bg-slate-800 dark:text-white"
-                      >
-                        <Icon name="ChevronLeftIcon" size={24} />
-                      </button>
-                      <button
-                        onClick={handleNext}
-                        className="flex h-14 w-14 items-center justify-center rounded-full bg-slate-50 text-slate-900 transition-all hover:bg-primary hover:text-white dark:bg-slate-800 dark:text-white"
-                      >
-                        <Icon name="ChevronRightIcon" size={24} />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </motion.div>
-            </AnimatePresence>
+                <p className="mt-3 line-clamp-2 text-sm leading-6 text-slate-600">
+                  {testimonial.content || testimonial.excerpt}
+                </p>
+              </button>
+            ))}
           </div>
-        </div>
-
-        {/* Small Discovery Cards Grid */}
-        <div className="mt-20 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {mockTestimonials.filter((_, i) => i !== activeIndex).slice(0, 3).map((t, idx) => (
-            <motion.div
-              key={t.id}
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              transition={{ delay: idx * 0.1 }}
-              whileHover={{ y: -8 }}
-              onClick={() => setActiveIndex(mockTestimonials.findIndex(item => item.id === t.id))}
-              className="group cursor-pointer rounded-3xl border border-slate-100 bg-white p-6 shadow-sm transition-all hover:shadow-sm dark:border-slate-800 dark:bg-slate-900"
-            >
-              <div className="mb-6 flex items-center gap-4">
-                <div className="h-14 w-14 overflow-hidden rounded-2xl">
-                  <img src={t.image} alt={t.alt} className="h-full w-full object-cover" />
-                </div>
-                <div>
-                  <h5 className="font-bold text-slate-900 dark:text-white">{t.name}</h5>
-                  <p className="text-xs text-slate-500">{t.role}</p>
-                </div>
-              </div>
-              <p className="line-clamp-3 text-sm leading-relaxed text-slate-600 dark:text-slate-400 italic">
-                "{t.review}"
-              </p>
-              <div className="mt-4 flex items-center justify-between border-t border-slate-50 pt-4 dark:border-slate-800">
-                <div className="flex gap-0.5">
-                  {[...Array(5)].map((_, i) => (
-                    <Icon key={i} name="StarIcon" size={12} variant="solid" className={i < t.rating ? 'text-yellow-400' : 'text-slate-100'} />
-                  ))}
-                </div>
-                <span className="text-[10px] font-black uppercase tracking-widest text-primary opacity-0 transition-opacity group-hover:opacity-100">
-                  Read Full
-                </span>
-              </div>
-            </motion.div>
-          ))}
         </div>
       </div>
-
-      <style jsx global>{`
-        @keyframes spin-slow {
-          from { transform: rotate(0deg); }
-          to { transform: rotate(360deg); }
-        }
-        .animate-spin-slow {
-          animation: spin-slow 12s linear infinite;
-        }
-        .text-gradient {
-          background: linear-gradient(to right, var(--primary), #8b5cf6);
-          -webkit-background-clip: text;
-          -webkit-text-fill-color: transparent;
-        }
-      `}</style>
     </section>
   );
-};
-
-export default Testimonials;
+}

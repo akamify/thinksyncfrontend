@@ -68,6 +68,7 @@ export function getSpaceVariant(space = {}) {
   const variant = normalizeText(space?.cardVariant || space?.spaceType);
 
   if (variant.includes('virtual')) return 'virtual_office';
+  if (variant.includes('event')) return 'event_space';
   if (variant.includes('managed')) return 'managed_office';
   if (variant.includes('private')) return 'private_office';
   if (variant.includes('short')) return 'coworking_short_term';
@@ -79,6 +80,7 @@ export function getSpaceVariant(space = {}) {
   const spaceType = normalizeText(space?.spaceType);
 
   if (spaceType === 'virtual office') return 'virtual_office';
+  if (spaceType === 'event space') return 'event_space';
   if (spaceType === 'managed office') return 'managed_office';
   if (spaceType === 'private office') return 'private_office';
   if (spaceType.includes('cowork')) {
@@ -95,6 +97,10 @@ export function isShortTermSpace(space) {
 
 export function isVirtualOfficeSpace(space) {
   return getSpaceVariant(space) === 'virtual_office';
+}
+
+export function isEventSpace(space) {
+  return getSpaceVariant(space) === 'event_space';
 }
 
 export function isEnterpriseOfficeSpace(space) {
@@ -130,6 +136,7 @@ export function getDisplaySpaceTypeLabel(space) {
   if (variant === 'private_office') return 'Private Office';
   if (variant === 'managed_office') return 'Managed Office';
   if (variant === 'virtual_office') return 'Virtual Office';
+  if (variant === 'event_space') return 'Event Space';
 
   return humanizeLabel(space?.spaceType || variant || 'Workspace');
 }
@@ -141,6 +148,7 @@ export function getInventoryCategory(space = {}) {
     : [];
 
   if (variant === 'virtual_office') return 'virtual_office';
+  if (variant === 'event_space') return 'event_space';
   if (variant === 'managed_office') return 'managed_office';
   if (variant === 'private_office') return 'private_office';
   if (variant === 'coworking_short_term' || categories.includes('short_term_leasing')) {
@@ -165,6 +173,7 @@ export function getInventoryCategoryLabel(spaceOrCategory = {}) {
     private_office: 'Private office',
     managed_office: 'Managed office',
     virtual_office: 'Virtual office',
+    event_space: 'Event space',
   };
 
   return labels[category] || humanizeLabel(category);
@@ -197,6 +206,7 @@ export function getLeadCtaLabel(space) {
   const variant = getSpaceVariant(space);
 
   if (variant === 'virtual_office') return 'Get Quote';
+  if (variant === 'event_space') return 'Enquire Now';
   if (variant === 'coworking_short_term') return 'Book Now';
   if (variant === 'private_office') return 'View Details';
   if (variant === 'managed_office') return 'Get Best Price';
@@ -413,6 +423,23 @@ export function getCheapestResource(space = {}) {
 export function getCommercialPrice(space = {}) {
   const priceBreakup = space?.priceBreakup || {};
   const summary = space?.pricingSummary || {};
+  const variant = getSpaceVariant(space);
+
+  if (variant === 'event_space' && Number(summary?.startingFrom || 0) > 0) {
+    const unitLabels = {
+      hourly: '/ hour',
+      half_day: '/ half day',
+      full_day: '/ full day',
+      daily: '/ day',
+    };
+
+    return {
+      amount: Number(summary.startingFrom),
+      currency: summary.currency || 'INR',
+      unit: unitLabels[summary.unit] || '',
+      label: 'Event pricing starts at',
+    };
+  }
 
   if (Number(priceBreakup?.totalPerSqFt || 0) > 0) {
     return {
@@ -462,6 +489,7 @@ export function getComparablePrice(space = {}) {
   const variant = getSpaceVariant(space);
 
   if (variant === 'virtual_office') return getVirtualOfficeStartingPrice(space);
+  if (variant === 'event_space') return Number(space?.pricingSummary?.startingFrom || 0);
 
   if (variant === 'coworking_long_term') {
     return Number(getCheapestSeatingOption(space)?.pricing?.amount || 0);
@@ -491,13 +519,14 @@ function matchesSpaceType(space, type) {
   if (!type || type === 'all') return true;
 
   const variant = getSpaceVariant(space);
+  const normalizedVariant = normalizeText(variant);
   const spaceType = normalizeText(space?.spaceType);
 
   if (type === 'cowork_space') {
-    return variant.startsWith('coworking') || spaceType.includes('cowork');
+    return normalizedVariant.startsWith('coworking') || spaceType.includes('cowork');
   }
 
-  return normalizeText(type) === variant || normalizeText(type) === spaceType;
+  return normalizeText(type) === normalizedVariant || normalizeText(type) === spaceType;
 }
 
 function matchesListingMode(space, listingMode) {

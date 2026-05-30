@@ -72,7 +72,7 @@ export default function FeaturedListings() {
         {/* View All Button */}
         <div className="mt-16 flex justify-center md:mt-24">
           <Link
-            href="/listings-grid"
+            href="/spaces"
             className="group relative inline-flex items-center gap-3 overflow-hidden rounded-full bg-primary px-10 py-4 text-sm font-bold text-primary-foreground transition-all hover:pr-14 hover:shadow-2xl active:scale-95"
           >
             <span className="relative z-10">Browse All Spaces</span>

@@ -24,6 +24,7 @@ const SPACE_TYPE_OPTIONS = [
   { value: "private_office", label: "Private Office" },
   { value: "managed_office", label: "Managed Office" },
   { value: "virtual_office", label: "Virtual Office" },
+  { value: "event_space", label: "Event Space" },
 ];
 
 const LISTING_MODE_OPTIONS = [

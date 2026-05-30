@@ -3,12 +3,12 @@ import { humanizeLabel } from './workspaceExperience';
 const INTERNAL_BASE_URL = 'https://thinksync.local';
 
 const ROUTE_LABELS = {
-  'listings-grid': 'Browse Spaces',
-  'listing-details': 'Space Details',
-  'pricing-plans': 'Pricing',
-  'offers-and-coupons': 'Offers',
-  'contact-form': 'Contact',
   spaces: 'Browse Spaces',
+  'listing-details': 'Space Details',
+  blogs: 'Blogs',
+  consultants: 'Consultants',
+  support: 'Support',
+  docs: 'Docs',
 };
 
 const MARKETPLACE_CATEGORY_LABELS = {
@@ -17,6 +17,7 @@ const MARKETPLACE_CATEGORY_LABELS = {
   'managed-office': 'Managed Office',
   'office-commercial': 'Private Office',
   'virtual-office': 'Virtual Office',
+  'event-space': 'Event Space',
 };
 
 function normalizeRouteValue(route) {
