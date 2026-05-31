@@ -10,7 +10,7 @@ export const fetchSpaces = async ({ queryKey }) => {
   // =========================
   // BASIC FILTERS
   // =========================
-  if (filters?.city) {
+  if (filters?.city) {  
     params.city = filters.city;
   }
 

@@ -126,6 +126,22 @@ function formatDateTime(dateString) {
   }).format(d);
 }
 
+function getCityName(city) {
+  if (!city) return "";
+  if (typeof city === "string") return city;
+  if (typeof city === "object") {
+    return (
+      city.name ||
+      city.label ||
+      city.slug ||
+      city.cityName ||
+      city.title ||
+      String(city)
+    );
+  }
+  return String(city);
+}
+
 function getBookingState(booking) {
   const now = new Date();
   const start = new Date(
@@ -409,7 +425,7 @@ function BookingRow({ item, onCancel, isCancelling }) {
             <span className="flex items-center gap-1.5 truncate">
               <MapPin className="h-3.5 w-3.5 shrink-0 text-indigo-400" />
               <span className="truncate">
-                {item?.space?.address?.city || "Location not set"}
+                {getCityName(item?.space?.address?.city) || "Location not set"}
               </span>
             </span>
             <span className="flex items-center gap-1.5">
@@ -668,7 +684,7 @@ export default function DashboardPage() {
         return (
           b?._id?.toLowerCase().includes(q) ||
           b?.space?.name?.toLowerCase().includes(q) ||
-          b?.space?.address?.city?.toLowerCase().includes(q) ||
+          getCityName(b?.space?.address?.city).toLowerCase().includes(q) ||
           b?.status?.toLowerCase().includes(q) ||
           itemNames.includes(q)
         );

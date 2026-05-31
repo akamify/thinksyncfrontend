@@ -400,19 +400,7 @@ export default function ListingPage({ params }) {
           <ListingOffersStrip spaces={displaySpaces} shortTerm={isShortTermLayout} />
         </div>
 
-        {/* Map toggle for short-term */}
-        {isShortTermLayout && (
-          <div className="mb-6 flex items-center justify-end">
-            <button
-              onClick={() => setMapEnabled((v) => !v)}
-              className="inline-flex items-center gap-x-3 rounded-3xl border border-slate-200 bg-white px-6 py-3 text-sm font-semibold text-slate-700 shadow-sm transition-all hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700 active:scale-95"
-            >
-              <MapPinned className="h-4 w-4" />
-              {mapEnabled ? 'Hide live map' : 'Show live map'}
-              <div className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
-            </button>
-          </div>
-        )}
+      
 
         {/* Main content grid */}
         <div className="grid gap-8 xl:grid-cols-[1fr_400px]">

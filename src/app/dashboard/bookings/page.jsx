@@ -18,7 +18,6 @@ import {
   FileText,
   Package,
   Ticket,
-  CircleDashed,
   Filter,
   DoorOpen,
   Fingerprint,
@@ -26,6 +25,7 @@ import {
   QrCode,
   ShieldCheck,
 } from "lucide-react";
+
 import {
   cancelMyBooking,
   getMyBookingAccess,
@@ -117,6 +117,22 @@ function formatMoney(value) {
   return new Intl.NumberFormat("en-IN", {
     maximumFractionDigits: 0,
   }).format(Number.isFinite(num) ? num : 0);
+}
+
+function getCityName(city) {
+  if (!city) return "";
+  if (typeof city === "string") return city;
+  if (typeof city === "object") {
+    return (
+      city.name ||
+      city.label ||
+      city.slug ||
+      city.cityName ||
+      city.title ||
+      String(city)
+    );
+  }
+  return String(city);
 }
 
 function getBookingState(booking) {
@@ -216,11 +232,11 @@ function getBookingItems(booking) {
 function getImage(booking) {
   const resourceWithImage = Array.isArray(booking?.resources)
     ? booking.resources.find(
-        (r) =>
-          r?.resourceId &&
-          Array.isArray(r.resourceId.images) &&
-          r.resourceId.images.length > 0
-      )
+      (r) =>
+        r?.resourceId &&
+        Array.isArray(r.resourceId.images) &&
+        r.resourceId.images.length > 0
+    )
     : null;
 
   const resourceImage = resourceWithImage?.resourceId?.images?.[0]?.url || null;
@@ -286,12 +302,12 @@ function AccessSpacePanel({
 
   const locations = Array.isArray(access?.locations)
     ? access.locations.map((location) => ({
-        ...location,
-        entryGate: formatAccessLocation(location),
-        floorLabel: "",
-        workspaceLabel: "",
-        meetingRoomLabel: "",
-      }))
+      ...location,
+      entryGate: formatAccessLocation(location),
+      floorLabel: "",
+      workspaceLabel: "",
+      meetingRoomLabel: "",
+    }))
     : [];
   const entryPermissions = Array.isArray(access?.entryPermissions)
     ? access.entryPermissions
@@ -300,9 +316,8 @@ function AccessSpacePanel({
 
   return (
     <div
-      className={`rounded-3xl border border-sky-100 bg-[linear-gradient(135deg,rgba(224,242,254,0.9)_0%,rgba(255,255,255,0.98)_48%,rgba(240,253,250,0.9)_100%)] ${
-        compact ? "p-4" : "p-5"
-      }`}
+      className={`rounded-3xl border border-sky-100 bg-[linear-gradient(135deg,rgba(224,242,254,0.9)_0%,rgba(255,255,255,0.98)_48%,rgba(240,253,250,0.9)_100%)] ${compact ? "p-4" : "p-5"
+        }`}
     >
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div>
@@ -385,13 +400,12 @@ function AccessSpacePanel({
                     {log.eventType}
                   </span>
                   <span
-                    className={`rounded-full px-2 py-1 text-[10px] font-black uppercase tracking-[0.16em] ${
-                      log.result === "granted"
+                    className={`rounded-full px-2 py-1 text-[10px] font-black uppercase tracking-[0.16em] ${log.result === "granted"
                         ? "bg-emerald-50 text-emerald-700"
                         : log.result === "denied"
                           ? "bg-rose-50 text-rose-700"
                           : "bg-sky-50 text-sky-700"
-                    }`}
+                      }`}
                   >
                     {log.result}
                   </span>
@@ -465,7 +479,7 @@ function BookingCard({ booking, onView, onCancel, isCancelling }) {
           <div className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-slate-200">
             <MapPin className="h-3.5 w-3.5 shrink-0" />
             <span className="truncate">
-              {booking?.space?.address?.city || "Location not set"}
+              {getCityName(booking?.space?.address?.city) || "Location not set"}
             </span>
           </div>
         </div>
@@ -510,11 +524,11 @@ function BookingCard({ booking, onView, onCancel, isCancelling }) {
           </div>
         )}
 
-        {booking?.access ? (
+        {/* {booking?.access ? (
           <div className="mb-4">
             <AccessSpacePanel access={booking.access} compact />
           </div>
-        ) : null}
+        ) : null} */}
 
         <div className="mt-auto flex gap-2">
           <button
@@ -586,7 +600,7 @@ function BookingModal({
 
   const fullAddress = [
     booking?.space?.address?.street,
-    booking?.space?.address?.city,
+    getCityName(booking?.space?.address?.city),
     booking?.space?.address?.state,
     booking?.space?.address?.pincode,
   ]
@@ -660,11 +674,10 @@ function BookingModal({
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`relative flex items-center gap-2 whitespace-nowrap px-4 py-4 text-sm font-bold transition-colors ${
-                activeTab === tab.id
+              className={`relative flex items-center gap-2 whitespace-nowrap px-4 py-4 text-sm font-bold transition-colors ${activeTab === tab.id
                   ? "text-blue-600"
                   : "text-slate-400 hover:text-slate-600"
-              }`}
+                }`}
             >
               {tab.icon}
               {tab.label}
@@ -1072,7 +1085,7 @@ export default function Booking() {
           .toLowerCase();
 
         const spaceName = String(booking?.space?.name || "").toLowerCase();
-        const city = String(booking?.space?.address?.city || "").toLowerCase();
+        const city = getCityName(booking?.space?.address?.city).toLowerCase();
         const status = String(booking?.status || "").toLowerCase();
         const id = String(booking?._id || "").toLowerCase();
         const email = String(booking?.user?.email || booking?.user?.userId?.email || "").toLowerCase();
@@ -1155,9 +1168,9 @@ export default function Booking() {
       current.map((booking) =>
         booking._id === bookingId
           ? {
-              ...booking,
-              access,
-            }
+            ...booking,
+            access,
+          }
           : booking,
       ),
     );
@@ -1165,9 +1178,9 @@ export default function Booking() {
     setSelectedBooking((current) =>
       current && current._id === bookingId
         ? {
-            ...current,
-            access,
-          }
+          ...current,
+          access,
+        }
         : current,
     );
   }, []);
@@ -1226,9 +1239,8 @@ export default function Booking() {
             className="group flex items-center justify-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-slate-200 transition-all hover:bg-slate-50 active:scale-95 disabled:opacity-50"
           >
             <RefreshCcw
-              className={`h-4 w-4 transition-transform group-hover:rotate-180 ${
-                loading ? "animate-spin" : ""
-              }`}
+              className={`h-4 w-4 transition-transform group-hover:rotate-180 ${loading ? "animate-spin" : ""
+                }`}
             />
             Sync Data
           </button>
@@ -1240,16 +1252,14 @@ export default function Booking() {
               whileHover={{ y: -2 }}
               key={f.key}
               onClick={() => setFilter(f.key)}
-              className={`relative overflow-hidden rounded-2xl p-4 text-left transition-all ${
-                filter === f.key
+              className={`relative overflow-hidden rounded-2xl p-4 text-left transition-all ${filter === f.key
                   ? "bg-slate-900 text-white shadow-xl shadow-slate-900/20 ring-1 ring-slate-900"
                   : "bg-white text-slate-600 ring-1 ring-slate-200 hover:ring-slate-300 hover:shadow-md"
-              }`}
+                }`}
             >
               <p
-                className={`text-xs font-bold uppercase tracking-wider ${
-                  filter === f.key ? "text-slate-300" : "text-slate-500"
-                }`}
+                className={`text-xs font-bold uppercase tracking-wider ${filter === f.key ? "text-slate-300" : "text-slate-500"
+                  }`}
               >
                 {f.label}
               </p>

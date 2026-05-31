@@ -10,32 +10,33 @@ import {
   Building2,
   BriefcaseBusiness,
   LayoutGrid,
+  CalendarDays,
 } from "lucide-react";
 import { Poppins } from "next/font/google";
 import { getCities } from "@/lib/api";
 
 const poppins = Poppins({
   subsets: ["latin"],
-  weight: ["400", "600", "800"],
+  weight: ["400", "600", "700", "800"],
 });
 
 const MAIN_TABS = [
   {
     key: "long_term",
     label: "Long-term Leasing",
-    icon: <Building2 className="h-6 w-6" />,
-    subtitle: "For enterprise teams",
+    icon: <Building2 className="h-5 w-5 sm:h-6 sm:w-6" />,
+    subtitle: "Workspaces for teams",
   },
   {
     key: "on_demand",
-    label: "Short Term Leasing",
-    icon: <BriefcaseBusiness className="h-6 w-6" />,
-    subtitle: "Book instantly",
+    label: "Short-term Leasing",
+    icon: <BriefcaseBusiness className="h-5 w-5 sm:h-6 sm:w-6" />,
+    subtitle: "Book in minutes",
   },
   {
     key: "virtual",
     label: "Virtual Office",
-    icon: <LayoutGrid className="h-6 w-6" />,
+    icon: <LayoutGrid className="h-5 w-5 sm:h-6 sm:w-6" />,
     subtitle: "GST & address support",
   },
 ];
@@ -43,34 +44,22 @@ const MAIN_TABS = [
 const SUB_TABS = {
   long_term: [
     { key: "coworking", label: "Coworking Space" },
-    { key: "private_office", label: "Private / Office" },
+    { key: "private_office", label: "Private Office" },
     { key: "managed_office", label: "Managed Office" },
   ],
   on_demand: [
     { key: "day_pass", label: "Day Pass" },
     { key: "meeting_room", label: "Meeting Room" },
-    { key: "event_space", label: "Event Spaces" },
+    { key: "event_space", label: "Event Space" },
   ],
   virtual: [{ key: "virtual_office", label: "Virtual Office" }],
 };
 
-const SHORT_TERM_POINTS = [
-  "Meeting Rooms",
-  "Desk",
-  "Hot Desk",
-  "Private Cabin",
-  "Informal Area",
-  "Lounge",
-  "Open Area",
-];
-
-const VIRTUAL_POINTS = [
-  "Professional Address",
-  "Business Services",
-  "GST Support",
-  "Company Registration",
-  "Mail Handling",
-];
+const TAB_HELPER_TEXT = {
+  long_term: "Dedicated seats, private cabins, and managed offices.",
+  on_demand: "Day pass, meeting rooms, and event spaces.",
+  virtual: "Business address, GST support, and mail handling.",
+};
 
 function formatCityLabel(city = "") {
   if (!city) return "";
@@ -135,20 +124,21 @@ function SearchControls({
   setQuery,
   handleSearch,
   loadingCities,
+  placeholder = "Search location or workspace",
 }) {
   return (
-    <div className="relative flex flex-col items-center gap-2 rounded-[1.5rem] border border-slate-100 bg-white p-2 shadow-inner sm:flex-row">
-      <div ref={dropdownRef} className="relative w-full shrink-0 sm:w-[220px]">
+    <div className="grid gap-3 sm:grid-cols-[220px_1fr_auto] sm:items-stretch">
+      <div ref={dropdownRef} className="relative">
         <button
           type="button"
           onClick={() => setOpen((prev) => !prev)}
-          className="flex w-full items-center justify-between rounded-xl bg-slate-50 px-4 py-3.5 text-left text-sm font-semibold text-slate-900 transition-colors hover:bg-slate-100"
+          className="flex h-full w-full items-center justify-between rounded-2xl border border-slate-200 bg-white px-4 py-3 text-left text-sm font-semibold text-slate-900 shadow-sm transition hover:border-slate-300 hover:shadow-md"
         >
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-white shadow-sm">
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-50">
               <MapPin className="h-4 w-4 text-indigo-600" />
             </div>
-            {selectedCityLabel}
+            <span className="truncate">{selectedCityLabel}</span>
           </div>
 
           <ChevronDown
@@ -159,8 +149,8 @@ function SearchControls({
         </button>
 
         {open && (
-          <div className="absolute left-0 top-[calc(100%+8px)] z-[999] w-full rounded-2xl border border-slate-100 bg-white/95 p-3 shadow-2xl backdrop-blur-xl">
-            <div className="mb-3 px-2 text-xs font-bold uppercase tracking-wider text-slate-400">
+          <div className="absolute left-0 top-[calc(100%+10px)] z-[999] w-full rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl">
+            <div className="mb-2 px-2 text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">
               Popular Cities
             </div>
 
@@ -169,13 +159,13 @@ function SearchControls({
             ) : cityList.length === 0 ? (
               <div className="px-2 py-3 text-sm text-slate-500">No cities found</div>
             ) : (
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="grid max-h-64 grid-cols-2 gap-1.5 overflow-auto">
                 {cityList.map((item) => (
                   <button
                     key={item.slug}
                     type="button"
                     onClick={() => handleCitySelect(item)}
-                    className="rounded-xl px-3 py-2.5 text-left text-sm font-medium text-slate-700 transition-all hover:bg-indigo-50 hover:text-indigo-700"
+                    className="rounded-xl px-3 py-2.5 text-left text-sm font-medium text-slate-700 transition hover:bg-indigo-50 hover:text-indigo-700"
                   >
                     {item.name}
                   </button>
@@ -184,11 +174,11 @@ function SearchControls({
             )}
           </div>
         )}
+
+        
       </div>
 
-      <div className="hidden h-10 w-px bg-slate-200 sm:block" />
-
-      <div className="flex w-full items-center gap-3 rounded-xl bg-slate-50 px-4 py-3.5 transition-colors focus-within:bg-slate-50 sm:bg-transparent sm:py-0">
+      <div className="flex items-center rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm transition focus-within:border-indigo-300 focus-within:shadow-md sm:min-h-[56px]">
         <Search className="h-5 w-5 text-slate-400" />
         <input
           value={query}
@@ -196,18 +186,18 @@ function SearchControls({
           onKeyDown={(e) => {
             if (e.key === "Enter") handleSearch();
           }}
-          placeholder="Search for micro-markets or buildings..."
-          className="w-full bg-transparent text-sm font-medium text-slate-900 outline-none placeholder:font-normal placeholder:text-slate-400 sm:text-base"
+          placeholder={placeholder}
+          className="ml-3 w-full bg-transparent text-sm font-medium text-slate-900 outline-none placeholder:text-slate-400 sm:text-[15px]"
         />
       </div>
 
       <button
         type="button"
         onClick={handleSearch}
-        className="group flex w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-slate-900 px-8 py-3.5 text-sm font-semibold text-white shadow-lg shadow-slate-900/20 transition-all hover:bg-indigo-600 hover:shadow-indigo-600/30 sm:w-auto"
+        className="inline-flex h-[56px] items-center justify-center gap-2 rounded-2xl bg-slate-900 px-6 text-sm font-semibold text-white shadow-lg shadow-slate-900/20 transition hover:bg-indigo-600 hover:shadow-indigo-600/30"
       >
         <span>Search</span>
-        <Search className="h-4 w-4 transition-transform group-hover:scale-110" />
+        <Search className="h-4 w-4" />
       </button>
     </div>
   );
@@ -220,7 +210,7 @@ export default function HeroSection({ city = "", cityLabel }) {
   const [query, setQuery] = useState("");
   const [selectedCitySlug, setSelectedCitySlug] = useState(normalizeCitySlug(city));
   const [selectedCityLabel, setSelectedCityLabel] = useState(
-    cityLabel || formatCityLabel(city),
+    cityLabel || formatCityLabel(city)
   );
   const [open, setOpen] = useState(false);
   const [activeMainTab, setActiveMainTab] = useState("long_term");
@@ -233,7 +223,7 @@ export default function HeroSection({ city = "", cityLabel }) {
 
   const cityList = useMemo(() => {
     const combined = [...cityGroups.popular, ...cityGroups.others].filter(
-      (item) => item && item.slug && item.name && item.isActive !== false,
+      (item) => item && item.slug && item.name && item.isActive !== false
     );
 
     const seen = new Set();
@@ -265,15 +255,9 @@ export default function HeroSection({ city = "", cityLabel }) {
         });
       } catch (error) {
         if (!mounted) return;
-
-        setCityGroups({
-          popular: [],
-          others: [],
-        });
+        setCityGroups({ popular: [], others: [] });
       } finally {
-        if (mounted) {
-          setLoadingCities(false);
-        }
+        if (mounted) setLoadingCities(false);
       }
     };
 
@@ -314,137 +298,149 @@ export default function HeroSection({ city = "", cityLabel }) {
   const handleSearch = () => {
     const activeCitySlug = selectedCitySlug || normalizeCitySlug(city);
 
-    if (!activeCitySlug) {
-      return;
-    }
+    if (!activeCitySlug) return;
 
     const route = getRouteForSelection(
       activeCitySlug,
       activeMainTab,
       activeSubTab,
-      query,
+      query
     );
 
     router.push(route || `/${activeCitySlug}`);
   };
 
-  const isShortTerm = activeMainTab === "on_demand";
+  const activeSubTabs = SUB_TABS[activeMainTab] || [];
 
   return (
-    <section className="relative flex min-h-[86vh] flex-col justify-center overflow-visible bg-slate-950 px-4 pb-20 pt-12 text-white sm:px-6 sm:pt-16 lg:px-8 lg:pb-24">
-      <div className="absolute inset-0 overflow-hidden">
+    <section className="relative overflow-hidden bg-slate-950 px-4 py-2 text-white sm:px-6 sm:py-8 lg:px-8 lg:py-12">
+      <div className="absolute inset-0">
         <img
-          src="https://images.unsplash.com/photo-1497366811353-6870744d04b2?auto=format&fit=crop&w=1800&q=80"
+          src="https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=1800&q=80"
           alt=""
-          className="h-full w-full object-cover"
+          className="h-full w-full object-cover object-center scale-105"
         />
-        <div className="absolute inset-0 bg-slate-900/45" />
-        <div className="absolute inset-0 " />
+        <div className="absolute inset-0 bg-gradient-to-b from-slate-950/80 via-slate-900/55 to-slate-950/85" />
+        <div className="absolute -left-24 top-12 h-72 w-72 rounded-full bg-indigo-500/20 blur-3xl" />
+        <div className="absolute -right-20 bottom-0 h-80 w-80 rounded-full bg-cyan-500/10 blur-3xl" />
       </div>
 
       <div className="relative z-10 mx-auto w-full max-w-7xl">
-        <div className="flex flex-col items-center text-center">
-          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-1.5 text-xs font-semibold tracking-[0.18em] text-sky-100 shadow-sm backdrop-blur-md">
+        <div className="mx-auto max-w-4xl text-center">
+          {/* <div className="mx-auto mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-sky-100 backdrop-blur-md sm:text-xs">
             <Sparkles className="h-3.5 w-3.5" />
-            NEXT-GEN COWORKING MARKETPLACE
-          </div>
+            Flexible workspace marketplace
+          </div> */}
 
           <h1
-            className={`${poppins.className} mx-auto text-balance text-4xl font-extrabold tracking-tight text-white sm:text-5xl lg:text-6xl`}
+            className={`${poppins.className} text-balance text-2xl font-extrabold leading-tight tracking-tight sm:text-3xl lg:text-4xl xl:text-5xl`}
           >
-            Flexible workspaces in <br className="hidden" />
+            Premium workspaces in{" "}
             <span className="text-sky-200">
               {formatCityLabel(selectedCityLabel || cityLabel || city)}
             </span>
           </h1>
 
-          <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-slate-200 sm:text-lg lg:text-xl">
-            Discover premium coworking spaces, private offices, and managed
-            workspaces tailored for your team.
+          <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-slate-200/90 sm:text-base lg:text-lg">
+            Find the right workspace with a cleaner, faster, and more modern search
+            experience.
           </p>
+        </div>
 
-          <div className="mt-12 w-full max-w-5xl">
-            <div className="mb-8 grid gap-4 sm:grid-cols-3">
-              {MAIN_TABS.map((tab) => {
-                const active = activeMainTab === tab.key;
+        <div className="mx-auto mt-8 max-w-6xl">
+          <div className="grid gap-3 sm:grid-cols-3">
+            {MAIN_TABS.map((tab) => {
+              const active = activeMainTab === tab.key;
 
-                return (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    onClick={() => {
-                      setActiveMainTab(tab.key);
-                      setActiveSubTab(SUB_TABS[tab.key][0].key);
-                    }}
-                    className={[
-                      "group relative flex flex-col justify-center rounded-[1.5rem] border p-5 text-left transition-all duration-300 hover:-translate-y-1",
-                      active
-                        ? "border-transparent bg-slate-900 text-white shadow-xl shadow-slate-900/20"
-                        : "border-white/60 bg-white/85 text-slate-900 backdrop-blur-md hover:bg-white hover:shadow-lg",
-                    ].join(" ")}
-                  >
-                    {active && (
-                      <div className="absolute inset-0 -z-10 rounded-[1.5rem] bg-gradient-to-b from-indigo-500/20 to-transparent blur-xl" />
-                    )}
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => {
+                    setActiveMainTab(tab.key);
+                    setActiveSubTab(SUB_TABS[tab.key][0].key);
+                  }}
+                  className={[
+                    "group relative rounded-[1.5rem] border p-4 text-left transition-all duration-300 sm:p-5",
+                    active
+                      ? "border-transparent bg-slate-900 text-white shadow-2xl shadow-black/20"
+                      : "border-white/15 bg-white/10 text-white/95 backdrop-blur-xl hover:-translate-y-0.5 hover:bg-white/15 hover:shadow-lg",
+                  ].join(" ")}
+                >
+                  <div className="flex items-center gap-3">
+                    <div
+                      className={[
+                        "flex h-11 w-11 items-center justify-center rounded-2xl transition",
+                        active ? "bg-indigo-500/20 text-indigo-300" : "bg-white/10 text-white",
+                      ].join(" ")}
+                    >
+                      {tab.icon}
+                    </div>
 
-                    <div className="flex items-start gap-4">
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-semibold sm:text-[15px]">
+                        {tab.label}
+                      </div>
                       <div
                         className={[
-                          "flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl transition-colors duration-300",
-                          active
-                            ? "bg-indigo-500/20 text-indigo-300"
-                            : "bg-indigo-50 text-indigo-600 group-hover:bg-indigo-100",
+                          "mt-1 text-xs",
+                          active ? "text-slate-300" : "text-slate-200/75",
                         ].join(" ")}
                       >
-                        {tab.icon}
+                        {tab.subtitle}
                       </div>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
 
-                      <div className="flex flex-col justify-center py-1">
-                        <p
+          <div className="mt-4 rounded-[2rem] border border-white/15 bg-white/10 p-3 shadow-2xl shadow-black/10 backdrop-blur-2xl sm:p-4">
+            <div className="rounded-[1.6rem] border border-white/10 bg-white/95 p-4 text-slate-900 shadow-inner sm:p-5">
+              <div className="flex flex-col gap-3">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">
+                      {activeMainTab === "long_term"
+                        ? "Long-term Leasing"
+                        : activeMainTab === "on_demand"
+                        ? "Short-term Leasing"
+                        : "Virtual Office"}
+                    </p>
+                    <h2 className="mt-1 text-sm font-semibold text-slate-900 sm:text-base">
+                      {TAB_HELPER_TEXT[activeMainTab]}
+                    </h2>
+                  </div>
+
+                  <div className="hidden items-center gap-2 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-600 sm:flex">
+                    <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                    Updated search
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto pb-1">
+                  <div className="flex min-w-max items-center gap-2">
+                    {activeSubTabs.map((tab) => {
+                      const active = activeSubTab === tab.key;
+
+                      return (
+                        <button
+                          key={tab.key}
+                          type="button"
+                          onClick={() => setActiveSubTab(tab.key)}
                           className={[
-                            "text-xs font-bold uppercase tracking-widest",
-                            active ? "text-slate-400" : "text-slate-500",
+                            "rounded-full px-4 py-2 text-sm font-semibold transition-all",
+                            active
+                              ? "bg-slate-900 text-white shadow-md"
+                              : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900",
                           ].join(" ")}
                         >
                           {tab.label}
-                        </p>
-                        <p
-                          className={[
-                            "mt-1 text-sm font-semibold",
-                            active ? "text-white" : "text-slate-900",
-                          ].join(" ")}
-                        >
-                          {tab.subtitle}
-                        </p>
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            {activeMainTab === "long_term" ? (
-              <div className="rounded-[2rem] border border-white/40 bg-white/75 p-2 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.05)] backdrop-blur-2xl sm:p-4">
-                <div className="flex flex-wrap items-center justify-center gap-2 pb-4 pt-2 sm:px-6">
-                  {SUB_TABS[activeMainTab].map((tab) => {
-                    const active = activeSubTab === tab.key;
-
-                    return (
-                      <button
-                        key={tab.key}
-                        type="button"
-                        onClick={() => setActiveSubTab(tab.key)}
-                        className={[
-                          "rounded-full px-5 py-2.5 text-sm font-semibold transition-all duration-300",
-                          active
-                            ? "scale-105 bg-slate-900 text-white shadow-md shadow-slate-900/20"
-                            : "bg-transparent text-slate-600 hover:bg-slate-200/50 hover:text-slate-900",
-                        ].join(" ")}
-                      >
-                        {tab.label}
-                      </button>
-                    );
-                  })}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
                 <SearchControls
@@ -452,75 +448,29 @@ export default function HeroSection({ city = "", cityLabel }) {
                   open={open}
                   setOpen={setOpen}
                   cityList={cityList}
-                  selectedCityLabel={selectedCityLabel}
+                  selectedCityLabel={selectedCityLabel || "Select City"}
                   handleCitySelect={handleCitySelect}
                   query={query}
                   setQuery={setQuery}
                   handleSearch={handleSearch}
                   loadingCities={loadingCities}
+                  placeholder={
+                    activeMainTab === "virtual"
+                      ? "Search city or business location..."
+                      : activeMainTab === "on_demand"
+                      ? "Search micro-markets, buildings, or venues..."
+                      : "Search location or workspace..."
+                  }
                 />
 
-                <p className="mt-4 text-center text-xs font-medium text-slate-500">
-                  Popular searches: Cyber Hub, Connaught Place, BKC Mumbai
-                </p>
-              </div>
-            ) : (
-              <div className="rounded-[2rem] border border-white/40 bg-white/75 p-2 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.05)] backdrop-blur-2xl sm:p-4">
-                <div className="rounded-[1.75rem] border border-slate-100 bg-white p-5 shadow-inner sm:p-6">
-                  <div className="flex items-start gap-4">
-                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
-                      {isShortTerm ? (
-                        <BriefcaseBusiness className="h-6 w-6" />
-                      ) : (
-                        <LayoutGrid className="h-6 w-6" />
-                      )}
-                    </div>
-
-                    <div className="text-left">
-                      <p className="text-xs font-bold uppercase tracking-widest text-slate-400">
-                        {isShortTerm ? "Short Term Leasing" : "Virtual Office"}
-                      </p>
-                      <h3 className="mt-1 text-lg font-semibold text-slate-900">
-                        {isShortTerm
-                          ? "What you can book"
-                          : "Professional address & business services"}
-                      </h3>
-                     
-                    </div>
-                  </div>
-
-                  <div className="mt-5 flex flex-wrap gap-2">
-                    {(isShortTerm ? SHORT_TERM_POINTS : VIRTUAL_POINTS).map((point) => (
-                      <span
-                        key={point}
-                        className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700"
-                      >
-                        {point}
-                      </span>
-                    ))}
-                  </div>
+                <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 pt-1 text-[10px] font-medium text-slate-500">
+                  <span>Popular:</span>
+                  <span>Cyber Hub</span>
+                  <span>Connaught Place</span>
+                  <span>BKC Mumbai</span>
                 </div>
-
-                <div className="mt-4">
-                  <SearchControls
-                    dropdownRef={dropdownRef}
-                    open={open}
-                    setOpen={setOpen}
-                    cityList={cityList}
-                    selectedCityLabel={selectedCityLabel}
-                    handleCitySelect={handleCitySelect}
-                    query={query}
-                    setQuery={setQuery}
-                    handleSearch={handleSearch}
-                    loadingCities={loadingCities}
-                  />
-                </div>
-
-                <p className="mt-4 text-center text-xs font-medium text-slate-500">
-                  Popular searches: Cyber Hub, Connaught Place, BKC Mumbai
-                </p>
               </div>
-            )}
+            </div>
           </div>
         </div>
       </div>
