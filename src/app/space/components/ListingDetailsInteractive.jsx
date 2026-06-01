@@ -111,6 +111,10 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
     baseItem,
     setBaseItem,
     setSelectedBooking,
+
+    clearBaseItem,
+    clearSelectedBooking,
+    clearCart,
   } = useSpaceStore();
 
   const auth = useAuth() || {};
@@ -155,12 +159,25 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
   );
   const isLeadLayout = ui.leadLayout;
 
+ 
+
   useEffect(() => {
     setSelectedResourceId(null);
     setSelection(null);
     setBookingTarget(null);
     setMobileSummaryOpen(false);
-  }, [slug, setBookingTarget, setSelectedResourceId]);
+
+    clearBaseItem();
+    clearSelectedBooking();
+    clearCart();
+  }, [
+    slug,
+    setBookingTarget,
+    setSelectedResourceId,
+    clearBaseItem,
+    clearSelectedBooking,
+    clearCart,
+  ]);
 
   useEffect(() => {
     const mediaQuery = window.matchMedia('(min-width: 1024px)');

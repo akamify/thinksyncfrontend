@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { getUserProfile } from "../../lib/api";
 import { useAuth } from "../../context/AuthContext";
+import PendingReviewPrompt from "../../components/PendingReviewPrompt";
 
 const navItems = [
   { key: "dashboard", label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
@@ -166,6 +167,7 @@ export default function DashboardLayout({ children, user: initialUser = null }) 
       name: getDisplayName(current),
       contact: getContactLabel(current),
       initials: getInitials(current),
+      avatarUrl: current?.profileImage?.url || "",
       verification: getVerificationLabel(current),
       verificationTone: getVerificationTone(current),
       role: current?.role || "user",
@@ -299,6 +301,12 @@ export default function DashboardLayout({ children, user: initialUser = null }) 
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-900 text-sm font-bold text-white shadow-md ring-2 ring-white transition-transform hover:scale-105">
                     {profileLoading ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : resolvedUser.avatarUrl ? (
+                      <img
+                        src={resolvedUser.avatarUrl}
+                        alt={`${resolvedUser.name} profile`}
+                        className="h-full w-full rounded-full object-cover"
+                      />
                     ) : (
                       resolvedUser.initials
                     )}
@@ -360,6 +368,12 @@ export default function DashboardLayout({ children, user: initialUser = null }) 
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-900 text-sm font-bold text-white shadow-md">
                     {profileLoading ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : resolvedUser.avatarUrl ? (
+                      <img
+                        src={resolvedUser.avatarUrl}
+                        alt={`${resolvedUser.name} profile`}
+                        className="h-full w-full rounded-full object-cover"
+                      />
                     ) : (
                       resolvedUser.initials
                     )}
@@ -396,6 +410,7 @@ export default function DashboardLayout({ children, user: initialUser = null }) 
           </aside>
         </div>
       )}
+      <PendingReviewPrompt />
     </div>
   );
 }

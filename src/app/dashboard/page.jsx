@@ -290,6 +290,7 @@ function ProfileSummaryCard({ profile, googleConnected = false }) {
   const name = getDisplayName(profile);
   const contact = getContactLabel(profile);
   const initials = getInitials(profile);
+  const avatarUrl = profile?.profileImage?.url || "";
   const isEmailVerified = Boolean(profile?.emailVerified);
   const isPhoneVerified = Boolean(profile?.phoneVerified);
   const kycStatus = profile?.kyc?.status || "not_submitted";
@@ -297,8 +298,12 @@ function ProfileSummaryCard({ profile, googleConnected = false }) {
   return (
     <div className="rounded-[2rem] border border-slate-200/60 bg-white p-6 shadow-sm">
       <div className="flex items-start gap-4">
-        <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-900 text-xl font-black text-white">
-          {initials}
+        <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl bg-slate-900 text-xl font-black text-white">
+          {avatarUrl ? (
+            <img src={avatarUrl} alt={`${name} profile`} className="h-full w-full object-cover" />
+          ) : (
+            initials
+          )}
         </div>
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-xl font-bold text-slate-900">{name}</h3>
@@ -798,6 +803,7 @@ export default function DashboardPage() {
 
   const displayName = getDisplayName(profile);
   const initials = getInitials(profile);
+  const avatarUrl = profile?.profileImage?.url || "";
   const contactLabel = getContactLabel(profile);
 
   return (
@@ -828,8 +834,14 @@ export default function DashboardPage() {
           <div className="flex shrink-0 items-center justify-center">
             <div className="relative h-28 w-28 rounded-full border-[6px] border-slate-800 bg-slate-700 p-1 shadow-2xl">
               <div className="absolute inset-0 rounded-full border border-slate-600/50" />
-              <div className="flex h-full w-full items-center justify-center rounded-full bg-gradient-to-tr from-indigo-500 to-cyan-400 text-3xl font-black text-white shadow-inner">
-                {profileLoading ? <RefreshCcw className="h-6 w-6 animate-spin" /> : initials}
+              <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-gradient-to-tr from-indigo-500 to-cyan-400 text-3xl font-black text-white shadow-inner">
+                {profileLoading ? (
+                  <RefreshCcw className="h-6 w-6 animate-spin" />
+                ) : avatarUrl ? (
+                  <img src={avatarUrl} alt={`${displayName} profile`} className="h-full w-full object-cover" />
+                ) : (
+                  initials
+                )}
               </div>
             </div>
           </div>

@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Icon from '../../../components/ui/AppIcon';
 import AppImage from '../../../components/ui/AppImage';
 import { useSpaceStore } from '../../../store/useSpaceStore';
+import { getSpaceReviews } from '../../../lib/api';
 
 /**
  * ReviewsSection.jsx
@@ -11,7 +12,7 @@ import { useSpaceStore } from '../../../store/useSpaceStore';
  * Priority:
  * 1. props
  * 2. store.selectedSpace.reviews
- * 3. fetch /api/spaces/:id/reviews
+ * 3. fetch /api/reviews/space/:id
  */
 
 const ReviewsSection = ({
@@ -19,10 +20,12 @@ const ReviewsSection = ({
   totalReviews: propTotal,
   ratingBreakdown: propBreakdown,
   reviews: propReviews,
+  space = null,
 }) => {
   const selectedSpace = useSpaceStore((s) => s.selectedSpace);
 
   const [reviews, setReviews] = useState(null);
+  const [remoteSummary, setRemoteSummary] = useState(null);
   const [loading, setLoading] = useState(false);
 
   /* ----------------------------- */
@@ -39,35 +42,60 @@ const ReviewsSection = ({
       return;
     }
 
-    const spaceId = selectedSpace?._id || selectedSpace?.id;
+    const spaceId = space?._id || space?.id || selectedSpace?._id || selectedSpace?.id;
     if (!spaceId) return;
 
     setLoading(true);
 
-    fetch(`/api/spaces/${spaceId}/reviews`)
-      .then((res) => res.json())
+    getSpaceReviews(spaceId, { limit: 6 })
       .then((json) => {
-        const data = json?.data || json?.reviews || [];
-        setReviews(Array.isArray(data) ? data : []);
+        const data = json?.data || {};
+        const reviewList = Array.isArray(data.reviews) ? data.reviews : [];
+
+        setReviews(
+          reviewList.map((review) => ({
+            ...review,
+            userName: review?.user?.username || review?.userName || 'Anonymous',
+            verified: review?.verifiedBooking || review?.verified || false,
+            date: review?.createdAt || review?.date || null,
+          })),
+        );
+        setRemoteSummary(data);
       })
       .catch(() => setReviews([]))
       .finally(() => setLoading(false));
-  }, [propReviews, selectedSpace]);
+  }, [propReviews, selectedSpace, space]);
 
   /* ----------------------------- */
   /* DERIVED DATA
   /* ----------------------------- */
 
-  const totalReviews = propTotal ?? reviews?.length ?? 0;
+  const totalReviews =
+    propTotal ??
+    space?.reviewCount ??
+    remoteSummary?.pagination?.total ??
+    reviews?.length ??
+    0;
 
   const averageRating =
     propAvg ??
+    space?.averageRating ??
     (reviews?.length
       ? reviews.reduce((sum, r) => sum + (r.rating || 0), 0) / reviews.length
       : 0);
 
   const ratingBreakdown = useMemo(() => {
     if (propBreakdown?.length) return propBreakdown;
+
+    if (remoteSummary?.ratingDistribution?.length) {
+      return remoteSummary.ratingDistribution.map((item) => ({
+        stars: Number(item.rating || item.stars || 0),
+        count: Number(item.count || 0),
+        percentage: totalReviews
+          ? Math.round((Number(item.count || 0) / totalReviews) * 100)
+          : 0,
+      }));
+    }
 
     if (!reviews?.length) return [];
 
@@ -87,7 +115,7 @@ const ReviewsSection = ({
           ? Math.round((map[star] / totalReviews) * 100)
           : 0,
       }));
-  }, [propBreakdown, reviews, totalReviews]);
+  }, [propBreakdown, remoteSummary?.ratingDistribution, reviews, totalReviews]);
 
   /* ----------------------------- */
   /* HELPERS

@@ -25,6 +25,7 @@ export const AuthProvider = ({ children }) => {
         if (!token) {
           setAuth({
             ...getDefaultAuthState(),
+            loading: false,
           });
           return;
         }
@@ -64,7 +65,10 @@ export const AuthProvider = ({ children }) => {
       } catch (err) {
         console.error("Auth init error:", err);
         clearAccessToken?.();
-        setAuth(getDefaultAuthState());
+        setAuth({
+          ...getDefaultAuthState(),
+          loading: false,
+        });
       }
     }
 
@@ -103,6 +107,8 @@ export const AuthProvider = ({ children }) => {
         customRoles,
         user,
       }),
+      loading: false,
+
     }));
   };
 

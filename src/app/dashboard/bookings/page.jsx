@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useRouter } from "next/navigation";
 import {
   Search,
   Calendar,
@@ -43,6 +44,7 @@ const FILTERS = [
 
 const FALLBACK_IMAGE =
   "https://placehold.co/900x600/e2e8f0/475569?text=No+Image";
+const ACTIVE_BOOKING_KEY = "thinksync-active-checkout-booking";
 
 function safeDate(value) {
   if (!value) return null;
@@ -167,6 +169,14 @@ function getStatusStyles(status) {
   return (
     styles[String(status || "").toLowerCase()] ||
     "bg-slate-500/10 text-slate-600 ring-slate-500/20"
+  );
+}
+
+function canResumePayment(booking) {
+  const status = String(booking?.status || "").toLowerCase();
+  return (
+    booking?.payment?.status !== "paid" &&
+    ["draft", "pending_payment", "payment_processing"].includes(status)
   );
 }
 
@@ -437,11 +447,12 @@ function AccessSpacePanel({
   );
 }
 
-function BookingCard({ booking, onView, onCancel, isCancelling }) {
+function BookingCard({ booking, onView, onCancel, onResumePayment, isCancelling }) {
   const state = getBookingState(booking);
   const canCancel = state === "upcoming" || state === "current";
   const displayImage = getImage(booking);
   const items = getBookingItems(booking);
+  const canResume = canResumePayment(booking);
 
   return (
     <motion.div
@@ -545,6 +556,14 @@ function BookingCard({ booking, onView, onCancel, isCancelling }) {
               className="flex-1 rounded-xl bg-rose-50 py-3 text-sm font-bold text-rose-600 transition-colors hover:bg-rose-100 active:scale-95 disabled:opacity-50 disabled:active:scale-100"
             >
               {isCancelling ? "Cancelling..." : "Cancel"}
+            </button>
+          )}
+          {canResume && (
+            <button
+              onClick={() => onResumePayment(booking?._id)}
+              className="flex-1 rounded-xl bg-indigo-600 py-3 text-sm font-bold text-white transition-colors hover:bg-indigo-700 active:scale-95"
+            >
+              Resume payment
             </button>
           )}
         </div>
@@ -1025,6 +1044,7 @@ function SkeletonCard() {
 }
 
 export default function Booking() {
+  const router = useRouter();
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -1162,6 +1182,15 @@ export default function Booking() {
       setCancellingId(null);
     }
   };
+
+  const handleResumePayment = useCallback(
+    (bookingId) => {
+      if (!bookingId) return;
+      localStorage.setItem(ACTIVE_BOOKING_KEY, bookingId);
+      router.push("/checkout");
+    },
+    [router],
+  );
 
   const updateBookingAccessInState = useCallback((bookingId, access) => {
     setBookings((current) =>
@@ -1314,6 +1343,7 @@ export default function Booking() {
                     refreshBookingAccess(booking._id);
                   }}
                   onCancel={handleCancel}
+                  onResumePayment={handleResumePayment}
                   isCancelling={cancellingId === booking._id}
                 />
               ))}

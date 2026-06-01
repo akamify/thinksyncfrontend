@@ -1,267 +1,427 @@
-// app/profile/page.jsx
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
-import Icon from "../../../components/ui/AppIcon";
-import { getUserProfile } from "../../../lib/api";
-import VerifyModal from "./components/VerifyModal"; // adjust path if needed
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  BadgeCheck,
+  BriefcaseBusiness,
+  Camera,
+  CheckCircle2,
+  ExternalLink,
+  Globe2,
+  Loader2,
+  LogOut,
+  Mail,
+  MapPinCheck,
+  Pencil,
+  Phone,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+  UserRound,
+} from "lucide-react";
+import {
+  getUserProfile,
+  removeUserProfileImage,
+  uploadUserProfileImage,
+} from "../../../lib/api";
+import VerifyModal from "./components/VerifyModal";
 import { useAuth } from "../../../context/AuthContext";
+
+function formatDate(value) {
+  if (!value) return "Not available";
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  }).format(new Date(value));
+}
+
+function getInitials(profile = {}) {
+  const value = profile.displayName || profile.username || "User";
+  return String(value)
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("")
+    .toUpperCase();
+}
+
+function StatusPill({ verified, pending = false }) {
+  const classes = verified
+    ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
+    : pending
+      ? "bg-amber-50 text-amber-700 ring-amber-200"
+      : "bg-slate-50 text-slate-600 ring-slate-200";
+
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ring-1 ${classes}`}>
+      {verified ? <CheckCircle2 className="h-3.5 w-3.5" /> : null}
+      {verified ? "Verified" : pending ? "Pending" : "Not verified"}
+    </span>
+  );
+}
+
+function ContactCard({ icon: Icon, label, value, verified, pending, onVerify }) {
+  return (
+    <div className="rounded-3xl border border-slate-200/70 bg-white p-5 shadow-sm">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
+          <Icon className="h-5 w-5" />
+        </div>
+        <StatusPill verified={verified} pending={Boolean(pending)} />
+      </div>
+      <p className="mt-5 text-xs font-black uppercase tracking-[0.16em] text-slate-400">{label}</p>
+      <p className="mt-1 truncate text-sm font-bold text-slate-900">{value || "Not added yet"}</p>
+      {!verified ? (
+        <button
+          type="button"
+          onClick={onVerify}
+          className="mt-4 text-sm font-bold text-indigo-600 transition hover:text-indigo-800"
+        >
+          {pending ? "Verify pending update" : `Verify ${label.toLowerCase()}`}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+function DetailRow({ icon: Icon, label, value }) {
+  return (
+    <div className="flex items-start gap-3 rounded-2xl bg-slate-50 px-4 py-3.5">
+      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
+      <div className="min-w-0">
+        <p className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-400">{label}</p>
+        <p className="mt-1 break-words text-sm font-semibold text-slate-800">{value || "Not added yet"}</p>
+      </div>
+    </div>
+  );
+}
 
 export default function ProfilePage() {
   const router = useRouter();
-  const { logout } = useAuth();
+  const fileInputRef = useRef(null);
+  const { logout, updateUser } = useAuth();
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-
-  // modal state
+  const [imageBusy, setImageBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [verifyOpen, setVerifyOpen] = useState(false);
-  const [verifyType, setVerifyType] = useState(null); // "email" | "phone"
+  const [verifyType, setVerifyType] = useState(null);
   const [initialIdentifier, setInitialIdentifier] = useState("");
-  const [modalUsername, setModalUsername] = useState("");
 
-  useEffect(() => {
-    let mounted = true;
-    async function load() {
-      setLoading(true);
-      setError(null);
-      try {
-        const data = await getUserProfile();
-        if (!mounted) return;
-        if (!data) {
-          setError("Profile not found");
-          return;
-        }
-        setProfile(data);
-      } catch (err) {
-        const status = err?.response?.status;
-        if (status === 401) {
-          router.replace("/login");
-          return;
-        }
-        setError(err?.response?.data?.message || err?.message || "Failed to load profile");
-      } finally {
-        if (mounted) setLoading(false);
-      }
-    }
-    load();
-    return () => { mounted = false; };
-  }, [router]);
-
-  const refreshProfile = async () => {
+  const loadProfile = async () => {
+    setLoading(true);
+    setError("");
     try {
       const data = await getUserProfile();
       setProfile(data);
-    } catch (err) {
-      console.error("refreshProfile error", err);
+      updateUser?.(data);
+    } catch (requestError) {
+      if (requestError?.response?.status === 401) {
+        router.replace("/login");
+        return;
+      }
+      setError(requestError?.response?.data?.message || requestError?.message || "Failed to load profile.");
+    } finally {
+      setLoading(false);
     }
   };
 
-  // open modal and pass username to API so backend receives it
+  useEffect(() => {
+    loadProfile();
+  }, []);
+
   const openVerify = (type) => {
-    if (!profile) return;
     setVerifyType(type);
-    setInitialIdentifier(type === "email" ? (profile.pendingEmail || profile.email || "") : (profile.pendingPhone || profile.phoneNumber || ""));
-    setModalUsername(profile.username || "");
+    setInitialIdentifier(
+      type === "email"
+        ? profile?.pendingEmail || profile?.email || ""
+        : profile?.pendingPhone || profile?.phoneNumber || "",
+    );
     setVerifyOpen(true);
   };
 
-  if (loading) return <div className="min-h-[60vh] flex items-center justify-center">Loading profile…</div>;
-  if (error) {
+  const handleImageUpload = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setError("Choose a JPG, PNG, or WebP image.");
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setError("Profile image must be 5 MB or smaller.");
+      return;
+    }
+
+    setImageBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const updated = await uploadUserProfileImage(file);
+      setProfile(updated);
+      updateUser?.(updated);
+      setNotice("Profile photo updated.");
+    } catch (uploadError) {
+      setError(uploadError?.response?.data?.message || uploadError?.message || "Image upload failed.");
+    } finally {
+      setImageBusy(false);
+    }
+  };
+
+  const handleImageRemove = async () => {
+    setImageBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const updated = await removeUserProfileImage();
+      setProfile(updated);
+      updateUser?.(updated);
+      setNotice("Profile photo removed.");
+    } catch (removeError) {
+      setError(removeError?.response?.data?.message || removeError?.message || "Image removal failed.");
+    } finally {
+      setImageBusy(false);
+    }
+  };
+
+  if (loading) {
     return (
-      <div className="min-h-[60vh] flex items-center justify-center p-6">
-        <div className="max-w-xl w-full bg-white rounded-lg shadow p-6 text-center">
-          <p className="text-red-600 mb-4">{error}</p>
-          <div className="flex gap-3 justify-center">
-            <Link href="/login" className="px-4 py-2 bg-primary text-white rounded">Login</Link>
-            <Link href="/" className="px-4 py-2 border rounded">Go Home</Link>
-          </div>
-        </div>
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-indigo-600" />
       </div>
     );
   }
 
-  const {
-    username,
-    email,
-    phoneNumber,
-    role,
-    phoneVerified,
-    emailVerified,
-    kyc,
-    isActive,
-    createdAt,
-    updatedAt,
-    pendingEmail,
-    pendingPhone,
-  } = profile;
+  if (!profile) {
+    return (
+      <div className="mx-auto max-w-xl rounded-3xl border border-rose-100 bg-white p-8 text-center shadow-sm">
+        <p className="font-semibold text-rose-600">{error || "Profile not found."}</p>
+        <Link href="/login" className="mt-5 inline-flex rounded-xl bg-slate-900 px-5 py-3 text-sm font-bold text-white">
+          Return to login
+        </Link>
+      </div>
+    );
+  }
 
-  const fmtDate = (iso) => {
-    if (!iso) return "-";
-    try { return new Date(iso).toLocaleString(); } catch { return iso; }
-  };
-
-  const handleLogout = () => {
-    logout?.();
-    router.replace("/login");
-  };
+  const avatarUrl = profile.profileImage?.url || "";
+  const kycStatus = profile.kyc?.status || "not_submitted";
+  const completedItems = [
+    profile.username,
+    avatarUrl,
+    profile.email || profile.phoneNumber,
+    profile.displayName,
+    profile.bio,
+  ].filter(Boolean).length;
+  const completion = Math.round((completedItems / 5) * 100);
 
   return (
-    <div className="min-h-[70vh] py-12 px-4">
-      <div className="max-w-4xl mx-auto">
-        <div className="flex items-center justify-between mb-6">
-          <h1 className="text-2xl font-bold">My Profile</h1>
-          <div className="flex items-center gap-3">
-            <Link href="/dashboard/profile/edit" className="px-4 py-2 border rounded-md hover:shadow-sm">Edit Profile</Link>
-            <button onClick={handleLogout} className="px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700">Logout</button>
+    <div className="mx-auto max-w-7xl space-y-6 pb-10">
+      <section className="relative overflow-hidden rounded-[2.5rem] bg-slate-950 px-6 py-8 text-white shadow-xl sm:px-9">
+        <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-indigo-500/30 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-28 left-1/3 h-64 w-64 rounded-full bg-cyan-400/20 blur-3xl" />
+        <div className="relative z-10 flex flex-col gap-7 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
+            <div className="relative w-fit">
+              <div className="flex h-32 w-32 items-center justify-center overflow-hidden rounded-[2rem] border-4 border-white/15 bg-gradient-to-br from-indigo-500 to-cyan-400 text-3xl font-black shadow-2xl">
+                {avatarUrl ? (
+                  <img src={avatarUrl} alt={`${profile.username} profile`} className="h-full w-full object-cover" />
+                ) : (
+                  getInitials(profile)
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={imageBusy}
+                className="absolute -bottom-2 -right-2 flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-slate-900 shadow-lg transition hover:scale-105 disabled:opacity-60"
+                aria-label="Upload profile photo"
+              >
+                {imageBusy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Camera className="h-5 w-5" />}
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="hidden"
+                onChange={handleImageUpload}
+              />
+            </div>
+
+            <div>
+              <span className="inline-flex items-center gap-2 rounded-full border border-indigo-300/30 bg-indigo-400/15 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.16em] text-indigo-200">
+                <Sparkles className="h-3.5 w-3.5" />
+                Member profile
+              </span>
+              <h1 className="mt-4 text-3xl font-black tracking-tight sm:text-5xl">
+                {profile.displayName || profile.username}
+              </h1>
+              <p className="mt-2 text-sm font-semibold text-slate-300">@{profile.username}</p>
+              <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-400">
+                {profile.bio || "Add a short bio so your workspace profile feels more personal and complete."}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-3">
+            {avatarUrl ? (
+              <button
+                type="button"
+                onClick={handleImageRemove}
+                disabled={imageBusy}
+                className="inline-flex items-center gap-2 rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm font-bold text-white transition hover:bg-white/15 disabled:opacity-60"
+              >
+                <Trash2 className="h-4 w-4" />
+                Remove photo
+              </button>
+            ) : null}
+            <Link
+              href="/dashboard/profile/edit"
+              className="inline-flex items-center gap-2 rounded-2xl bg-white px-5 py-3 text-sm font-black text-slate-900 transition hover:bg-indigo-50"
+            >
+              <Pencil className="h-4 w-4" />
+              Edit profile
+            </Link>
           </div>
         </div>
+      </section>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="bg-white rounded-lg shadow p-6">
-            <div className="flex items-center gap-4 mb-4">
-              <div className="h-16 w-16 rounded-full bg-slate-100 flex items-center justify-center text-2xl font-bold text-slate-600">
-                {(username && username.charAt(0).toUpperCase()) || <Icon name="UserCircleIcon" size={32} />}
-              </div>
+      {error || notice ? (
+        <div className={`rounded-2xl border px-4 py-3 text-sm font-semibold ${error ? "border-rose-200 bg-rose-50 text-rose-700" : "border-emerald-200 bg-emerald-50 text-emerald-700"}`}>
+          {error || notice}
+        </div>
+      ) : null}
+
+      <section className="grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
+        <div className="space-y-6">
+          <div>
+            <div className="mb-3 flex items-center justify-between">
               <div>
-                <h2 className="text-lg font-semibold">{username || "—"}</h2>
-                <p className="text-sm text-slate-500">{email || phoneNumber || "—"}</p>
+                <p className="text-xs font-black uppercase tracking-[0.18em] text-indigo-600">Account security</p>
+                <h2 className="mt-1 text-2xl font-black tracking-tight text-slate-900">Verified contact details</h2>
               </div>
+              <ShieldCheck className="h-7 w-7 text-indigo-600" />
             </div>
-
-            <div className="space-y-3 text-sm text-slate-700">
-              <div className="flex justify-between">
-                <span className="text-slate-500">Role</span>
-                <span className="font-medium">{role}</span>
-              </div>
-
-              <div className="flex justify-between">
-                <span className="text-slate-500">Account active</span>
-                <span>{isActive ? "Yes" : "No"}</span>
-              </div>
-
-              <div className="flex justify-between items-center">
-                <span className="text-slate-500">Email verified</span>
-                <div className="flex items-center gap-2">
-                  <span>{emailVerified ? "Yes" : (pendingEmail ? "Pending" : "No")}</span>
-                  {!emailVerified && (
-                    <button
-                      onClick={() => openVerify("email")}
-                      className="px-3 py-1 rounded-md bg-orange-500 text-white text-sm"
-                    >
-                      {pendingEmail ? "Verify Pending Email" : "Verify Email"}
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex justify-between items-center">
-                <span className="text-slate-500">Phone verified</span>
-                <div className="flex items-center gap-2">
-                  <span>{phoneVerified ? "Yes" : (pendingPhone ? "Pending" : "No")}</span>
-                  {!phoneVerified && (
-                    <button
-                      onClick={() => openVerify("phone")}
-                      className="px-3 py-1 rounded-md bg-orange-500 text-white text-sm"
-                    >
-                      {pendingPhone ? "Verify Pending Phone" : "Verify Phone"}
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex justify-between">
-                <span className="text-slate-500">Member since</span>
-                <span>{fmtDate(createdAt)}</span>
-              </div>
+            <div className="grid gap-4 md:grid-cols-2">
+              <ContactCard
+                icon={Mail}
+                label="Email"
+                value={profile.pendingEmail || profile.email}
+                verified={profile.emailVerified && !profile.pendingEmail}
+                pending={profile.pendingEmail}
+                onVerify={() => openVerify("email")}
+              />
+              <ContactCard
+                icon={Phone}
+                label="Phone"
+                value={profile.pendingPhone || profile.phoneNumber}
+                verified={profile.phoneVerified && !profile.pendingPhone}
+                pending={profile.pendingPhone}
+                onVerify={() => openVerify("phone")}
+              />
             </div>
           </div>
 
-          <div className="md:col-span-2 space-y-6">
-            <div className="bg-white rounded-lg shadow p-6">
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-4">
-                <div>
-                  <h3 className="text-md font-semibold">KYC Summary</h3>
-                  <p className="text-sm text-slate-500 mt-1">
-                    {kyc?.status === "approved"
-                      ? "Your KYC is complete. You can book coworking space without interruption."
-                      : "Complete your KYC to unlock bookings, space access, and full membership features."
-                    }
-                  </p>
-                </div>
-                <div className="flex items-center gap-3">
-                  <div
-                    className={`text-sm font-semibold px-3 py-1 rounded-full ${
-                      (kyc?.status === "approved" && "bg-green-100 text-green-700") ||
-                      (kyc?.status === "pending" && "bg-yellow-100 text-yellow-800") ||
-                      "bg-slate-100 text-slate-700"
-                    }`}
-                  >
-                    {(kyc?.status || "not_submitted").toUpperCase()}
-                  </div>
-                  {kyc?.status !== "approved" ? (
-                    <button
-                      type="button"
-                      onClick={() => router.push("/user-kyc")}
-                      className="rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800"
-                    >
-                      {kyc?.status === "pending" ? "Continue KYC" : "Complete KYC"}
-                    </button>
-                  ) : null}
-                </div>
+          <div className="rounded-[2rem] border border-slate-200/70 bg-white p-6 shadow-sm">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <p className="text-xs font-black uppercase tracking-[0.18em] text-indigo-600">Profile details</p>
+                <h2 className="mt-1 text-2xl font-black tracking-tight text-slate-900">Your workspace identity</h2>
               </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-slate-700">
-                <div>
-                  <div className="mb-2"><strong>PAN</strong></div>
-                  <div className="text-slate-600">
-                    {kyc?.pan?.status ? (
-                      <>
-                        <div>Status: <span className="font-medium">{kyc.pan.status}</span></div>
-                        {kyc.pan.data?.pan && <div>PAN: {kyc.pan.data.pan}</div>}
-                        {kyc.pan.data?.registered_name && <div>Name: {kyc.pan.data.registered_name}</div>}
-                      </>
-                    ) : <div className="text-slate-500">Not provided</div>}
-                  </div>
-                </div>
-
-                <div>
-                  <div className="mb-2"><strong>Aadhaar</strong></div>
-                  <div className="text-slate-600">
-                    {kyc?.aadhaar?.url ? (
-                      <>
-                        <div>Uploaded: {kyc.aadhaar.uploadedAt ? fmtDate(kyc.aadhaar.uploadedAt) : "—"}</div>
-                        <div>OCR verified: {kyc.aadhaar.ocr?.verified ? "Yes" : "No"}</div>
-                      </>
-                    ) : <div className="text-slate-500">Not provided</div>}
-                  </div>
-                </div>
-
-                <div>
-                  <div className="mb-2"><strong>Other</strong></div>
-                  <div className="text-slate-600">
-                    <div>Last reviewed: {kyc?.reviewedAt ? fmtDate(kyc.reviewedAt) : "—"}</div>
-                    <div>Updated: {fmtDate(updatedAt)}</div>
-                  </div>
-                </div>
-              </div>
+              <UserRound className="h-7 w-7 text-indigo-600" />
             </div>
-
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+              <DetailRow icon={UserRound} label="Username" value={`@${profile.username}`} />
+              <DetailRow icon={BriefcaseBusiness} label="Role" value={profile.role} />
+              <DetailRow icon={Globe2} label="Website" value={profile.website} />
+              <DetailRow icon={BadgeCheck} label="Member since" value={formatDate(profile.createdAt)} />
+            </div>
+            {profile.website ? (
+              <a
+                href={profile.website}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-4 inline-flex items-center gap-2 text-sm font-bold text-indigo-600 hover:text-indigo-800"
+              >
+                Visit your website
+                <ExternalLink className="h-4 w-4" />
+              </a>
+            ) : null}
           </div>
         </div>
-      </div>
+
+        <div className="space-y-6">
+          <div className="rounded-[2rem] border border-slate-200/70 bg-white p-6 shadow-sm">
+            <p className="text-xs font-black uppercase tracking-[0.18em] text-indigo-600">Profile strength</p>
+            <div className="mt-3 flex items-end justify-between gap-4">
+              <div>
+                <p className="text-4xl font-black text-slate-900">{completion}%</p>
+                <p className="mt-1 text-sm font-medium text-slate-500">Complete your profile to make it feel like yours.</p>
+              </div>
+              <Sparkles className="h-8 w-8 text-amber-500" />
+            </div>
+            <div className="mt-5 h-3 overflow-hidden rounded-full bg-slate-100">
+              <div className="h-full rounded-full bg-gradient-to-r from-indigo-600 to-cyan-400 transition-all" style={{ width: `${completion}%` }} />
+            </div>
+          </div>
+
+          <div className="rounded-[2rem] border border-slate-200/70 bg-white p-6 shadow-sm">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-black uppercase tracking-[0.18em] text-indigo-600">KYC status</p>
+                <h2 className="mt-1 text-2xl font-black tracking-tight text-slate-900">Booking readiness</h2>
+              </div>
+              <MapPinCheck className="h-7 w-7 text-indigo-600" />
+            </div>
+            <div className="mt-5 rounded-2xl bg-slate-50 p-4">
+              <div className="flex items-center justify-between gap-4">
+                <span className="text-sm font-bold capitalize text-slate-800">{kycStatus.replaceAll("_", " ")}</span>
+                <span className={`rounded-full px-3 py-1 text-xs font-black uppercase tracking-wider ${kycStatus === "approved" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>
+                  {kycStatus}
+                </span>
+              </div>
+              <p className="mt-3 text-sm leading-relaxed text-slate-500">
+                {kycStatus === "approved"
+                  ? "Your account is ready for smooth workspace bookings and access."
+                  : "Finish KYC to keep bookings and workspace access moving without interruptions."}
+              </p>
+            </div>
+            {kycStatus !== "approved" ? (
+              <Link href="/user-kyc" className="mt-4 inline-flex rounded-xl bg-slate-900 px-4 py-3 text-sm font-bold text-white transition hover:bg-slate-800">
+                Continue KYC
+              </Link>
+            ) : null}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              logout?.();
+              router.replace("/login");
+            }}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-700 transition hover:bg-rose-100"
+          >
+            <LogOut className="h-4 w-4" />
+            Sign out
+          </button>
+        </div>
+      </section>
 
       <VerifyModal
         open={verifyOpen}
         onClose={() => setVerifyOpen(false)}
         type={verifyType}
         initialIdentifier={initialIdentifier}
-        username={modalUsername}
+        username={profile.username}
         onSuccess={() => {
           setVerifyOpen(false);
-          refreshProfile();
+          loadProfile();
         }}
       />
     </div>

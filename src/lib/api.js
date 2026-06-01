@@ -127,6 +127,16 @@ export const createBooking = async (payload) => {
   return data;
 };
 
+export const getCheckoutBooking = async (bookingId) => {
+  const { data } = await api.get(`/payout/me/bookings/${bookingId}/checkout`);
+  return data;
+};
+
+export const retryBookingPayment = async (bookingId) => {
+  const { data } = await api.post(`/payout/me/bookings/${bookingId}/retry-payment`);
+  return data;
+};
+
 export const createInternalWorkspaceBooking = async (payload) => {
   const { data } = await api.post('/payout/booking/internal', payload);
   return data;
@@ -187,6 +197,41 @@ export const confirmProfileOtp = async (identifier, otp) => {
 export const updateUserProfile = async (payload) => {
   const res = await api.put('/users/profile', payload);
   return res;
+};
+
+export const uploadUserProfileImage = async (file) => {
+  if (!file) throw new Error('Choose a profile image first.');
+
+  const presign = await api.post('/users/profile/image/presign', {
+    filename: file.name,
+    contentType: file.type,
+    size: file.size,
+  });
+  const { uploadUrl, key } = presign.data?.data || {};
+
+  if (!uploadUrl || !key) {
+    throw new Error('Profile image upload could not be prepared.');
+  }
+
+  const uploadResponse = await fetch(uploadUrl, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': file.type,
+    },
+    body: file,
+  });
+
+  if (!uploadResponse.ok) {
+    throw new Error('Profile image upload failed.');
+  }
+
+  const saved = await api.put('/users/profile/image', { key });
+  return saved.data?.data || null;
+};
+
+export const removeUserProfileImage = async () => {
+  const res = await api.delete('/users/profile/image');
+  return res.data?.data || null;
 };
 
 export const changePassword = async (currentPassword, newPassword) => {
@@ -381,6 +426,25 @@ export const getMyBookingAccess = async (bookingId) => {
 
 export const regenerateMyBookingAccess = async (bookingId) => {
   const res = await api.post(`/security-access/my-bookings/${bookingId}/regenerate`);
+  return res.data;
+};
+
+export const getMyPendingReviews = async () => {
+  const res = await api.get('/reviews/me/pending');
+  return res.data;
+};
+
+export const submitWorkspaceReview = async ({ bookingId, rating, comment = '' }) => {
+  const res = await api.post('/reviews', {
+    bookingId,
+    rating,
+    comment,
+  });
+  return res.data;
+};
+
+export const getSpaceReviews = async (spaceId, params = {}) => {
+  const res = await api.get(`/reviews/space/${spaceId}`, { params });
   return res.data;
 };
 

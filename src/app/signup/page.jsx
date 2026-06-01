@@ -5,7 +5,12 @@ import { Suspense, useState } from "react";
 import { useRouter } from "next/navigation";
 import { registerAdminOtp } from "../../lib/api";
 import useUserRedirectIfLoggedIn from "../../hooks/useAdminRedirect";
-import { isValidIdentifier, normalizeIdentifier } from "../../lib/auth";
+import {
+  getUsernameError,
+  isValidIdentifier,
+  normalizeIdentifier,
+  normalizeUsername,
+} from "../../lib/auth";
 
 const FeatureTag = ({ text }) => (
   <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-medium text-white/90 backdrop-blur-xl transition-all hover:bg-white/10 hover:border-orange-500/30">
@@ -42,11 +47,17 @@ function UserRegistrationFormContent() {
     setError(null);
     setMessage(null);
 
-    const name = username.trim();
+    const name = normalizeUsername(username);
     const id = normalizeIdentifier(contact);
 
     if (!name || !id) {
-      setError("Name and email or phone number are required.");
+      setError("Username and email or phone number are required.");
+      return;
+    }
+
+    const usernameError = getUsernameError(name);
+    if (usernameError) {
+      setError(usernameError);
       return;
     }
 
@@ -154,7 +165,7 @@ function UserRegistrationFormContent() {
             <form onSubmit={handleSubmit} className="space-y-6">
               <div className="space-y-2">
                 <label htmlFor="username" className="ml-1 text-sm font-semibold text-slate-700">
-                  Full Name or Username
+                  Username
                 </label>
                 <input
                   id="username"
@@ -162,10 +173,18 @@ function UserRegistrationFormContent() {
                   type="text"
                   required
                   value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  placeholder="e.g. Alex Johnson"
+                  onChange={(e) => setUsername(normalizeUsername(e.target.value))}
+                  placeholder="e.g. alex.johnson"
+                  minLength={3}
+                  maxLength={20}
+                  autoComplete="username"
+                  spellCheck="false"
+                  autoCapitalize="none"
                   className="w-full rounded-2xl border border-slate-200 bg-slate-50/50 px-5 py-4 text-slate-900 transition-all placeholder:text-slate-400 focus:border-orange-500 focus:bg-white focus:ring-4 focus:ring-orange-500/5"
                 />
+                <p className="ml-1 text-xs leading-relaxed text-slate-500">
+                  3-20 lowercase letters, numbers, periods, or underscores. No spaces.
+                </p>
               </div>
 
               <div className="space-y-2">

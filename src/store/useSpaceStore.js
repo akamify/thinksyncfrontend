@@ -1,10 +1,12 @@
 import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
 import { produce } from 'immer';
 import { getInventoryCategory } from '@/utils/workspaceExperience';
 
-export const useSpaceStore = create((set) => ({
+export const useSpaceStore = create(persist((set) => ({
   selectedSpace: null,
   setSelectedSpace: (space) => set({ selectedSpace: space }),
+  clearSelectedSpace: () => set({ selectedSpace: null }),
 
   baseItem: null,
   setBaseItem: (item) => set({ baseItem: item }),
@@ -141,4 +143,9 @@ export const useSpaceStore = create((set) => ({
     ),
 
   clearCart: () => set({ cart: [] }),
+}), {
+  name: 'thinksync-marketplace-selection',
+ partialize: (state) => ({
+  compareItems: state.compareItems,
+}),
 }));

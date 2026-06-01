@@ -10,8 +10,12 @@ export const viewport = {
 };
 
 export const metadata = {
-  title: "Next.js with Tailwind CSS",
-  description: "A Co-working space project with Next.js and Tailwind CSS",
+  title: {
+    default: "ThinkSync | Flexible Workspace Marketplace",
+    template: "%s | ThinkSync",
+  },
+  description:
+    "Discover, compare, and book coworking spaces, meeting rooms, private offices, and virtual offices with ThinkSync.",
   icons: {
     icon: [{ url: "/favicon.png", type: "image/x-icon" }],
   },

@@ -8,6 +8,14 @@ import {
   saveKycImage,
 } from "../../../lib/api";
 
+const AADHAAR_FILE_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "application/pdf",
+];
+const MAX_AADHAAR_FILE_SIZE = 10 * 1024 * 1024;
+
 export default function PersonalVerification({
   kycData,
   onNext,
@@ -45,11 +53,39 @@ export default function PersonalVerification({
       );
       await uploadToS3(uploadUrl, aadhaarFile);
       await saveKycImage(key, "aadhaar");
-      onStatusUpdate();
+      await onStatusUpdate?.();
     } catch (err) {
-      setError((prev) => ({ ...prev, aadhaar: err.message }));
+      setError((prev) => ({
+        ...prev,
+        aadhaar: err?.response?.data?.message || err.message,
+      }));
     }
     setLoading((prev) => ({ ...prev, aadhaar: false }));
+  };
+
+  const handleAadhaarFile = (file) => {
+    if (!file) {
+      setAadhaarFile(null);
+      return;
+    }
+    if (!AADHAAR_FILE_TYPES.includes(file.type)) {
+      setAadhaarFile(null);
+      setError((prev) => ({
+        ...prev,
+        aadhaar: "Upload a JPG, JPEG, PNG, WEBP, or PDF file",
+      }));
+      return;
+    }
+    if (file.size > MAX_AADHAAR_FILE_SIZE) {
+      setAadhaarFile(null);
+      setError((prev) => ({
+        ...prev,
+        aadhaar: "Aadhaar document must be 10 MB or smaller",
+      }));
+      return;
+    }
+    setError((prev) => ({ ...prev, aadhaar: "" }));
+    setAadhaarFile(file);
   };
 
   const isPanVerified = kycData?.pan?.status === "verified";
@@ -152,8 +188,8 @@ export default function PersonalVerification({
                 <input
                   type="file"
                   className="hidden"
-                  onChange={(e) => setAadhaarFile(e.target.files[0])}
-                  accept="image/*,.pdf"
+                  onChange={(e) => handleAadhaarFile(e.target.files?.[0])}
+                  accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
                 />
               </label>
 

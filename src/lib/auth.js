@@ -3,6 +3,7 @@
 export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const PHONE_REGEX = /^\+?[1-9]\d{9,14}$/;
 export const OTP_REGEX = /^\d{6}$/;
+export const USERNAME_REGEX = /^[a-z0-9](?:[a-z0-9]|[._](?=[a-z0-9])){1,18}[a-z0-9]$/;
 
 export const AUTH_STORAGE_KEYS = ["accessToken", "refreshToken", "user"];
 
@@ -23,6 +24,20 @@ export function normalizeIdentifier(value) {
 
 export function isValidIdentifier(value) {
   return EMAIL_REGEX.test(value) || PHONE_REGEX.test(value);
+}
+
+export function normalizeUsername(value) {
+  return String(value || "").trim().toLowerCase();
+}
+
+export function getUsernameError(value) {
+  const username = String(value || "").trim();
+  if (!username) return "Username is required.";
+  if (username !== username.toLowerCase()) return "Use lowercase letters only.";
+  if (!USERNAME_REGEX.test(username)) {
+    return "Use 3-20 lowercase letters, numbers, periods, or underscores. Start and end with a letter or number.";
+  }
+  return "";
 }
 
 export function normalizeOtp(value) {
@@ -157,8 +172,10 @@ export function getAuthUserFromResponse(response) {
     user: {
       _id: result?._id || null,
       username: result?.username || null,
+      displayName: result?.displayName || null,
       email: result?.email || null,
       phoneNumber: result?.phoneNumber || null,
+      profileImage: result?.profileImage || null,
     },
   };
 }
