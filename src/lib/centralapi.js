@@ -1,9 +1,10 @@
 // lib/centralapi.js
 import axios from "axios";
 import { clearAuthStorage, getLoginRouteForPath } from "./auth";
+import { getApiBaseUrl } from "./apiBase";
 
 const api = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_BASE || "http://localhost:5000/api",
+  baseURL: getApiBaseUrl(),
   withCredentials: true, // cookies/refresh token ke liye
   headers: {
     "Content-Type": "application/json",

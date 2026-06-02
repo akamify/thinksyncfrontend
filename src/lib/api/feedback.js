@@ -1,4 +1,6 @@
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
+import { getApiBaseUrl } from "../apiBase";
+
+const API_BASE = getApiBaseUrl();
 
 export async function postVisitorFeedback(payload) {
   const res = await fetch(`${API_BASE}/feedback/visitor`, {

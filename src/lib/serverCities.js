@@ -1,11 +1,8 @@
 import "server-only";
 import { cache } from "react";
+import { getApiBaseUrl } from "./apiBase";
 
-const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_BASE ||
-  process.env.API_BASE_URL ||
-  "http://localhost:5000/api"
-).replace(/\/$/, "");
+const API_BASE_URL = getApiBaseUrl();
 
 function normalizeCitySlug(value = "") {
   return String(value || "")
