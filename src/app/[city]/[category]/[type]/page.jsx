@@ -237,7 +237,6 @@ export default function ListingPage({ params }) {
   }, [listingData, filters]);
 
   const activeSpace =
-    displaySpaces.find((s) => s.slug === hoveredSlug) ||
     displaySpaces.find((s) => s.slug === activeSlug) ||
     null;
 

@@ -305,7 +305,7 @@ function AccessSpacePanel({
   if (!access) {
     return (
       <div className="rounded-3xl border border-dashed border-slate-200 bg-slate-50 p-5 text-sm text-slate-500">
-        No booking-linked access has been generated yet for this reservation.
+        No security-access credential is assigned to this booked resource.
       </div>
     );
   }
@@ -345,11 +345,16 @@ function AccessSpacePanel({
             </span>
           </div>
 
-          <p className="mt-3 text-sm font-semibold text-slate-900">
-            Access code: {access?.accessCode || "N/A"}
-          </p>
+          {access?.accessCode ? (
+            <p className="mt-3 text-sm font-semibold text-slate-900">
+              Access code: {access.accessCode}
+            </p>
+          ) : null}
           <p className="mt-1 text-sm text-slate-600">
             Validity: {access?.validity?.label || "Access timing unavailable"}
+          </p>
+          <p className="mt-1 text-sm text-slate-600">
+            Enabled methods: {(access?.accessMethods || []).join(", ") || "None"}
           </p>
           {!compact && entryPermissions.length > 0 ? (
             <p className="mt-1 text-sm text-slate-600">
@@ -430,7 +435,7 @@ function AccessSpacePanel({
         </div>
       ) : null}
 
-      {onRegenerate ? (
+      {onRegenerate && access?.canRegenerate ? (
         <div className="mt-4 flex justify-end">
           <button
             type="button"
@@ -781,12 +786,12 @@ function BookingModal({
                   <ModalField
                     icon={<QrCode />}
                     label="Primary Method"
-                    value={booking?.access?.primaryMethod || "qr"}
+                    value={booking?.access?.primaryMethod || "Not assigned"}
                   />
                   <ModalField
                     icon={<Fingerprint />}
                     label="Enabled Methods"
-                    value={(booking?.access?.accessMethods || []).join(", ") || "qr"}
+                    value={(booking?.access?.accessMethods || []).join(", ") || "Not assigned"}
                   />
                 </div>
               </motion.div>

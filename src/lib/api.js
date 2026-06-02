@@ -429,6 +429,11 @@ export const regenerateMyBookingAccess = async (bookingId) => {
   return res.data;
 };
 
+export const disconnectGoogleCalendar = async () => {
+  const res = await api.delete('/auth/google');
+  return res.data;
+};
+
 export const getMyPendingReviews = async () => {
   const res = await api.get('/reviews/me/pending');
   return res.data;

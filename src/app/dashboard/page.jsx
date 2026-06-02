@@ -23,9 +23,10 @@ import {
   DoorOpen,
   QrCode,
   ShieldCheck,
+  Unplug,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { getMyBookings, cancelMyBooking, getUserProfile, getGoogleAuthUrl, getGoogleConnectionStatus } from "../../lib/api";
+import { getMyBookings, cancelMyBooking, getUserProfile, getGoogleAuthUrl, getGoogleConnectionStatus, disconnectGoogleCalendar } from "../../lib/api";
 import { useAuth } from "../../context/AuthContext";
 
 const savedSpaces = [
@@ -286,7 +287,12 @@ function StatCard({ item, index }) {
   );
 }
 
-function ProfileSummaryCard({ profile, googleConnected = false }) {
+function ProfileSummaryCard({
+  profile,
+  googleConnected = false,
+  googleDisconnecting = false,
+  onDisconnectGoogle,
+}) {
   const name = getDisplayName(profile);
   const contact = getContactLabel(profile);
   const initials = getInitials(profile);
@@ -355,9 +361,24 @@ function ProfileSummaryCard({ profile, googleConnected = false }) {
       {/* Google Calendar Connection Status */}
       <div className="mt-4">
         {googleConnected ? (
-          <div className="inline-flex items-center gap-2 rounded-xl bg-emerald-50 px-4 py-2 text-sm font-bold text-emerald-700 ring-1 ring-emerald-200">
-            <span className="text-lg">✅</span>
-            Google Calendar Connected
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center gap-2 rounded-xl bg-emerald-50 px-4 py-2 text-sm font-bold text-emerald-700 ring-1 ring-emerald-200">
+              <CircleCheckBig className="h-4 w-4" />
+              Google Calendar Connected
+            </div>
+            <button
+              type="button"
+              onClick={onDisconnectGoogle}
+              disabled={googleDisconnecting}
+              className="inline-flex items-center gap-2 rounded-xl border border-rose-200 bg-white px-4 py-2 text-sm font-bold text-rose-600 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {googleDisconnecting ? (
+                <RefreshCcw className="h-4 w-4 animate-spin" />
+              ) : (
+                <Unplug className="h-4 w-4" />
+              )}
+              {googleDisconnecting ? "Unlinking..." : "Unlink"}
+            </button>
           </div>
         ) : (
           <button
@@ -524,9 +545,11 @@ function AccessSpaceCard({ booking }) {
           <h3 className="mt-4 text-2xl font-black tracking-tight text-slate-950">
             {booking?.space?.name || "Workspace"}
           </h3>
-          <p className="mt-2 text-sm text-slate-600">
-            Access code: <span className="font-bold text-slate-900">{access?.accessCode || "N/A"}</span>
-          </p>
+          {access?.accessCode ? (
+            <p className="mt-2 text-sm text-slate-600">
+              Access code: <span className="font-bold text-slate-900">{access.accessCode}</span>
+            </p>
+          ) : null}
           <p className="mt-1 text-sm text-slate-600">
             Validity: {access?.validity?.label || "Booking access timing unavailable"}
           </p>
@@ -554,8 +577,9 @@ function AccessSpaceCard({ booking }) {
             />
           </div>
         ) : (
-          <div className="flex h-40 w-40 items-center justify-center rounded-[1.5rem] border border-dashed border-slate-200 bg-white text-slate-400">
-            <QrCode className="h-8 w-8" />
+          <div className="flex h-40 w-40 flex-col items-center justify-center rounded-[1.5rem] border border-dashed border-slate-200 bg-white px-4 text-center text-slate-400">
+            <ShieldCheck className="h-8 w-8" />
+            <p className="mt-2 text-xs font-semibold">Use your enabled entry credential</p>
           </div>
         )}
       </div>
@@ -620,6 +644,7 @@ export default function DashboardPage() {
   const [cancellingId, setCancellingId] = useState(null);
   const [search, setSearch] = useState("");
   const [googleConnected, setGoogleConnected] = useState(false);
+  const [googleDisconnecting, setGoogleDisconnecting] = useState(false);
 
   const fetchGoogleStatus = async () => {
     try {
@@ -628,6 +653,23 @@ export default function DashboardPage() {
     } catch (error) {
       console.error("Fetch Google status failed:", error);
       setGoogleConnected(false);
+    }
+  };
+
+  const handleDisconnectGoogle = async () => {
+    if (!window.confirm("Unlink Google Calendar? Future booking updates will stop syncing.")) {
+      return;
+    }
+
+    try {
+      setGoogleDisconnecting(true);
+      await disconnectGoogleCalendar();
+      setGoogleConnected(false);
+    } catch (error) {
+      console.error("Google Calendar unlink failed:", error);
+      alert(error?.response?.data?.error || error?.message || "Failed to unlink Google Calendar");
+    } finally {
+      setGoogleDisconnecting(false);
     }
   };
 
@@ -854,7 +896,12 @@ export default function DashboardPage() {
       </motion.div>
 
       <div className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
-        <ProfileSummaryCard profile={profile} googleConnected={googleConnected} />
+        <ProfileSummaryCard
+          profile={profile}
+          googleConnected={googleConnected}
+          googleDisconnecting={googleDisconnecting}
+          onDisconnectGoogle={handleDisconnectGoogle}
+        />
 
         <div className="rounded-[2rem] border border-slate-200/60 bg-white p-6 shadow-sm">
           <p className="text-sm font-bold uppercase tracking-widest text-slate-400">
