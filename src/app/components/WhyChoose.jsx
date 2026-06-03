@@ -1,69 +1,139 @@
 "use client";
 
-import React from "react";
-import { motion } from "framer-motion";
+import React, { useMemo, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import {
-  BadgeCheck,
-  CreditCard,
-  Landmark,
-  Settings2,
-  Sparkles,
-  ShieldCheck,
-  LayoutGrid,
   ArrowRight,
+  Building2,
+  BriefcaseBusiness,
+  CalendarDays,
+  Clock3,
+  Headphones,
+  Handshake,
+  HousePlus,
+  LayoutGrid,
+  MapPin,
+  ShieldCheck,
+  Sparkles,
+  TrendingUp,
+  Users,
+  Wallet,
 } from "lucide-react";
 
-const FEATURES = [
-  {
-    icon: ShieldCheck,
-    title: "Zero brokerage fee",
+const TABS = {
+  customer: {
+    label: "Customer",
+    badge: "For workspace seekers",
     description:
-      "Direct access to verified office spaces and workspace owners with transparent pricing and no hidden brokerage.",
-    accent: "from-emerald-500 to-teal-500",
-    chip: "Transparent",
+      "Find verified workspaces, better offers, and flexible booking options with a fast, simple marketplace experience.",
+    features: [
+      {
+        icon: ShieldCheck,
+        title: "Verified spaces",
+        description:
+          "Browse trusted listings with clear details, transparent pricing, and no hidden surprises.",
+        accent: "from-emerald-500 to-teal-500",
+        chip: "Trusted",
+      },
+      {
+        icon: Sparkles,
+        title: "Best offers",
+        description:
+          "Get competitive pricing and marketplace deals designed to give customers better value.",
+        accent: "from-violet-500 to-fuchsia-500",
+        chip: "Offers",
+      },
+      {
+        icon: Clock3,
+        title: "Fast booking",
+        description:
+          "Reserve a workspace quickly with a smooth flow that reduces friction and saves time.",
+        accent: "from-sky-500 to-cyan-500",
+        chip: "Fast",
+      },
+      {
+        icon: CalendarDays,
+        title: "Flexible booking plans",
+        description:
+          "Choose hourly, daily, weekly, or monthly booking based on your business needs.",
+        accent: "from-amber-500 to-orange-500",
+        chip: "Flexible",
+      },
+      {
+        icon: LayoutGrid,
+        title: "All workspace types",
+        description:
+          "Explore virtual office, private office, coworking, managed office, and long-term leasing.",
+        accent: "from-rose-500 to-pink-500",
+        chip: "Choice",
+      },
+      {
+        icon: Headphones,
+        title: "Easy support",
+        description:
+          "Get help when needed with a simple booking experience and customer-first support.",
+        accent: "from-slate-700 to-slate-900",
+        chip: "Support",
+      },
+    ],
   },
-  {
-    icon: Sparkles,
-    title: "Quick turnaround time",
+  owner: {
+    label: "Space Owner",
+    badge: "For workspace partners",
     description:
-      "Fast onboarding, quick responses, and smooth execution so your workspace goes live without delays.",
-    accent: "from-violet-500 to-fuchsia-500",
-    chip: "Fast",
+      "Grow your workspace business with more visibility, better leads, and a smoother onboarding flow.",
+    features: [
+      {
+        icon: Users,
+        title: "More customer reach",
+        description:
+          "Your workspace gets discovered by more people actively searching in your city and area.",
+        accent: "from-emerald-500 to-teal-500",
+        chip: "Reach",
+      },
+      {
+        icon: TrendingUp,
+        title: "Better occupancy",
+        description:
+          "Turn empty seats and cabins into bookings with marketplace demand and stronger visibility.",
+        accent: "from-violet-500 to-fuchsia-500",
+        chip: "Growth",
+      },
+      {
+        icon: HousePlus,
+        title: "Easy onboarding",
+        description:
+          "List your coworking space, private office, or managed office with a smooth setup flow.",
+        accent: "from-sky-500 to-cyan-500",
+        chip: "Simple",
+      },
+      {
+        icon: Wallet,
+        title: "Improve revenue",
+        description:
+          "Use the platform to increase bookings, improve conversion, and grow your workspace business.",
+        accent: "from-amber-500 to-orange-500",
+        chip: "Revenue",
+      },
+      {
+        icon: MapPin,
+        title: "Location visibility",
+        description:
+          "Get discovered by customers searching by city, micro-market, and workspace type.",
+        accent: "from-rose-500 to-pink-500",
+        chip: "Local",
+      },
+      {
+        icon: Handshake,
+        title: "Marketplace partnership",
+        description:
+          "Build long-term demand through a professional marketplace designed for workspace owners.",
+        accent: "from-slate-700 to-slate-900",
+        chip: "Partner",
+      },
+    ],
   },
-  {
-    icon: Settings2,
-    title: "Software as a Service",
-    description:
-      "We provide SaaS-based workspace solutions that can be customized for your business workflow and operations.",
-    accent: "from-sky-500 to-cyan-500",
-    chip: "Custom SaaS",
-  },
-  {
-    icon: Landmark,
-    title: "Personal gateway & direct payments",
-    description:
-      "Use your own branded gateway and receive payments directly in your account with a smooth payment flow.",
-    accent: "from-amber-500 to-orange-500",
-    chip: "Payments",
-  },
-  {
-    icon: BadgeCheck,
-    title: "KYC handling support",
-    description:
-      "We help manage customer KYC collection and verification to make the onboarding process easier and faster.",
-    accent: "from-rose-500 to-pink-500",
-    chip: "Compliance",
-  },
-
-  {
-    icon: CreditCard,
-    title: "Best offers for your users",
-    description:
-      "We help you provide competitive offers, smarter pricing, and better visibility for your customers.",
-    accent: "from-slate-700 to-slate-900",
-    chip: "Growth",
-  },
-];
+};
 
 function FeatureCard({ item, index }) {
   const Icon = item.icon;
@@ -110,7 +180,57 @@ function FeatureCard({ item, index }) {
   );
 }
 
+function TabButton({ active, onClick, label, badge, icon: Icon }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={[
+        "inline-flex min-w-[180px] items-center justify-between rounded-full border px-4 py-3 text-left transition-all duration-300 sm:min-w-[220px]",
+        active
+          ? "border-slate-950 bg-slate-950 text-white shadow-xl shadow-slate-950/15"
+          : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50",
+      ].join(" ")}
+    >
+      <div className="flex items-center gap-3">
+        <div
+          className={[
+            "flex h-10 w-10 items-center justify-center rounded-full transition",
+            active ? "bg-white/10 text-white" : "bg-slate-100 text-slate-600",
+          ].join(" ")}
+        >
+          <Icon className="h-5 w-5" />
+        </div>
+
+        <div>
+          <div className="text-sm font-semibold sm:text-[15px]">{label}</div>
+          <div
+            className={[
+              "mt-0.5 text-xs",
+              active ? "text-slate-300" : "text-slate-500",
+            ].join(" ")}
+          >
+            {badge}
+          </div>
+        </div>
+      </div>
+
+      <div
+        className={[
+          "ml-4 rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em]",
+          active ? "bg-white/10 text-slate-100" : "bg-slate-100 text-slate-500",
+        ].join(" ")}
+      >
+        {active ? "Active" : "Switch"}
+      </div>
+    </button>
+  );
+}
+
 export default function WhyChoose() {
+  const [activeTab, setActiveTab] = useState("customer");
+  const activeData = useMemo(() => TABS[activeTab], [activeTab]);
+
   return (
     <section className="relative w-full overflow-hidden bg-[radial-gradient(circle_at_top,rgba(99,102,241,0.08),transparent_35%),linear-gradient(to_bottom,#f8fafc,#f3f4f6)] px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
       <div className="absolute inset-0 -z-0 opacity-[0.35]">
@@ -136,18 +256,41 @@ export default function WhyChoose() {
           </h2>
 
           <p className="mt-4 text-sm leading-7 text-slate-600 sm:text-base lg:max-w-3xl">
-            ThinkSync is designed for modern workspace businesses. We provide a
-            flexible SaaS platform, custom workflows, direct payment support,
-            KYC handling, premium listings, and high-conversion booking features
-            that help your business grow with less friction.
+            {activeData.description}
           </p>
         </motion.div>
 
-        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-          {FEATURES.map((item, index) => (
-            <FeatureCard key={item.title} item={item} index={index} />
-          ))}
+        <div className="mb-6 flex flex-wrap gap-3">
+          <TabButton
+            active={activeTab === "customer"}
+            onClick={() => setActiveTab("customer")}
+            label="Customer"
+            badge="For workspace seekers"
+            icon={BriefcaseBusiness}
+          />
+          <TabButton
+            active={activeTab === "owner"}
+            onClick={() => setActiveTab("owner")}
+            label="Space Owner"
+            badge="For workspace partners"
+            icon={Building2}
+          />
         </div>
+
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={activeTab}
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -12 }}
+            transition={{ duration: 0.25, ease: "easeOut" }}
+            className="grid gap-5 md:grid-cols-2 xl:grid-cols-3"
+          >
+            {activeData.features.map((item, index) => (
+              <FeatureCard key={item.title} item={item} index={index} />
+            ))}
+          </motion.div>
+        </AnimatePresence>
       </div>
     </section>
   );

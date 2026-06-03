@@ -16,6 +16,7 @@ import {
   X,
   Loader2,
   ArrowLeft,
+  BadgeCheck,
 } from "lucide-react";
 import { getUserProfile } from "../../lib/api";
 import { useAuth } from "../../context/AuthContext";
@@ -23,6 +24,8 @@ import PendingReviewPrompt from "../../components/PendingReviewPrompt";
 
 const navItems = [
   { key: "dashboard", label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+  { key: "plans", label: "Membership Plans", href: "/dashboard/plans", icon: BadgeCheck },
+  { key: "plan-reservations", label: "Plan Reservations", href: "/dashboard/plan-reservations", icon: CalendarDays },
   { key: "bookings", label: "My Bookings", href: "/dashboard/bookings", icon: CalendarDays },
   { key: "saved", label: "Saved Spaces", href: "/dashboard/saved-spaces", icon: Bookmark },
   { key: "payments", label: "Payments", href: "/dashboard/payments", icon: CreditCard },

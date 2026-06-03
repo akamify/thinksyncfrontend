@@ -69,6 +69,11 @@ export default function AvailabilityCalendar({
     error,
     activeTab,
     setActiveTab,
+    isPlanPurchaseMode,
+    planPurchaseType,
+    planSelectionLocked,
+    planInputMinDate,
+    planInputMaxDate,
     currentMonth,
     selectedDate,
     monthCells,
@@ -110,6 +115,14 @@ export default function AvailabilityCalendar({
   }, [weekDates]);
 
   const monthLabel = useMemo(() => formatMonthYear(currentMonth), [currentMonth]);
+  const visibleViewTypes = useMemo(
+    () => (isPlanPurchaseMode ? ['Date Range'] : VIEW_TYPES),
+    [isPlanPurchaseMode]
+  );
+  const datePickerMin = planInputMinDate || new Date();
+  const datePickerMax = planInputMaxDate || maxBookableDate;
+  const isSingleDatePlan = isPlanPurchaseMode && ['daily', 'hourly'].includes(planPurchaseType);
+  const toPickerLocked = isPlanPurchaseMode || planSelectionLocked;
 
   const selectedDateKey = useMemo(() => toDateKey(selectedDate), [selectedDate]);
 
@@ -126,7 +139,11 @@ export default function AvailabilityCalendar({
   );
 
   const scopeLabel =
-    bookingTarget?.mode === 'resource' ? 'Resource availability' : 'Plan availability';
+    bookingTarget?.mode === 'resource'
+      ? 'Resource availability'
+      : bookingTarget?.mode === 'plan'
+        ? 'Plan validity selection'
+        : 'Space availability';
 
   const isSelectedDayClosed = useMemo(
     () => Boolean(isDayClosed?.(selectedDate)),
@@ -134,18 +151,20 @@ export default function AvailabilityCalendar({
   );
 
   const openFromPicker = useCallback(() => {
+    if (planSelectionLocked) return;
     const el = fromInputRef.current;
     if (!el) return;
     if (typeof el.showPicker === 'function') el.showPicker();
     else el.click();
-  }, []);
+  }, [planSelectionLocked]);
 
   const openToPicker = useCallback(() => {
+    if (isPlanPurchaseMode) return;
     const el = toInputRef.current;
     if (!el) return;
     if (typeof el.showPicker === 'function') el.showPicker();
     else el.click();
-  }, []);
+  }, [isPlanPurchaseMode]);
 
   const weekDayConfigs = useMemo(() => {
     return weekDates.map((date) => {
@@ -255,7 +274,11 @@ export default function AvailabilityCalendar({
             {activeTab === 'Date Range' ? monthLabel : rangeLabel}
           </div>
 
-          <div className="mt-1 text-sm text-slate-500">{scopeLabel} - real-time occupancy</div>
+          <div className="mt-1 text-sm text-slate-500">
+            {bookingTarget?.mode === 'plan'
+              ? `${scopeLabel} for membership checkout`
+              : `${scopeLabel} - real-time occupancy`}
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
@@ -295,7 +318,7 @@ export default function AvailabilityCalendar({
       </div>
 
       <div className="mt-5 flex flex-wrap gap-2">
-        {VIEW_TYPES.map((type) => {
+        {visibleViewTypes.map((type) => {
           const active = activeTab === type;
 
           return (
@@ -303,11 +326,13 @@ export default function AvailabilityCalendar({
               key={type}
               type="button"
               onClick={() => setActiveTab(type)}
+              disabled={isPlanPurchaseMode && type !== 'Date Range'}
               className={cx(
                 'rounded-full px-5 py-2.5 text-sm font-medium transition',
                 active
                   ? 'border border-orange-400 bg-white text-orange-600 shadow-sm'
-                  : 'border border-orange-100 bg-white text-slate-700 hover:border-orange-200'
+                  : 'border border-orange-100 bg-white text-slate-700 hover:border-orange-200',
+                isPlanPurchaseMode && type !== 'Date Range' && 'cursor-not-allowed opacity-50'
               )}
             >
               {type}
@@ -419,6 +444,7 @@ export default function AvailabilityCalendar({
               <button
                 type="button"
                 onClick={openFromPicker}
+                disabled={planSelectionLocked}
                 className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-orange-500 transition hover:bg-slate-50"
                 aria-label="Open from date picker"
               >
@@ -436,13 +462,18 @@ export default function AvailabilityCalendar({
               <button
                 type="button"
                 onClick={openToPicker}
+                disabled={toPickerLocked}
                 className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-orange-500 transition hover:bg-slate-50"
                 aria-label="Open to date picker"
               >
                 <CalendarDays className="h-4 w-4" />
               </button>
               <span className="text-sm font-medium text-slate-700">
-                {rangeEnd ? formatLongDate(rangeEnd) : 'Select date'}
+                {isSingleDatePlan && rangeStart
+                  ? formatLongDate(rangeStart)
+                  : rangeEnd
+                    ? formatLongDate(rangeEnd)
+                    : 'Select date'}
               </span>
             </div>
 
@@ -450,9 +481,10 @@ export default function AvailabilityCalendar({
               ref={fromInputRef}
               type="date"
               value={toInputDateValue(rangeStart)}
-              min={toInputDateValue(new Date())}
-              max={toInputDateValue(maxBookableDate)}
+              min={toInputDateValue(datePickerMin)}
+              max={toInputDateValue(datePickerMax)}
               onChange={(e) => handleRangeStartInput(e.target.value)}
+              disabled={planSelectionLocked}
               className="sr-only"
               tabIndex={-1}
               aria-hidden="true"
@@ -461,9 +493,10 @@ export default function AvailabilityCalendar({
               ref={toInputRef}
               type="date"
               value={toInputDateValue(rangeEnd)}
-              min={toInputDateValue(rangeStart || new Date())}
-              max={toInputDateValue(maxBookableDate)}
+              min={toInputDateValue(rangeStart || datePickerMin)}
+              max={toInputDateValue(datePickerMax)}
               onChange={(e) => handleRangeEndInput(e.target.value)}
+              disabled={toPickerLocked}
               className="sr-only"
               tabIndex={-1}
               aria-hidden="true"
@@ -493,6 +526,7 @@ export default function AvailabilityCalendar({
                   rangeEnd={rangeEnd}
                   meta={item.meta}
                   onClick={onClick}
+                  readOnly={planSelectionLocked}
                 />
               );
             })}

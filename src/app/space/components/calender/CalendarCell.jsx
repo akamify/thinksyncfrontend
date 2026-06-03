@@ -40,6 +40,7 @@ function CalendarCellComponent({
   rangeEnd,
   onClick,
   meta,
+  readOnly = false,
 }) {
   const key = toDateKey(day);
   const past = isPastDate(day);
@@ -53,9 +54,11 @@ function CalendarCellComponent({
   const isClosedCell = meta.status === 'closed';
   const isLockedCell = meta.status === 'locked';
   const isFullCell = meta.status === 'full';
-  const isDisabled = isPastCell || isClosedCell || isLockedCell || isFullCell;
+  const isDisabled = readOnly || isPastCell || isClosedCell || isLockedCell || isFullCell;
 
-  const badge = isPastCell
+  const badge = readOnly && selected
+    ? 'Selected'
+    : isPastCell
     ? 'Past'
     : isClosedCell
       ? 'Closed'
@@ -74,8 +77,10 @@ function CalendarCellComponent({
       onClick={onClick}
       className={cx(
         'min-h-[96px] rounded-2xl border p-3 text-left transition sm:min-h-[108px]',
-        isDisabled
+        isDisabled && !(readOnly && selected)
           ? 'cursor-not-allowed border-zinc-200 bg-zinc-100 opacity-45'
+          : readOnly && selected
+            ? 'cursor-default border-teal-400 bg-white text-slate-900 shadow-sm ring-2 ring-teal-200'
           : 'hover:scale-[0.99] hover:shadow-sm',
         selected || rangeStartCell || rangeEndCell
           ? 'border-teal-400 bg-white text-slate-900 shadow-sm ring-2 ring-teal-200'
@@ -115,6 +120,7 @@ function CalendarCellComponent({
 export default React.memo(CalendarCellComponent, (prev, next) => {
   return (
     prev.onClick === next.onClick &&
+    prev.readOnly === next.readOnly &&
     prev.continuousSelection === next.continuousSelection &&
     toDateKey(prev.day) === toDateKey(next.day) &&
     toDateKey(prev.currentMonth) === toDateKey(next.currentMonth) &&

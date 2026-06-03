@@ -176,21 +176,7 @@ const Header = () => {
               </div>
             </Link>
 
-            <nav className="hidden lg:flex items-center gap-1 p-1.5 bg-gray-100/50 dark:bg-white/5 rounded-full border border-gray-200/50 dark:border-white/10 backdrop-blur-md">
-              {navigationItems.map((item) => (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`px-5 py-2 rounded-full text-sm font-medium transition-all duration-300 flex items-center gap-2 ${isActive(item.href)
-                      ? "bg-white dark:bg-primary text-primary dark:text-white shadow-sm scale-105"
-                      : "text-slate-600 dark:text-slate-300 hover:text-primary dark:hover:text-white hover:bg-white/50"
-                    }`}
-                >
-                  <Icon name={item.icon} size={16} />
-                  {item.label}
-                </Link>
-              ))}
-            </nav>
+         
 
             <div className="flex items-center gap-3">
               <button className="hidden md:flex p-2.5 rounded-full text-slate-500 hover:bg-gray-100 dark:hover:bg-white/10 transition-colors">

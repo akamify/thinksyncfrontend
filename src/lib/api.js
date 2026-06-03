@@ -142,6 +142,21 @@ export const createInternalWorkspaceBooking = async (payload) => {
   return data;
 };
 
+export const purchasePlan = async (payload) => {
+  const { data } = await api.post('/plans/purchase', payload);
+  return data;
+};
+
+export const getMyPlans = async () => {
+  const { data } = await api.get('/plans/me');
+  return data;
+};
+
+export const createPlanReservation = async (payload) => {
+  const { data } = await api.post('/plans/reservations', payload);
+  return data;
+};
+
 // REGISTER ADMIN OTP
 export const registerAdminOtp = async (username, identifier) => {
   const res = await api.post('/signup', { username, identifier });

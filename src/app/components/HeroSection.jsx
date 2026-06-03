@@ -1,16 +1,21 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import {
   ChevronDown,
   MapPin,
   Search,
-  Sparkles,
   Building2,
   BriefcaseBusiness,
   LayoutGrid,
-  CalendarDays,
 } from "lucide-react";
 import { Poppins } from "next/font/google";
 import { getCities } from "@/lib/api";
@@ -114,9 +119,12 @@ function getRouteForSelection(citySlug, mainTab, subTab, query) {
 }
 
 function SearchControls({
+  triggerRef,
   dropdownRef,
   open,
   setOpen,
+  dropdownStyle,
+  placement,
   cityList,
   selectedCityLabel,
   handleCitySelect,
@@ -126,44 +134,96 @@ function SearchControls({
   loadingCities,
   placeholder = "Search location or workspace",
 }) {
+  const menu = open && typeof window !== "undefined";
+
   return (
-    <div className="grid gap-3 sm:grid-cols-[220px_1fr_auto] sm:items-stretch">
-      <div ref={dropdownRef} className="relative">
+    <>
+      <div className="grid gap-3 sm:grid-cols-[220px_1fr_auto] sm:items-stretch">
+        <div ref={triggerRef} className="relative">
+          <button
+            type="button"
+            aria-haspopup="listbox"
+            aria-expanded={open}
+            onClick={() => setOpen((prev) => !prev)}
+            className="flex h-full w-full items-center justify-between rounded-2xl border border-slate-200 bg-white px-4 py-3 text-left text-sm font-semibold text-slate-900 shadow-sm transition hover:border-slate-300 hover:shadow-md"
+          >
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-50">
+                <MapPin className="h-4 w-4 text-indigo-600" />
+              </div>
+              <span className="truncate">{selectedCityLabel}</span>
+            </div>
+
+            <ChevronDown
+              className={`h-4 w-4 text-slate-400 transition-transform duration-300 ${
+                open ? "rotate-180" : ""
+              }`}
+            />
+          </button>
+        </div>
+
+        <div className="flex items-center rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm transition focus-within:border-indigo-300 focus-within:shadow-md sm:min-h-[56px]">
+          <Search className="h-5 w-5 text-slate-400" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") handleSearch();
+            }}
+            placeholder={placeholder}
+            className="ml-3 w-full bg-transparent text-sm font-medium text-slate-900 outline-none placeholder:text-slate-400 sm:text-[15px]"
+          />
+        </div>
+
         <button
           type="button"
-          onClick={() => setOpen((prev) => !prev)}
-          className="flex h-full w-full items-center justify-between rounded-2xl border border-slate-200 bg-white px-4 py-3 text-left text-sm font-semibold text-slate-900 shadow-sm transition hover:border-slate-300 hover:shadow-md"
+          onClick={handleSearch}
+          className="inline-flex h-[56px] items-center justify-center gap-2 rounded-2xl bg-slate-900 px-6 text-sm font-semibold text-white shadow-lg shadow-slate-900/20 transition hover:bg-indigo-600 hover:shadow-indigo-600/30"
         >
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-50">
-              <MapPin className="h-4 w-4 text-indigo-600" />
-            </div>
-            <span className="truncate">{selectedCityLabel}</span>
-          </div>
-
-          <ChevronDown
-            className={`h-4 w-4 text-slate-400 transition-transform duration-300 ${
-              open ? "rotate-180" : ""
-            }`}
-          />
+          <span>Search</span>
+          <Search className="h-4 w-4" />
         </button>
+      </div>
 
-        {open && (
-          <div className="absolute left-0 top-[calc(100%+10px)] z-[999] w-full rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl">
-            <div className="mb-2 px-2 text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">
-              Popular Cities
+      {menu &&
+        createPortal(
+          <div
+            ref={dropdownRef}
+            role="listbox"
+            style={dropdownStyle}
+            className={[
+              "fixed z-[9999] w-[min(100vw-2rem,380px)] rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl",
+              "backdrop-blur-md",
+            ].join(" ")}
+          >
+            <div className="mb-2 flex items-center justify-between px-2">
+              <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">
+                Popular Cities
+              </div>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="rounded-full px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+              >
+                Close
+              </button>
             </div>
 
             {loadingCities ? (
-              <div className="px-2 py-3 text-sm text-slate-500">Loading cities...</div>
+              <div className="px-2 py-3 text-sm text-slate-500">
+                Loading cities...
+              </div>
             ) : cityList.length === 0 ? (
-              <div className="px-2 py-3 text-sm text-slate-500">No cities found</div>
+              <div className="px-2 py-3 text-sm text-slate-500">
+                No cities found
+              </div>
             ) : (
-              <div className="grid max-h-64 grid-cols-2 gap-1.5 overflow-auto">
+              <div className="grid max-h-64 grid-cols-2 gap-1.5 overflow-auto pr-1">
                 {cityList.map((item) => (
                   <button
                     key={item.slug}
                     type="button"
+                    role="option"
                     onClick={() => handleCitySelect(item)}
                     className="rounded-xl px-3 py-2.5 text-left text-sm font-medium text-slate-700 transition hover:bg-indigo-50 hover:text-indigo-700"
                   >
@@ -172,43 +232,23 @@ function SearchControls({
                 ))}
               </div>
             )}
-          </div>
+          </div>,
+          document.body
         )}
-
-        
-      </div>
-
-      <div className="flex items-center rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm transition focus-within:border-indigo-300 focus-within:shadow-md sm:min-h-[56px]">
-        <Search className="h-5 w-5 text-slate-400" />
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") handleSearch();
-          }}
-          placeholder={placeholder}
-          className="ml-3 w-full bg-transparent text-sm font-medium text-slate-900 outline-none placeholder:text-slate-400 sm:text-[15px]"
-        />
-      </div>
-
-      <button
-        type="button"
-        onClick={handleSearch}
-        className="inline-flex h-[56px] items-center justify-center gap-2 rounded-2xl bg-slate-900 px-6 text-sm font-semibold text-white shadow-lg shadow-slate-900/20 transition hover:bg-indigo-600 hover:shadow-indigo-600/30"
-      >
-        <span>Search</span>
-        <Search className="h-4 w-4" />
-      </button>
-    </div>
+    </>
   );
 }
 
 export default function HeroSection({ city = "", cityLabel }) {
   const router = useRouter();
+
+  const triggerRef = useRef(null);
   const dropdownRef = useRef(null);
 
   const [query, setQuery] = useState("");
-  const [selectedCitySlug, setSelectedCitySlug] = useState(normalizeCitySlug(city));
+  const [selectedCitySlug, setSelectedCitySlug] = useState(
+    normalizeCitySlug(city)
+  );
   const [selectedCityLabel, setSelectedCityLabel] = useState(
     cityLabel || formatCityLabel(city)
   );
@@ -220,6 +260,7 @@ export default function HeroSection({ city = "", cityLabel }) {
     others: [],
   });
   const [loadingCities, setLoadingCities] = useState(true);
+  const [dropdownStyle, setDropdownStyle] = useState(null);
 
   const cityList = useMemo(() => {
     const combined = [...cityGroups.popular, ...cityGroups.others].filter(
@@ -233,6 +274,47 @@ export default function HeroSection({ city = "", cityLabel }) {
       return true;
     });
   }, [cityGroups]);
+
+  const updateDropdownPosition = useCallback(() => {
+    const triggerEl = triggerRef.current;
+    if (!triggerEl || typeof window === "undefined") return;
+
+    const rect = triggerEl.getBoundingClientRect();
+    const gap = 10;
+    const viewportPadding = 12;
+    const maxDropdownHeight = 320;
+
+    const estimatedDropdownHeight =
+      Math.min(maxDropdownHeight, Math.max(180, cityList.length * 44 + 70));
+
+    const spaceBelow = window.innerHeight - rect.bottom - gap - viewportPadding;
+    const spaceAbove = rect.top - gap - viewportPadding;
+
+    const placeAbove =
+      spaceBelow < estimatedDropdownHeight && spaceAbove > spaceBelow;
+
+    const top = placeAbove
+      ? Math.max(viewportPadding, rect.top - gap - estimatedDropdownHeight)
+      : rect.bottom + gap;
+
+    let left = rect.left;
+    const width = Math.max(rect.width, 220);
+
+    if (left + width > window.innerWidth - viewportPadding) {
+      left = window.innerWidth - width - viewportPadding;
+    }
+
+    if (left < viewportPadding) {
+      left = viewportPadding;
+    }
+
+    setDropdownStyle({
+      top,
+      left,
+      width,
+      maxHeight: maxDropdownHeight,
+    });
+  }, [cityList.length]);
 
   useEffect(() => {
     setSelectedCitySlug(normalizeCitySlug(city));
@@ -269,16 +351,52 @@ export default function HeroSection({ city = "", cityLabel }) {
   }, []);
 
   useEffect(() => {
-    const onClickOutside = (e) => {
-      if (!dropdownRef.current) return;
-      if (!dropdownRef.current.contains(e.target)) {
+    const onPointerDown = (e) => {
+      const triggerEl = triggerRef.current;
+      const dropdownEl = dropdownRef.current;
+
+      if (!triggerEl && !dropdownEl) return;
+
+      const target = e.target;
+      const clickedTrigger = triggerEl?.contains(target);
+      const clickedMenu = dropdownEl?.contains(target);
+
+      if (!clickedTrigger && !clickedMenu) {
         setOpen(false);
       }
     };
 
-    document.addEventListener("mousedown", onClickOutside);
-    return () => document.removeEventListener("mousedown", onClickOutside);
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
   }, []);
+
+  useEffect(() => {
+    if (!open) return;
+
+    const frame = requestAnimationFrame(() => {
+      updateDropdownPosition();
+    });
+
+    const handleReposition = () => updateDropdownPosition();
+
+    window.addEventListener("resize", handleReposition);
+    window.addEventListener("scroll", handleReposition, true);
+
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", handleReposition);
+      window.removeEventListener("scroll", handleReposition, true);
+    };
+  }, [open, updateDropdownPosition]);
 
   useEffect(() => {
     if (activeMainTab !== "long_term") return;
@@ -318,7 +436,7 @@ export default function HeroSection({ city = "", cityLabel }) {
         <img
           src="https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=1800&q=80"
           alt=""
-          className="h-full w-full object-cover object-center scale-105"
+          className="h-full w-full scale-105 object-cover object-center"
         />
         <div className="absolute inset-0 bg-gradient-to-b from-slate-950/80 via-slate-900/55 to-slate-950/85" />
         <div className="absolute -left-24 top-12 h-72 w-72 rounded-full bg-indigo-500/20 blur-3xl" />
@@ -327,11 +445,6 @@ export default function HeroSection({ city = "", cityLabel }) {
 
       <div className="relative z-10 mx-auto w-full max-w-7xl">
         <div className="mx-auto max-w-4xl text-center">
-          {/* <div className="mx-auto mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-sky-100 backdrop-blur-md sm:text-xs">
-            <Sparkles className="h-3.5 w-3.5" />
-            Flexible workspace marketplace
-          </div> */}
-
           <h1
             className={`${poppins.className} text-balance text-2xl font-extrabold leading-tight tracking-tight sm:text-3xl lg:text-4xl xl:text-5xl`}
           >
@@ -342,8 +455,8 @@ export default function HeroSection({ city = "", cityLabel }) {
           </h1>
 
           <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-slate-200/90 sm:text-base lg:text-lg">
-            Find the right workspace with a cleaner, faster, and more modern search
-            experience.
+            Find the right workspace with a cleaner, faster, and more modern
+            search experience.
           </p>
         </div>
 
@@ -371,7 +484,9 @@ export default function HeroSection({ city = "", cityLabel }) {
                     <div
                       className={[
                         "flex h-11 w-11 items-center justify-center rounded-2xl transition",
-                        active ? "bg-indigo-500/20 text-indigo-300" : "bg-white/10 text-white",
+                        active
+                          ? "bg-indigo-500/20 text-indigo-300"
+                          : "bg-white/10 text-white",
                       ].join(" ")}
                     >
                       {tab.icon}
@@ -444,9 +559,12 @@ export default function HeroSection({ city = "", cityLabel }) {
                 </div>
 
                 <SearchControls
+                  triggerRef={triggerRef}
                   dropdownRef={dropdownRef}
                   open={open}
                   setOpen={setOpen}
+                  dropdownStyle={dropdownStyle}
+                  placement="bottom"
                   cityList={cityList}
                   selectedCityLabel={selectedCityLabel || "Select City"}
                   handleCitySelect={handleCitySelect}

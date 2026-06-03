@@ -20,6 +20,7 @@ const getItemKey = (item) =>
 
 const ACTIVE_BOOKING_KEY = 'thinksync-active-checkout-booking';
 const CHECKOUT_PREFERENCES_KEY = 'thinksync-checkout-preferences';
+const CHECKOUT_KIND_KEY = 'thinksync-checkout-kind';
 
 const getPricingObject = (item) =>
   item?.pricing || item?.meta?.pricing || item?.meta?.prices || null;
@@ -125,14 +126,18 @@ export default function CheckoutPage() {
         setDurableBookingStatus(booking.status || '');
         setSpecialRequests((current) => current || booking.specialRequests || '');
         if (booking.status === 'confirmed' || booking.payment?.status === 'paid') {
+          const isMembershipCheckout =
+            booking.purchaseIntent === 'PLAN_MEMBERSHIP' ||
+            localStorage.getItem(CHECKOUT_KIND_KEY) === 'plan';
           localStorage.removeItem(ACTIVE_BOOKING_KEY);
           localStorage.removeItem(CHECKOUT_PREFERENCES_KEY);
+          localStorage.removeItem(CHECKOUT_KIND_KEY);
           setActiveBookingId('');
           clearCart?.();
           clearBaseItem?.();
           clearSelectedBooking?.();
           clearSelectedSpace?.();
-          router.replace('/dashboard/bookings');
+          router.replace(isMembershipCheckout ? '/dashboard/plan-reservations' : '/dashboard/bookings');
         }
       })
       .catch((error) => {
@@ -221,6 +226,7 @@ export default function CheckoutPage() {
       null
     );
   }, [baseItem, cart]);
+  const isPlanCheckout = String(mainItem?.source || '').toLowerCase() === 'plan';
 
   const resourceItems = useMemo(() => {
     return cart.filter((c) => {
@@ -245,6 +251,8 @@ export default function CheckoutPage() {
 
     if (typeof mainMetaSpace === 'string' && mainMetaSpace) return mainMetaSpace;
     if (mainMetaSpace?._id) return mainMetaSpace._id;
+
+    if (mainItem?.source === 'plan') return null;
 
     return mainItem?.source === 'resource' ? mainItem?.meta?.space || mainItem?.id : mainItem?.id;
   };
@@ -282,6 +290,7 @@ export default function CheckoutPage() {
         qty: Number(line.units || 0) * qty,
         unit: getUnitPriceFor(item, line.planType),
         detail: line.label || getPlanQuantityLabel(line.planType, line.units),
+        inclusions: Array.isArray(item.meta?.inclusions) ? item.meta.inclusions : [],
       }));
     },
     [chargeLines]
@@ -304,7 +313,8 @@ export default function CheckoutPage() {
     });
 
     const sub = items.reduce((s, it) => s + Number(it.unit || 0) * Number(it.qty || 1), 0);
-    const gst = Math.round(sub * 0.18);
+    const gstPercentage = Number(mainItem?.meta?.gstPercentage ?? 18);
+    const gst = Math.round(sub * (gstPercentage / 100));
     const tot = Math.round(sub + gst);
 
     return {
@@ -332,6 +342,7 @@ export default function CheckoutPage() {
     setDurableBooking(null);
     localStorage.removeItem(ACTIVE_BOOKING_KEY);
     localStorage.removeItem(CHECKOUT_PREFERENCES_KEY);
+    localStorage.removeItem(CHECKOUT_KIND_KEY);
   };
 
   const handleConfirm = async () => {
@@ -361,6 +372,7 @@ export default function CheckoutPage() {
 
     if (
       !activeBookingId &&
+      !isPlanCheckout &&
       bookingWindow.bookingType === 'hourly' &&
       (!selectedBooking?.startTime || !selectedBooking?.endTime)
     ) {
@@ -369,6 +381,11 @@ export default function CheckoutPage() {
     }
 
     const chosenPlanId = resolvePlanId();
+    if (isPlanCheckout && !chosenPlanId) {
+      alert('Plan id not found. Please select the plan again.');
+      return;
+    }
+
     setLoading(true);
 
     const bookingResourceEntries = [];
@@ -412,7 +429,9 @@ export default function CheckoutPage() {
       }
     });
 
-    const payloadSpaceType = isResourceBooking
+    const payloadSpaceType = isPlanCheckout
+      ? 'plan_membership'
+      : isResourceBooking
       ? mainItem?.type ||
       mainItem?.meta?.type ||
       mainItem?.meta?.resourceType ||
@@ -453,9 +472,12 @@ export default function CheckoutPage() {
       specialRequests,
       totalAmount: appliedOffer?.finalAmount || total,
       couponCode: appliedOffer?.code || null,
+      purchaseIntent: isPlanCheckout ? 'PLAN_MEMBERSHIP' : 'BOOKING',
+      membershipPlan: isPlanCheckout,
     };
 
     try {
+      localStorage.setItem(CHECKOUT_KIND_KEY, isPlanCheckout ? 'plan' : 'booking');
       const res = activeBookingId
         ? await retryBookingPayment(activeBookingId)
         : await createBooking(payload);
@@ -496,7 +518,7 @@ export default function CheckoutPage() {
                 throw new Error(verification?.error || 'Payment verification failed');
               }
               handleClear();
-              router.push('/dashboard/bookings');
+              router.push(isPlanCheckout ? '/dashboard/plan-reservations' : '/dashboard/bookings');
             } catch (verificationError) {
               alert(verificationError?.message || 'Payment verification failed');
             }

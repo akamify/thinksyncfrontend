@@ -167,6 +167,23 @@ export default function CheckoutUI({
                                 {it.detail ? <span className="hidden sm:inline">•</span> : null}
                                 {it.detail ? <span>{it.detail}</span> : null}
                               </div>
+                              {Array.isArray(it.inclusions) && it.inclusions.length ? (
+                                <div className="mt-3 flex flex-wrap gap-2">
+                                  {it.inclusions.slice(0, 6).map((item) => (
+                                    <span
+                                      key={item}
+                                      className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-100"
+                                    >
+                                      {item}
+                                    </span>
+                                  ))}
+                                  {it.inclusions.length > 6 ? (
+                                    <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-500">
+                                      +{it.inclusions.length - 6} more
+                                    </span>
+                                  ) : null}
+                                </div>
+                              ) : null}
                             </div>
 
                             <div className="text-left sm:text-right">

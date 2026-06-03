@@ -310,12 +310,24 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
     setPlansModalOpen(false);
   };
 
-  const handlePlanSelected = () => {
+  const handlePlanSelected = (plan, planItem) => {
     if (!space || !ui.booking) return;
 
     setPlansModalOpen(false);
     setSelectedResourceId(null);
-    setBookingTarget(createBookingTarget(space));
+    setAddonSelection(null);
+    if (planItem) {
+      setBaseItem(planItem);
+    }
+    clearSelectedBooking?.();
+    setBookingTarget({
+      id: space._id || null,
+      resourceId: null,
+      mode: 'plan',
+      planId: plan?.id || planItem?.meta?.planId || null,
+      planType: plan?.type || planItem?.type || planItem?.meta?.selectedPlan || null,
+      spaceType: space.spaceType || null,
+    });
 
     if (isDesktop) setDesktopPanel('booking');
 
@@ -932,22 +944,22 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
       )}
 
       {plansModalOpen && canOpenPlans && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 sm:p-6">
+        <div className="fixed inset-0 z-[9999] grid place-items-center overflow-y-auto p-3 sm:p-6">
           <div
-            className="absolute inset-0 bg-slate-950/45 backdrop-blur-sm"
+            className="fixed inset-0 bg-slate-950/60 backdrop-blur-md"
             onClick={closePlansModal}
           />
 
-          <div className="relative z-[71] max-h-[90vh] w-full max-w-5xl overflow-hidden rounded-[32px] border border-white/50 bg-white shadow-[0_24px_80px_rgba(15,23,42,0.22)]">
-            <div className="flex items-start justify-between gap-4 border-b border-orange-100 bg-gradient-to-r from-white via-orange-50 to-white px-5 py-4 sm:px-6">
+          <div className="relative z-[10000] my-auto max-h-[calc(100dvh-32px)] w-full max-w-4xl overflow-hidden rounded-2xl border border-white/60 bg-white shadow-[0_28px_90px_rgba(15,23,42,0.32)]">
+            <div className="flex items-start justify-between gap-4 border-b border-slate-200 bg-white px-4 py-3 sm:px-5">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-orange-600">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-orange-600">
                   Pricing plans
                 </p>
-                <h3 className="mt-1 text-xl font-semibold text-slate-900">
+                <h3 className="mt-1 text-lg font-semibold text-slate-900">
                   Choose a plan before booking
                 </h3>
-                <p className="mt-1 text-sm text-slate-600">
+                <p className="mt-1 text-xs text-slate-500">
                   Select an available pricing plan before continuing with this booking flow.
                 </p>
               </div>
@@ -955,14 +967,14 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
               <button
                 type="button"
                 onClick={closePlansModal}
-                className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-orange-100 bg-white text-slate-600 transition hover:bg-orange-50 hover:text-slate-900"
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
                 aria-label="Close plans"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <div className="max-h-[calc(90vh-108px)] overflow-y-auto px-5 py-5 sm:px-6">
+            <div className="max-h-[calc(100dvh-128px)] overflow-y-auto px-4 py-4 sm:px-5">
               <PricingTable onSelectPlan={handlePlanSelected} />
             </div>
           </div>

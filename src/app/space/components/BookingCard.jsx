@@ -58,6 +58,52 @@ const getItemKey = (item) =>
 
 const formatMoney = (value) => Number(Math.round(Number(value || 0))).toLocaleString('en-IN');
 
+const getPlanValidityWindow = (selection, planType, firstSlot = null, lastSlot = null) => {
+  const selectedDates = Array.isArray(selection?.selectedDates)
+    ? selection.selectedDates
+        .map((date) => new Date(date))
+        .filter((date) => !Number.isNaN(date.getTime()))
+        .sort((a, b) => a.getTime() - b.getTime())
+    : [];
+
+  const startSource =
+    selectedDates[0] ||
+    selection?.startDateTime ||
+    selection?.selectedDate ||
+    firstSlot?.start ||
+    null;
+
+  if (!startSource) return null;
+
+  const start = new Date(startSource);
+  if (Number.isNaN(start.getTime())) return null;
+  start.setHours(0, 0, 0, 0);
+
+  const end = new Date(start);
+  const type = normalizePlan(planType);
+
+  if ((type === 'weekly' || type === 'monthly') && selectedDates.length > 0) {
+    const lastSelectedDate = selectedDates[selectedDates.length - 1];
+    end.setFullYear(lastSelectedDate.getFullYear(), lastSelectedDate.getMonth(), lastSelectedDate.getDate());
+  } else if (type === 'weekly') {
+    end.setDate(end.getDate() + 6);
+  } else if (type === 'monthly') {
+    end.setMonth(end.getMonth() + 1);
+    end.setDate(end.getDate() - 1);
+  }
+
+  end.setHours(23, 59, 59, 999);
+
+  return {
+    start,
+    end,
+    startIso: start.toISOString(),
+    endIso: end.toISOString(),
+    displayStart: start.toLocaleString('en-IN'),
+    displayEnd: end.toLocaleString('en-IN'),
+  };
+};
+
 const getDisplayUnitLabel = (planType) => {
   const key = normalizePlan(planType);
   if (key === 'hourly') return 'hour';
@@ -171,7 +217,7 @@ export default function BookingCard({
     );
   }, [baseItem]);
 
-  const activePrimaryPricing = isResourceBooking ? resourcePricing : spacePricing;
+  const activePrimaryPricing = isResourceBooking || isPlanBooking ? resourcePricing : spacePricing;
 
   const getPlanId = (planType) => getPlanIdForSpace(space, planType);
 
@@ -212,6 +258,15 @@ export default function BookingCard({
   );
 
   const currentPlanKey = useMemo(() => {
+    if (isPlanBooking) {
+      return normalizePlan(
+        baseItem?.meta?.selectedPlan ||
+        baseItem?.meta?.bookingType ||
+        baseItem?.type ||
+        selectedPlan
+      );
+    }
+
     return normalizePlan(
       selection?.bookingType ||
       baseItem?.meta?.selectedPlan ||
@@ -221,17 +276,17 @@ export default function BookingCard({
     );
   }, [
     baseItem?.meta?.selectedPlan,
+    baseItem?.meta?.bookingType,
     baseItem?.meta?.type,
     baseItem?.type,
+    isPlanBooking,
     selectedPlan,
     selection?.bookingType,
   ]);
 
   const headerTitle = useMemo(() => {
     if (isPlanBooking) {
-      return humanizeLabel(
-        selection?.bookingType || baseItem?.name || baseItem?.meta?.name || 'Plan'
-      );
+      return humanizeLabel(baseItem?.name || baseItem?.meta?.planName || 'Membership Plan');
     }
 
     if (isResourceBooking) {
@@ -244,7 +299,6 @@ export default function BookingCard({
     isResourceBooking,
     baseItem,
     propSpaceName,
-    selection?.bookingType,
     space?.spaceType,
   ]);
 
@@ -264,10 +318,10 @@ export default function BookingCard({
   }, [baseItem?.meta?.selectedPlan]);
 
   useEffect(() => {
-    if (selection?.bookingType) {
+    if (!isPlanBooking && selection?.bookingType) {
       setSelectedPlan(normalizePlan(selection.bookingType));
     }
-  }, [selection?.bookingType]);
+  }, [isPlanBooking, selection?.bookingType]);
 
   const primaryUnitPrice = useMemo(() => {
     if (baseItem) {
@@ -336,6 +390,21 @@ export default function BookingCard({
       return [];
     }
 
+    if (isPlanBooking) {
+      const planType = normalizePlan(baseItem?.meta?.selectedPlan || baseItem?.type || selectedPlan);
+      const unitPrice = Number(primaryUnitPrice || baseItem?.unitPrice || 0);
+
+      return [
+        {
+          planType,
+          units: 1,
+          unitPrice,
+          total: unitPrice,
+          label: `${humanizeLabel(planType)} membership`,
+        },
+      ];
+    }
+
     // actual selected booking lines
     if (
       Array.isArray(selection?.chargeLines) &&
@@ -345,7 +414,14 @@ export default function BookingCard({
     }
 
     return [];
-  }, [baseItem, selection?.canBook, selection?.chargeLines]);
+  }, [
+    baseItem,
+    isPlanBooking,
+    primaryUnitPrice,
+    selectedPlan,
+    selection?.canBook,
+    selection?.chargeLines,
+  ]);
   const selectionBreakdown = useMemo(
     () => buildSelectionBreakdown(selectionChargeLines, activePrimaryPricing),
     [activePrimaryPricing, selectionChargeLines]
@@ -493,8 +569,16 @@ export default function BookingCard({
   const buildCartPayload = () => {
     if (!baseItem) return null;
 
-    const bookingType = normalizePlan(selection?.bookingType || selectedPlan);
-    const planId = isResourceBooking ? null : getPlanId(bookingType);
+    const bookingType = normalizePlan(
+      isPlanBooking
+        ? baseItem?.meta?.selectedPlan || baseItem?.meta?.bookingType || baseItem?.type || selectedPlan
+        : selection?.bookingType || selectedPlan
+    );
+    const planId = isPlanBooking
+      ? baseItem?.meta?.planId || baseItem.id
+      : isResourceBooking
+        ? null
+        : getPlanId(bookingType);
 
     const slotSegments = (selection?.selectedSlots || []).map((slot) => ({
       id: slot.id,
@@ -515,6 +599,9 @@ export default function BookingCard({
           }));
 
     const selectedDates = (selection?.selectedDates || []).map((date) => new Date(date).toISOString());
+    const planValidityWindow = isPlanBooking
+      ? getPlanValidityWindow(selection, bookingType, firstSlot, lastSlot)
+      : null;
 
     const bookingSignature = createBookingSignature({
       itemId: baseItem.id,
@@ -539,12 +626,14 @@ export default function BookingCard({
           : selectedDates[0] || null,
         bookingSlot: selection?.selectedTimeRangeLabel || firstSlot?.label || null,
         startDateTime:
+          planValidityWindow?.startIso ||
           selection?.startDateTime ||
           (firstSlot?.start ? new Date(firstSlot.start).toISOString() : null),
         endDateTime:
+          planValidityWindow?.endIso ||
           selection?.endDateTime || (lastSlot?.end ? new Date(lastSlot.end).toISOString() : null),
-        displayStart: selection?.displayStart || null,
-        displayEnd: selection?.displayEnd || null,
+        displayStart: planValidityWindow?.displayStart || selection?.displayStart || null,
+        displayEnd: planValidityWindow?.displayEnd || selection?.displayEnd || null,
         selectedSlots: slotSegments,
         selectedDates,
         bookingSegments,
@@ -556,9 +645,13 @@ export default function BookingCard({
           1,
         selectedSlotCount: Number(selection?.selectedSlotCount || selectedSlots.length || 0),
         planId: planId || null,
+        purchaseIntent: isPlanBooking ? 'PLAN_MEMBERSHIP' : baseItem?.meta?.purchaseIntent || null,
+        membershipPlan: isPlanBooking || Boolean(baseItem?.meta?.membershipPlan),
         selectedPlan: bookingType,
         type: bookingType,
-        selectionSummary: selection?.summaryLabel || getPlanQuantityLabel(bookingType, 1),
+        selectionSummary: isPlanBooking
+          ? `${humanizeLabel(bookingType)} membership validity`
+          : selection?.summaryLabel || getPlanQuantityLabel(bookingType, 1),
       },
     };
   };
@@ -688,7 +781,14 @@ export default function BookingCard({
       return;
     }
 
-    const bookingType = normalizePlan(selection?.bookingType || selectedPlan);
+    const bookingType = normalizePlan(
+      isPlanBooking
+        ? baseItem?.meta?.selectedPlan || baseItem?.meta?.bookingType || baseItem?.type || selectedPlan
+        : selection?.bookingType || selectedPlan
+    );
+    const planValidityWindow = isPlanBooking
+      ? getPlanValidityWindow(selection, bookingType, firstSlot, lastSlot)
+      : null;
 
     setSelectedBooking({
       date: selection?.selectedDate
@@ -709,12 +809,14 @@ export default function BookingCard({
       quantity: 1,
       resourceId: selection?.resourceId || null,
       spaceId: selection?.spaceId || null,
-      startDateTime: selection?.startDateTime || null,
-      endDateTime: selection?.endDateTime || null,
-      displayStart: selection?.displayStart || null,
-      displayEnd: selection?.displayEnd || null,
-      summaryLabel: selection?.summaryLabel || null,
-      chargeLines: selection?.chargeLines || [],
+      startDateTime: planValidityWindow?.startIso || selection?.startDateTime || null,
+      endDateTime: planValidityWindow?.endIso || selection?.endDateTime || null,
+      displayStart: planValidityWindow?.displayStart || selection?.displayStart || null,
+      displayEnd: planValidityWindow?.displayEnd || selection?.displayEnd || null,
+      summaryLabel: isPlanBooking
+        ? `${humanizeLabel(bookingType)} membership validity`
+        : selection?.summaryLabel || null,
+      chargeLines: isPlanBooking ? selectionChargeLines : selection?.chargeLines || [],
       bookingSegments: selection?.bookingSegments || [],
       selectedDateKeys: selection?.selectedDateKeys || [],
       selectedSlots: (selection?.selectedSlots || []).map((slot) => ({
@@ -724,7 +826,17 @@ export default function BookingCard({
         end: slot.end ? new Date(slot.end).toISOString() : null,
       })),
     });
-  }, [clearSelectedBooking, firstSlot, lastSlot, selectedPlan, selection, setSelectedBooking]);
+  }, [
+    baseItem,
+    clearSelectedBooking,
+    firstSlot,
+    isPlanBooking,
+    lastSlot,
+    selectedPlan,
+    selection,
+    selectionChargeLines,
+    setSelectedBooking,
+  ]);
 
   const bookingDateLabel = selection?.selectedDate
     ? new Intl.DateTimeFormat('en-IN', {
