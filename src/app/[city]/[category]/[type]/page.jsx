@@ -2,7 +2,7 @@
 
 import React, { use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { MapPinned, MessageSquareMore, Search, Sparkles } from 'lucide-react';
 import Header from '@/components/common/Header';
 import CompareTray from '@/app/components/CompareTray';
@@ -112,8 +112,10 @@ function ListingSkeleton() {
 
 export default function ListingPage({ params }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const resolvedParams = use(params);
   const { city, category, type } = resolvedParams || {};
+  const routeQuery = searchParams.get('q') || '';
 
   const routeSpaceType = getSpaceTypeFromSlug(type);
   const routeListingMode = getListingModeFromCategory(category);
@@ -124,10 +126,10 @@ export default function ListingPage({ params }) {
       spaceType: routeSpaceType,
       listingMode: routeListingMode,
       featuredOnly: false,
-      search: '',
+      search: routeQuery,
       sort: 'popularity',
     }),
-    [city, routeSpaceType, routeListingMode]
+    [city, routeSpaceType, routeListingMode, routeQuery]
   );
 
   const [filters, setFilters] = useState(defaults);

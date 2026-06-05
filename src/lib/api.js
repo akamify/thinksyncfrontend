@@ -294,6 +294,26 @@ export const getGoogleConnectionStatus = async () => {
   }
 };
 
+export const getOutlookAuthUrl = async () => {
+  const res = await api.get('/auth/outlook');
+  return res.data;
+};
+
+export const getOutlookConnectionStatus = async () => {
+  try {
+    const res = await api.get('/auth/outlook/status');
+    return res.data;
+  } catch (err) {
+    console.error('getOutlookConnectionStatus error:', err);
+    return { success: false, connected: false };
+  }
+};
+
+export const syncOutlookCalendar = async () => {
+  const res = await api.post('/calendar/outlook/sync');
+  return res.data;
+};
+
 export const getConnectedUsersStats = async () => {
   try {
     const res = await api.get('/auth/admin/google/stats');
@@ -446,6 +466,11 @@ export const regenerateMyBookingAccess = async (bookingId) => {
 
 export const disconnectGoogleCalendar = async () => {
   const res = await api.delete('/auth/google');
+  return res.data;
+};
+
+export const disconnectOutlookCalendar = async () => {
+  const res = await api.delete('/calendar/outlook/disconnect');
   return res.data;
 };
 

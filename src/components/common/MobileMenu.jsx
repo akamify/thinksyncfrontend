@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import Icon from "@/components/ui/AppIcon";
 import { useAuth } from "@/context/AuthContext";
 
-const MobileMenu = ({ isOpen, onClose, navigationItems, currentPath }) => {
+const MobileMenu = ({ isOpen, onClose, navigationItems, currentPath, solutionGroups }) => {
   const router = useRouter();
 
   useEffect(() => {
@@ -24,11 +24,13 @@ const MobileMenu = ({ isOpen, onClose, navigationItems, currentPath }) => {
   // CTA in footer only; quick actions in body should NOT duplicate CTA
   const getCtaConfig = () => {
     if (loading) return { text: "Loading...", href: "#" };
-    if (!isLoggedIn) return { text: "Sign Up", href: "/signup" };
+    if (!isLoggedIn) return { text: "List Your Space", href: "/list-space" };
     if (hasWorkspaceEntry) return { text: "Workspace", href: workspaceHome };
     return { text: "Bookings", href: "/dashboard/bookings" };
   };
   const cta = getCtaConfig();
+
+  const publicSolutions = Boolean(solutionGroups);
 
   const handleLogout = () => {
     logout?.();
@@ -66,6 +68,48 @@ const MobileMenu = ({ isOpen, onClose, navigationItems, currentPath }) => {
                 {item.label}
               </Link>
             ))}
+
+            {publicSolutions ? (
+              <div className="h-px bg-gray-100 dark:bg-white/5 my-4 mx-4" />
+            ) : null}
+
+            {publicSolutions ? (
+              <div className="px-4">
+                <div className="mb-3 px-1 text-[11px] font-black uppercase tracking-[0.18em] text-slate-400">
+                  All Solutions
+                </div>
+
+                <div className="grid gap-2">
+                  {[...(solutionGroups.onDemand || []), ...(solutionGroups.longTerm || [])].map((item) => (
+                    <Link
+                      key={item.label}
+                      href={item.href}
+                      onClick={onClose}
+                      className="flex items-center gap-3 rounded-2xl bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-primary/5 hover:text-primary"
+                    >
+                      <Icon name={item.icon} size={19} />
+                      {item.label}
+                    </Link>
+                  ))}
+                </div>
+
+                <div className="mt-3 grid gap-2">
+                  {(solutionGroups.services || []).map((item) => (
+                    <Link
+                      key={item.title}
+                      href={item.href}
+                      onClick={onClose}
+                      className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-800"
+                    >
+                      {item.title}
+                      <span className="mt-1 block text-xs font-medium leading-5 text-slate-500">
+                        {item.description}
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            ) : null}
 
             <div className="h-px bg-gray-100 dark:bg-white/5 my-4 mx-4" />
 

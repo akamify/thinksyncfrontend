@@ -26,7 +26,18 @@ import {
   Unplug,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { getMyBookings, cancelMyBooking, getUserProfile, getGoogleAuthUrl, getGoogleConnectionStatus, disconnectGoogleCalendar } from "../../lib/api";
+import {
+  getMyBookings,
+  cancelMyBooking,
+  getUserProfile,
+  getGoogleAuthUrl,
+  getGoogleConnectionStatus,
+  disconnectGoogleCalendar,
+  getOutlookAuthUrl,
+  getOutlookConnectionStatus,
+  disconnectOutlookCalendar,
+  syncOutlookCalendar,
+} from "../../lib/api";
 import { useAuth } from "../../context/AuthContext";
 
 const savedSpaces = [
@@ -291,7 +302,13 @@ function ProfileSummaryCard({
   profile,
   googleConnected = false,
   googleDisconnecting = false,
+  outlookConnected = false,
+  outlookDisconnecting = false,
+  outlookSyncing = false,
   onDisconnectGoogle,
+  onConnectOutlook,
+  onDisconnectOutlook,
+  onSyncOutlook,
 }) {
   const name = getDisplayName(profile);
   const contact = getContactLabel(profile);
@@ -377,7 +394,7 @@ function ProfileSummaryCard({
               ) : (
                 <Unplug className="h-4 w-4" />
               )}
-              {googleDisconnecting ? "Unlinking..." : "Unlink"}
+              {googleDisconnecting ? "Disconnecting..." : "Disconnect Calendar"}
             </button>
           </div>
         ) : (
@@ -397,8 +414,50 @@ function ProfileSummaryCard({
             }}
             className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white hover:bg-indigo-700"
           >
-            <span className="text-lg">📅</span>
+            <CalendarDays className="h-4 w-4" />
             Connect Google Calendar
+          </button>
+        )}
+      </div>
+
+      <div className="mt-3">
+        {outlookConnected ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center gap-2 rounded-xl bg-sky-50 px-4 py-2 text-sm font-bold text-sky-700 ring-1 ring-sky-200">
+              <CircleCheckBig className="h-4 w-4" />
+              Outlook Calendar Connected
+            </div>
+            <button
+              type="button"
+              onClick={onSyncOutlook}
+              disabled={outlookSyncing || outlookDisconnecting}
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <RefreshCcw className={`h-4 w-4 ${outlookSyncing ? "animate-spin" : ""}`} />
+              {outlookSyncing ? "Syncing..." : "Sync"}
+            </button>
+            <button
+              type="button"
+              onClick={onDisconnectOutlook}
+              disabled={outlookDisconnecting}
+              className="inline-flex items-center gap-2 rounded-xl border border-rose-200 bg-white px-4 py-2 text-sm font-bold text-rose-600 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {outlookDisconnecting ? (
+                <RefreshCcw className="h-4 w-4 animate-spin" />
+              ) : (
+                <Unplug className="h-4 w-4" />
+              )}
+              {outlookDisconnecting ? "Disconnecting..." : "Disconnect Calendar"}
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={onConnectOutlook}
+            className="inline-flex items-center gap-2 rounded-xl bg-sky-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-sky-700"
+          >
+            <CalendarDays className="h-4 w-4" />
+            Connect Outlook Calendar
           </button>
         )}
       </div>
@@ -645,6 +704,9 @@ export default function DashboardPage() {
   const [search, setSearch] = useState("");
   const [googleConnected, setGoogleConnected] = useState(false);
   const [googleDisconnecting, setGoogleDisconnecting] = useState(false);
+  const [outlookConnected, setOutlookConnected] = useState(false);
+  const [outlookDisconnecting, setOutlookDisconnecting] = useState(false);
+  const [outlookSyncing, setOutlookSyncing] = useState(false);
 
   const fetchGoogleStatus = async () => {
     try {
@@ -656,8 +718,32 @@ export default function DashboardPage() {
     }
   };
 
+  const fetchOutlookStatus = async () => {
+    try {
+      const res = await getOutlookConnectionStatus();
+      setOutlookConnected(res?.connected || false);
+    } catch (error) {
+      console.error("Fetch Outlook status failed:", error);
+      setOutlookConnected(false);
+    }
+  };
+
+  const handleConnectOutlook = async () => {
+    try {
+      const resp = await getOutlookAuthUrl();
+      if (resp?.url) {
+        window.location.href = resp.url;
+      } else {
+        alert("Failed to get Outlook auth url");
+      }
+    } catch (err) {
+      console.error("Outlook connect failed", err);
+      alert("Failed to start Outlook connect");
+    }
+  };
+
   const handleDisconnectGoogle = async () => {
-    if (!window.confirm("Unlink Google Calendar? Future booking updates will stop syncing.")) {
+    if (!window.confirm("Disconnect Google Calendar? Future booking updates will stop syncing.")) {
       return;
     }
 
@@ -670,6 +756,36 @@ export default function DashboardPage() {
       alert(error?.response?.data?.error || error?.message || "Failed to unlink Google Calendar");
     } finally {
       setGoogleDisconnecting(false);
+    }
+  };
+
+  const handleDisconnectOutlook = async () => {
+    if (!window.confirm("Disconnect Outlook Calendar? Future booking updates will stop syncing.")) {
+      return;
+    }
+
+    try {
+      setOutlookDisconnecting(true);
+      await disconnectOutlookCalendar();
+      setOutlookConnected(false);
+    } catch (error) {
+      console.error("Outlook Calendar disconnect failed:", error);
+      alert(error?.response?.data?.error || error?.message || "Failed to disconnect Outlook Calendar");
+    } finally {
+      setOutlookDisconnecting(false);
+    }
+  };
+
+  const handleSyncOutlook = async () => {
+    try {
+      setOutlookSyncing(true);
+      await syncOutlookCalendar();
+      await fetchOutlookStatus();
+    } catch (error) {
+      console.error("Outlook Calendar sync failed:", error);
+      alert(error?.response?.data?.error || error?.message || "Failed to sync Outlook Calendar");
+    } finally {
+      setOutlookSyncing(false);
     }
   };
 
@@ -700,20 +816,30 @@ export default function DashboardPage() {
   };
 
   const fetchAll = async () => {
-    await Promise.all([fetchBookings(), fetchProfile(), fetchGoogleStatus()]);
+    await Promise.all([
+      fetchBookings(),
+      fetchProfile(),
+      fetchGoogleStatus(),
+      fetchOutlookStatus(),
+    ]);
   };
 
   useEffect(() => {
     fetchAll();
 
-    // Handle OAuth callback - if google_connected=1 in URL, refresh status
+    // Handle OAuth callbacks and refresh connection status.
     const url = new URL(window.location);
-    if (url.searchParams.get("google_connected") === "1") {
-      // Clean up URL without reloading
+    if (
+      url.searchParams.get("google_connected") === "1" ||
+      url.searchParams.get("outlook_connected") === "1"
+    ) {
       url.searchParams.delete("google_connected");
+      url.searchParams.delete("outlook_connected");
       window.history.replaceState({}, "", url.toString());
-      // Refresh Google status
-      setTimeout(() => fetchGoogleStatus(), 500);
+      setTimeout(() => {
+        fetchGoogleStatus();
+        fetchOutlookStatus();
+      }, 500);
     }
   }, []);
 
@@ -900,7 +1026,13 @@ export default function DashboardPage() {
           profile={profile}
           googleConnected={googleConnected}
           googleDisconnecting={googleDisconnecting}
+          outlookConnected={outlookConnected}
+          outlookDisconnecting={outlookDisconnecting}
+          outlookSyncing={outlookSyncing}
           onDisconnectGoogle={handleDisconnectGoogle}
+          onConnectOutlook={handleConnectOutlook}
+          onDisconnectOutlook={handleDisconnectOutlook}
+          onSyncOutlook={handleSyncOutlook}
         />
 
         <div className="rounded-[2rem] border border-slate-200/60 bg-white p-6 shadow-sm">

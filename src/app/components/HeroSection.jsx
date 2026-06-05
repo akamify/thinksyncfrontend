@@ -66,6 +66,8 @@ const TAB_HELPER_TEXT = {
   virtual: "Business address, GST support, and mail handling.",
 };
 
+const MARKETPLACE_SEARCH_PREF_KEY = "marketplaceSearchPreference";
+
 function formatCityLabel(city = "") {
   if (!city) return "";
   return city
@@ -405,6 +407,23 @@ export default function HeroSection({ city = "", cityLabel }) {
     if (!allowed.includes(activeSubTab)) {
       setActiveSubTab(SUB_TABS[activeMainTab][0].key);
     }
+  }, [activeMainTab, activeSubTab]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const preference = {
+      mainTab: activeMainTab,
+      subTab: activeSubTab,
+    };
+
+    window.localStorage.setItem(
+      MARKETPLACE_SEARCH_PREF_KEY,
+      JSON.stringify(preference)
+    );
+    window.dispatchEvent(
+      new CustomEvent("marketplace-search-preference", { detail: preference })
+    );
   }, [activeMainTab, activeSubTab]);
 
   const handleCitySelect = (item) => {

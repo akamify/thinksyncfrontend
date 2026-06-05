@@ -5,6 +5,7 @@ import PartnersCarousel from "../components/PartnersCarousel";
 import Testimonials from "../components/Testimonials";
 import BlogPreview from "../components/BlogPreview";
 import Footer from "../components/Footer";
+import MarketplaceServiceShowcase from "../components/MarketplaceServiceShowcase"
 import { formatCityLabel, getBackendCityBySlug } from "@/lib/serverCities";
 
 import RentLongTerm from "../components/RentLongTerm";
@@ -38,6 +39,9 @@ export default async function CityPage({ params }) {
         <HeroSection city={cityRecord?.slug || city} cityLabel={cityRecord?.name} />
         <RentLongTerm city={cityRecord?.slug || city} cityLabel={cityRecord?.name} />
         <RentShortTerm city={cityRecord?.slug || city} cityLabel={cityRecord?.name} />
+
+        <MarketplaceServiceShowcase city={cityRecord?.slug || city} cityLabel={cityRecord?.name} />
+
         <LandingMarketplaceSections city={cityRecord?.slug || city} cityLabel={cityRecord?.name} />
         <WhyChoose />
         <OffersBanner />

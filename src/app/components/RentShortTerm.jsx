@@ -29,7 +29,7 @@ function buildRoute(citySlug, type) {
   const routes = {
     dayPass: `/${base}/flexi/coworking-space-in-${base}`,
     meetingRoom: `/${base}/flexi/coworking-space-in-${base}`,
-    customPlan: `/${base}/flexi/coworking-space-in-${base}`,
+    customPlan: "/custom-plan",
     eventSpace: `/${base}/event-space/event-space-in-${base}`,
   };
 
