@@ -2,20 +2,25 @@
 
 import React, { use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { MapPinned, MessageSquareMore, Search, Sparkles } from 'lucide-react';
+import Link from 'next/link';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { ChevronLeft, ChevronRight, MessageSquareMore, Search, Sparkles } from 'lucide-react';
 import Header from '@/components/common/Header';
 import CompareTray from '@/app/components/CompareTray';
+import Footer from '@/app/components/Footer';
 import ListingLeadPanel from '@/app/components/ListingLeadPanel';
 import ListingOffersStrip from '@/app/components/ListingOffersStrip';
+import MarketplaceFaq from '@/app/components/MarketplaceFaq';
 import RealDiscoveryMap from '@/app/components/ShortTermDiscoveryMap';
+import RentLongTerm from '@/app/components/RentLongTerm';
+import RentShortTerm from '@/app/components/RentShortTerm';
 import SpaceCard from '@/app/components/SpaceCard';
 import SpacesFilters from '@/app/components/SpacesFilters';
 import ShortlistToast from '@/app/components/ShortlistToast';
 import Enquiry from '@/app/space/components/Enquiry';
 import {
   addSavedSpace,
-  fetchSpaces,
+  fetchSpacesPage,
   getAccessToken,
   getCities,
   getMySavedSpaces,
@@ -32,6 +37,8 @@ import {
   slugifyText,
   sortWorkspaceResults,
 } from '@/utils/workspaceExperience';
+
+const LISTINGS_PER_PAGE = 8;
 
 function formatCityName(city = '') {
   return city
@@ -110,12 +117,108 @@ function ListingSkeleton() {
   );
 }
 
+function getVisiblePages(currentPage, totalPages) {
+  return Array.from(
+    new Set([1, currentPage - 1, currentPage, currentPage + 1, totalPages]),
+  )
+    .filter((page) => page >= 1 && page <= totalPages)
+    .sort((a, b) => a - b);
+}
+
+function ListingPagination({
+  currentPage,
+  totalPages,
+  totalResults,
+  pageSize,
+  buildHref,
+}) {
+  const visiblePages = getVisiblePages(currentPage, totalPages);
+  const start = totalResults ? (currentPage - 1) * pageSize + 1 : 0;
+  const end = Math.min(currentPage * pageSize, totalResults);
+
+  return (
+    <nav
+      aria-label="Workspace listing pagination"
+      className="rounded-2xl border border-slate-200 bg-white px-4 py-4 shadow-sm"
+    >
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm font-medium text-slate-500">
+          Showing <span className="font-semibold text-slate-900">{start}-{end}</span> of{' '}
+          <span className="font-semibold text-slate-900">{totalResults}</span> workspaces
+        </p>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {currentPage > 1 ? (
+            <Link
+              href={buildHref(currentPage - 1)}
+              scroll
+              className="inline-flex h-10 items-center gap-1 rounded-xl border border-slate-200 px-3 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"
+            >
+              <ChevronLeft className="h-4 w-4" />
+              Previous
+            </Link>
+          ) : (
+            <span className="inline-flex h-10 cursor-not-allowed items-center gap-1 rounded-xl border border-slate-100 px-3 text-sm font-semibold text-slate-300">
+              <ChevronLeft className="h-4 w-4" />
+              Previous
+            </span>
+          )}
+
+          {visiblePages.map((page, index) => {
+            const previousPage = visiblePages[index - 1];
+            const showGap = previousPage && page - previousPage > 1;
+
+            return (
+              <React.Fragment key={page}>
+                {showGap ? <span className="px-1 text-slate-400">...</span> : null}
+                <Link
+                  href={buildHref(page)}
+                  scroll
+                  aria-current={page === currentPage ? 'page' : undefined}
+                  className={[
+                    'grid h-10 min-w-10 place-items-center rounded-xl px-3 text-sm font-semibold transition',
+                    page === currentPage
+                      ? 'bg-slate-950 text-white'
+                      : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50',
+                  ].join(' ')}
+                >
+                  {page}
+                </Link>
+              </React.Fragment>
+            );
+          })}
+
+          {currentPage < totalPages ? (
+            <Link
+              href={buildHref(currentPage + 1)}
+              scroll
+              className="inline-flex h-10 items-center gap-1 rounded-xl border border-slate-200 px-3 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"
+            >
+              Next
+              <ChevronRight className="h-4 w-4" />
+            </Link>
+          ) : (
+            <span className="inline-flex h-10 cursor-not-allowed items-center gap-1 rounded-xl border border-slate-100 px-3 text-sm font-semibold text-slate-300">
+              Next
+              <ChevronRight className="h-4 w-4" />
+            </span>
+          )}
+        </div>
+      </div>
+    </nav>
+  );
+}
+
 export default function ListingPage({ params }) {
   const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const resolvedParams = use(params);
   const { city, category, type } = resolvedParams || {};
   const routeQuery = searchParams.get('q') || '';
+  const parsedPage = Number.parseInt(searchParams.get('page') || '1', 10);
+  const currentPage = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+  const searchParamsString = searchParams.toString();
 
   const routeSpaceType = getSpaceTypeFromSlug(type);
   const routeListingMode = getListingModeFromCategory(category);
@@ -151,6 +254,26 @@ export default function ListingPage({ params }) {
   const addCompareItem = useSpaceStore((state) => state.addCompareItem);
   const removeCompareItem = useSpaceStore((state) => state.removeCompareItem);
   const clearCompareItems = useSpaceStore((state) => state.clearCompareItems);
+
+  const buildPageHref = useCallback(
+    (page) => {
+      const nextSearchParams = new URLSearchParams(searchParamsString);
+      nextSearchParams.set('page', String(Math.max(1, page)));
+      const query = nextSearchParams.toString();
+      return query ? `${pathname}?${query}` : pathname;
+    },
+    [pathname, searchParamsString],
+  );
+
+  const handleFiltersChange = useCallback(
+    (nextFilters) => {
+      setFilters(nextFilters);
+      if (currentPage !== 1) {
+        router.replace(buildPageHref(1), { scroll: false });
+      }
+    },
+    [buildPageHref, currentPage, router],
+  );
 
   useEffect(() => setFilters(defaults), [defaults]);
 
@@ -202,17 +325,20 @@ export default function ListingPage({ params }) {
       featuredOnly: filters.featuredOnly,
       sort: filters.sort,
       search: filters.search,
+      page: currentPage,
+      limit: LISTINGS_PER_PAGE,
     }),
-    [filters]
+    [currentPage, filters]
   );
 
   const {
     data: listingData,
     isLoading,
     isError,
+    isFetching,
   } = useQuery({
     queryKey: ['spaces', backendFilters],
-    queryFn: fetchSpaces,
+    queryFn: fetchSpacesPage,
     placeholderData: keepPreviousData,
   });
 
@@ -231,12 +357,21 @@ export default function ListingPage({ params }) {
   });
 
   const displaySpaces = useMemo(() => {
-    const spaces = Array.isArray(listingData) ? listingData : [];
+    const spaces = Array.isArray(listingData?.spaces) ? listingData.spaces : [];
     return sortWorkspaceResults(
       spaces.filter((space) => matchesWorkspaceFilters(space, filters)),
       filters.sort
     );
   }, [listingData, filters]);
+
+  const paginationMeta = listingData?.meta || {};
+  const totalResults = Math.max(0, Number(paginationMeta.total || 0));
+  const totalPages = Math.max(1, Number(paginationMeta.pages || 1));
+
+  useEffect(() => {
+    if (isLoading || isError || currentPage <= totalPages) return;
+    router.replace(buildPageHref(totalPages), { scroll: false });
+  }, [buildPageHref, currentPage, isError, isLoading, router, totalPages]);
 
   const activeSpace =
     displaySpaces.find((s) => s.slug === activeSlug) ||
@@ -246,6 +381,16 @@ export default function ListingPage({ params }) {
 
   const isShortTermLayout = filters.listingMode === 'short-term';
   const showRightPanel = !isShortTermLayout || mapEnabled;
+  const marketplaceCity = filters.city === 'all' ? city : filters.city;
+  const marketplaceCityLabel =
+    cityOptions.find((option) => option.value === marketplaceCity)?.label ||
+    formatCityName(marketplaceCity);
+  const marketplaceSpaceType =
+    filters.spaceType === 'all' ? routeSpaceType : filters.spaceType;
+  const showShortTermMarketplace = filters.listingMode === 'short-term';
+  const showLongTermMarketplace =
+    filters.listingMode === 'long-term' ||
+    ['private_office', 'managed_office'].includes(marketplaceSpaceType);
 
   const savedByListingId = useMemo(() => {
     const map = new Map();
@@ -376,9 +521,9 @@ export default function ListingPage({ params }) {
         <div className="fixed inset-x-0 top-0 z-[110] border-b border-slate-100 bg-white/90 backdrop-blur-2xl shadow-lg">
           <SpacesFilters
             value={filters}
-            onChange={setFilters}
+            onChange={handleFiltersChange}
             defaults={defaults}
-            resultCount={displaySpaces.length}
+            resultCount={totalResults}
             cities={cityOptions}
           />
         </div>
@@ -389,9 +534,9 @@ export default function ListingPage({ params }) {
         <div ref={filterTriggerRef} className="mb-8">
           <SpacesFilters
             value={filters}
-            onChange={setFilters}
+            onChange={handleFiltersChange}
             defaults={defaults}
-            resultCount={displaySpaces.length}
+            resultCount={totalResults}
             cities={cityOptions}
           />
         </div>
@@ -404,9 +549,12 @@ export default function ListingPage({ params }) {
       
 
         {/* Main content grid */}
-        <div className="grid gap-8 xl:grid-cols-[1fr_400px]">
+        <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_400px]">
           {/* Listings section - fully responsive */}
-          <section className="min-w-0 space-y-6">
+          <section
+            className={`min-w-0 self-start space-y-6 transition-opacity ${isFetching && !isLoading ? 'opacity-70' : 'opacity-100'}`}
+            aria-busy={isFetching}
+          >
             {isLoading ? (
               <ListingSkeleton />
             ) : isError ? (
@@ -443,47 +591,65 @@ export default function ListingPage({ params }) {
                 />
               ))
             )}
+
+            {!isLoading && !isError && totalResults > 0 ? (
+              <ListingPagination
+                currentPage={Math.min(currentPage, totalPages)}
+                totalPages={totalPages}
+                totalResults={totalResults}
+                pageSize={Number(paginationMeta.limit || LISTINGS_PER_PAGE)}
+                buildHref={buildPageHref}
+              />
+            ) : null}
           </section>
 
           {/* Sidebar - modern & sticky */}
           {showRightPanel && (
-            <aside className="hidden xl:block">
-              <div
-                className=" 
-                sticky top-[88px] 
-                rounded-3xl border 
-                border-slate-100
-                bg-white shadow-xl
-                transition-all duration-200"
-                style={{
-                  maxHeight: 'calc(100vh - 96px)',
-                }}
-              >
-                {isShortTermLayout ? (
-                  <RealDiscoveryMap
-                    spaces={displaySpaces}
-                    hoveredSlug={hoveredSlug}
-                    activeSlug={activeSlug}
-                    onSelectSpace={(space) => setActiveSlug(space?.slug || null)}
-                  />
-                ) : (
-                  <ListingLeadPanel
-                    space={activeSpace}
-                    staticMode={!activeSpace}
-                    city={filters.city === 'all' ? city : filters.city}
-                    product={filters.spaceType === 'all' ? routeSpaceType : filters.spaceType}
-                    spaceType={filters.spaceType === 'all' ? routeSpaceType : filters.spaceType}
-                    pageType="listing"
-                    onConsultantResolved={handleConsultantResolved}
-                    onPrimaryAction={() => openEnquiryFor(null)}
-                    onSecondaryAction={() => openEnquiryFor(null)}
-                  />
-                )}
-              </div>
+            <aside
+              className="relative hidden self-start xl:sticky xl:top-[132px] xl:block"
+            >
+              {isShortTermLayout ? (
+                <RealDiscoveryMap
+                  spaces={displaySpaces}
+                  hoveredSlug={hoveredSlug}
+                  activeSlug={activeSlug}
+                  onSelectSpace={(space) => setActiveSlug(space?.slug || null)}
+                />
+              ) : (
+                <ListingLeadPanel
+                  space={activeSpace}
+                  staticMode={!activeSpace}
+                  city={filters.city === 'all' ? city : filters.city}
+                  product={filters.spaceType === 'all' ? routeSpaceType : filters.spaceType}
+                  spaceType={filters.spaceType === 'all' ? routeSpaceType : filters.spaceType}
+                  pageType="listing"
+                  onConsultantResolved={handleConsultantResolved}
+                  onPrimaryAction={() => openEnquiryFor(null)}
+                  onSecondaryAction={() => openEnquiryFor(null)}
+                />
+              )}
             </aside>
           )}
         </div>
       </main>
+
+      <div className="w-full">
+        {showLongTermMarketplace ? (
+          <RentLongTerm city={marketplaceCity} cityLabel={marketplaceCityLabel} />
+        ) : null}
+
+        {showShortTermMarketplace ? (
+          <RentShortTerm city={marketplaceCity} cityLabel={marketplaceCityLabel} />
+        ) : null}
+
+        <MarketplaceFaq
+          cityLabel={marketplaceCityLabel}
+          spaceType={marketplaceSpaceType}
+          listingMode={filters.listingMode}
+        />
+      </div>
+
+      <Footer />
 
       {/* Mobile enquiry bar */}
       <MobileEnquiryBar onClick={() => openEnquiryFor(activeSpace)} label="Enquire now" />

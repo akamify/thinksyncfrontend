@@ -39,7 +39,7 @@ export default async function CityPage({ params }) {
         <HeroSection city={cityRecord?.slug || city} cityLabel={cityRecord?.name} />
         <RentLongTerm city={cityRecord?.slug || city} cityLabel={cityRecord?.name} />
         <RentShortTerm city={cityRecord?.slug || city} cityLabel={cityRecord?.name} />
-
+       
         <MarketplaceServiceShowcase city={cityRecord?.slug || city} cityLabel={cityRecord?.name} />
 
         <LandingMarketplaceSections city={cityRecord?.slug || city} cityLabel={cityRecord?.name} />

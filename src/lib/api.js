@@ -1,10 +1,7 @@
 import api from './centralapi';
 import { clearAuthStorage } from './auth';
 
-/* listing */
-export const fetchSpaces = async ({ queryKey }) => {
-  const [, filters] = queryKey;
-
+function buildSpaceParams(filters = {}) {
   const params = {};
 
   // =========================
@@ -44,19 +41,58 @@ export const fetchSpaces = async ({ queryKey }) => {
     params.search = filters.search;
   }
 
+  if (filters?.page) {
+    params.page = filters.page;
+  }
+
+  if (filters?.limit) {
+    params.limit = filters.limit;
+  }
+
+  return params;
+}
+
+async function requestSpaces(filters = {}) {
   try {
     const { data } = await api.get('/spaces', {
-      params,
+      params: buildSpaceParams(filters),
     });
 
-    console.log('SPACES API RESPONSE', data);
-
-    return data?.data || [];
+    return data || {};
   } catch (error) {
     console.error('[fetchSpaces]', error);
 
     throw error?.response?.data || error;
   }
+}
+
+/* listing */
+export const fetchSpaces = async ({ queryKey }) => {
+  const [, filters] = queryKey;
+  const payload = await requestSpaces(filters);
+  return Array.isArray(payload?.data) ? payload.data : [];
+};
+
+export const fetchSpacesPage = async ({ queryKey }) => {
+  const [, filters] = queryKey;
+  const payload = await requestSpaces(filters);
+  const spaces = Array.isArray(payload?.data) ? payload.data : [];
+  const requestedPage = Math.max(1, Number(filters?.page || 1));
+  const requestedLimit = Math.max(1, Number(filters?.limit || 8));
+  const meta = payload?.meta || {};
+
+  return {
+    spaces,
+    meta: {
+      total: Math.max(0, Number(meta.total ?? spaces.length)),
+      page: Math.max(1, Number(meta.page ?? requestedPage)),
+      limit: Math.max(1, Number(meta.limit ?? requestedLimit)),
+      pages: Math.max(
+        1,
+        Number(meta.pages ?? Math.ceil(Number(meta.total ?? spaces.length) / requestedLimit)),
+      ),
+    },
+  };
 };
 
 /* detail */

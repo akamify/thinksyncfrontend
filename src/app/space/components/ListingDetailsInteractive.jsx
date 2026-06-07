@@ -771,11 +771,11 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
       ].join(' ')}
     >
       {isLeadLayout ? (
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
           <div className="min-w-0">{leftContent}</div>
 
           <div className="hidden lg:block">
-            <div className="fixed top-24">
+            <div className="fixed top-24 w-[380px]">
               <ListingLeadPanel
                 space={space}
                 pageType="listing_details"

@@ -54,7 +54,7 @@ function getOptionDescription(option) {
 function getQuotedPrice(option) {
   const amount = option?.pricing?.amount || 0;
   const currency = option?.pricing?.currency || "INR";
-  return formatCurrency(amount, currency);
+  return amount > 0 ? formatCurrency(amount, currency) : "Price on request";
 }
 
 function getPriceUnit(option) {

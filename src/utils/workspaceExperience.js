@@ -296,7 +296,55 @@ export function getVirtualOfficeStartingPrice(space = {}) {
 }
 
 export function getSeatingOptions(space = {}) {
-  const options = Array.isArray(space?.seatingOptions) ? space.seatingOptions : [];
+  const directOptions = [
+    space?.seatingOptions,
+    space?.seatOptions,
+    space?.seating,
+  ].find((value) => Array.isArray(value) && value.length);
+  const options = Array.isArray(directOptions) ? directOptions : [];
+
+  if (!options.length) {
+    const featured = space?.pricingSummary?.featuredSeat || null;
+    const summaryTypes =
+      Array.isArray(space?.pricingSummary?.seatTypes) &&
+      space.pricingSummary.seatTypes.length
+        ? space.pricingSummary.seatTypes
+        : featured
+          ? [{ type: featured?.type, label: featured?.label || featured?.title }]
+          : [];
+
+    return summaryTypes
+      .map((item, index) => {
+        const isFeatured =
+          featured &&
+          normalizeText(featured?.type || featured?.label) ===
+            normalizeText(item?.type || item?.label);
+
+        return {
+          _id: item?._id || `summary-seat-${item?.type || index}`,
+          title: item?.label || humanizeLabel(item?.type),
+          type: item?.type,
+          shortDescription: isFeatured ? featured?.shortDescription || '' : '',
+          pricing: {
+            amount: isFeatured
+              ? Number(featured?.amount || space?.pricingSummary?.startingFrom || 0)
+              : 0,
+            unit: featured?.unit || space?.pricingSummary?.unit || 'per_desk',
+            billingCycle: 'monthly',
+            currency: featured?.currency || space?.pricingSummary?.currency || 'INR',
+            isNegotiable: true,
+          },
+          availability: {
+            status: isFeatured ? featured?.availability || 'available' : 'price on request',
+          },
+          furnishing: isFeatured ? featured?.furnishing || '' : '',
+          images: isFeatured && featured?.image ? [{ url: featured.image }] : [],
+          displayOrder: index,
+          isActive: true,
+        };
+      })
+      .sort((a, b) => Number(b?.pricing?.amount || 0) - Number(a?.pricing?.amount || 0));
+  }
 
   return options
     .filter((item) => item && item?.isActive !== false)
