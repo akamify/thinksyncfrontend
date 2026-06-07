@@ -65,7 +65,7 @@ export default function LandingMarketplaceSections({ city = "", cityLabel = "" }
               Compare flexible plans, private offices, and managed workspaces in one marketplace.
             </h2>
             <p className="mt-5 max-w-3xl text-base leading-7 text-slate-600">
-              Tell us your team size, budget, and preferred location. ThinkSync routes the enquiry to the right listing, consultant, or platform team.
+              Tell us your team size, budget, and preferred location. The ThinkSync platform team will review your request and coordinate the next steps.
             </p>
 
             <div className="mt-8 grid gap-4 sm:grid-cols-3">
@@ -104,7 +104,7 @@ export default function LandingMarketplaceSections({ city = "", cityLabel = "" }
             <div className="mt-5 grid gap-3">
               <input value={form.name} onChange={(event) => update("name", event.target.value)} required placeholder="Name" className="h-12 rounded-2xl border border-slate-200 px-4 text-sm outline-none focus:border-indigo-400" />
               <input value={form.phoneNumber} onChange={(event) => update("phoneNumber", event.target.value)} required placeholder="Phone number" className="h-12 rounded-2xl border border-slate-200 px-4 text-sm outline-none focus:border-indigo-400" />
-              <input value={form.email} onChange={(event) => update("email", event.target.value)} placeholder="Email" className="h-12 rounded-2xl border border-slate-200 px-4 text-sm outline-none focus:border-indigo-400" />
+              <input value={form.email} onChange={(event) => update("email", event.target.value)} required type="email" placeholder="Email" className="h-12 rounded-2xl border border-slate-200 px-4 text-sm outline-none focus:border-indigo-400" />
               <div className="grid gap-3 sm:grid-cols-2">
                 <input value={form.companyName} onChange={(event) => update("companyName", event.target.value)} placeholder="Company" className="h-12 rounded-2xl border border-slate-200 px-4 text-sm outline-none focus:border-indigo-400" />
                 <input value={form.teamSize} onChange={(event) => update("teamSize", event.target.value)} type="number" min="1" placeholder="Team size" className="h-12 rounded-2xl border border-slate-200 px-4 text-sm outline-none focus:border-indigo-400" />

@@ -619,6 +619,7 @@ export default function ListingPage({ params }) {
                   city={filters.city === 'all' ? city : filters.city}
                   product={filters.spaceType === 'all' ? routeSpaceType : filters.spaceType}
                   spaceType={filters.spaceType === 'all' ? routeSpaceType : filters.spaceType}
+                  listingMode={filters.listingMode}
                   pageType="listing"
                   showTourAction={false}
                   onConsultantResolved={handleConsultantResolved}
@@ -663,6 +664,7 @@ export default function ListingPage({ params }) {
           city: leadContext?.cityName || filters.city,
           product: leadContext?.productType || filters.spaceType,
           spaceType: leadContext?.spaceType || filters.spaceType,
+          listingMode: leadContext?.listingMode || filters.listingMode,
         }}
         pageType="listing"
       />

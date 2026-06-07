@@ -128,6 +128,7 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
   const [desktopPanel, setDesktopPanel] = useState('booking');
   const [plansModalOpen, setPlansModalOpen] = useState(false);
   const [openEnquiry, setOpenEnquiry] = useState(false);
+  const [enquiryAddon, setEnquiryAddon] = useState(null);
   const [tourBookingOpen, setTourBookingOpen] = useState(false);
   const [mobileSummaryOpen, setMobileSummaryOpen] = useState(false);
   const [leadConsultant, setLeadConsultant] = useState(null);
@@ -294,6 +295,16 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
   const handleConsultantResolved = useCallback((consultant, context) => {
     setLeadConsultant(consultant || null);
     setLeadContext(context || null);
+  }, []);
+
+  const openWorkspaceEnquiry = useCallback(() => {
+    setEnquiryAddon(null);
+    setOpenEnquiry(true);
+  }, []);
+
+  const openAddonEnquiry = useCallback((addon) => {
+    setEnquiryAddon(addon || null);
+    setOpenEnquiry(true);
   }, []);
 
   useEffect(() => {
@@ -574,7 +585,7 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
 
   const handleMobilePrimaryAction = () => {
     if (isLeadLayout) {
-      setOpenEnquiry(true);
+      openWorkspaceEnquiry();
       return;
     }
 
@@ -710,7 +721,7 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
         <>
           <VirtualOfficeAddress space={space} />
           <DocumentsSample spaceName={space?.name} documents={space?.documents || []} />
-          <VirtualOfficePlansSection space={space} onEnquire={() => setOpenEnquiry(true)} />
+          <VirtualOfficePlansSection space={space} onEnquire={openWorkspaceEnquiry} />
 
         </>
       )}
@@ -718,7 +729,7 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
       {ui.seatingOptions && (
         <SeatingOptionsSection
           space={space}
-          onEnquire={() => setOpenEnquiry(true)}
+          onEnquire={openWorkspaceEnquiry}
           actionLabel="Get Best Price"
         />
       )}
@@ -752,7 +763,7 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
             spaceType={spaceType}
             role={role}
             variant={variant}
-            onEnquire={() => setOpenEnquiry(true)}
+            onEnquire={openAddonEnquiry}
             onShopAdd={handleShopAddonAdd}
           />
         </div>
@@ -783,7 +794,7 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
                 pageType="listing_details"
                 showTourAction
                 onConsultantResolved={handleConsultantResolved}
-                onPrimaryAction={() => setOpenEnquiry(true)}
+                onPrimaryAction={openWorkspaceEnquiry}
                 onSecondaryAction={() => setTourBookingOpen(true)}
               />
             </div>
@@ -986,10 +997,14 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
 
       <Enquiry
         open={openEnquiry}
-        onClose={() => setOpenEnquiry(false)}
+        onClose={() => {
+          setOpenEnquiry(false);
+          setEnquiryAddon(null);
+        }}
         spaceId={space?._id}
         space={space}
         consultant={leadConsultant}
+        addon={enquiryAddon}
         context={leadContext}
         pageType="listing_details"
       />

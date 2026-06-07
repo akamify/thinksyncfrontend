@@ -38,7 +38,30 @@ function getUtmFromLocation() {
   };
 }
 
-function buildLeadContext({ space, spaceId, consultant, pageType, context }) {
+function getListingMode(space, variant) {
+  if (variant === "coworking_short_term") return "short_term";
+  if (
+    ["coworking_long_term", "private_office", "managed_office"].includes(variant)
+  ) {
+    return "long_term";
+  }
+  if (space?.listingModes?.longTerm && !space?.listingModes?.shortTerm) {
+    return "long_term";
+  }
+  if (space?.listingModes?.shortTerm && !space?.listingModes?.longTerm) {
+    return "short_term";
+  }
+  return "";
+}
+
+function buildLeadContext({
+  space,
+  spaceId,
+  consultant,
+  addon,
+  pageType,
+  context,
+}) {
   const sourceUrl =
     typeof window !== "undefined" ? `${window.location.pathname}${window.location.search}` : "";
   const variant = getSpaceVariant(space || {});
@@ -48,11 +71,17 @@ function buildLeadContext({ space, spaceId, consultant, pageType, context }) {
     listingId: space?._id || space?.id || spaceId || null,
     listingName: space?.name || context?.listingName || "",
     listingSlug: space?.slug || context?.listingSlug || "",
+    listingMode: context?.listingMode || getListingMode(space, variant),
+    addonId: addon?._id || addon?.id || null,
     city: getCityFromSpace(space) || context?.city || "",
     product: context?.product || variant || space?.normalizedSpaceType || space?.spaceType || "",
     productType: context?.productType || variant || space?.normalizedSpaceType || space?.spaceType || "",
     spaceType: context?.spaceType || space?.normalizedSpaceType || space?.spaceType || variant || "",
-    pageType: pageType || context?.pageType || (space?._id ? "listing_details" : "listing"),
+    pageType:
+      pageType ||
+      context?.pageType ||
+      (addon ? "addon_service" : space?._id ? "listing_details" : "listing"),
+    leadSource: addon ? "addon_service" : context?.leadSource || "website",
     sourceUrl,
     utm: getUtmFromLocation(),
     device:
@@ -70,6 +99,7 @@ export default function Enquiry({
   spaceId,
   space = null,
   consultant = null,
+  addon = null,
   context = null,
   pageType = "",
 }) {
@@ -115,7 +145,14 @@ export default function Enquiry({
     const response = await createEnquiry({
       ...form,
       spaceId,
-      ...buildLeadContext({ space, spaceId, consultant, pageType, context }),
+      ...buildLeadContext({
+        space,
+        spaceId,
+        consultant,
+        addon,
+        pageType,
+        context,
+      }),
     });
 
     setLoading(false);
