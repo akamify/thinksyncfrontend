@@ -1,8 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowRight,
+  BadgeCheck,
+  CalendarDays,
+  HandCoins,
+  Headphones,
+  KeyRound,
   PhoneCall,
   ShieldCheck,
   Sparkles,
@@ -13,19 +19,25 @@ import {
   formatCurrency,
   getCheapestSeatingOption,
   getCommercialPrice,
-  getDisplaySpaceTypeLabel,
-  getLeadCtaLabel,
   getSpaceVariant,
   getVirtualOfficeStartingPrice,
 } from "@/utils/workspaceExperience";
+
+const BENEFITS = [
+  { icon: Headphones, label: "Personalized recommendations" },
+  { icon: CalendarDays, label: "Dedicated consultation" },
+  { icon: HandCoins, label: "Lease negotiation support" },
+  { icon: KeyRound, label: "Move-in coordination" },
+];
 
 function getInitials(name = "") {
   const parts = String(name).trim().split(/\s+/).filter(Boolean);
   return `${parts[0]?.[0] || "T"}${parts[1]?.[0] || "S"}`.toUpperCase();
 }
 
-function firstName(name = "") {
-  return String(name || "our consultant").trim().split(/\s+/)[0] || "our consultant";
+function getFirstName(name = "") {
+  const value = String(name || "").trim().split(/\s+/)[0] || "";
+  return value ? `${value[0].toUpperCase()}${value.slice(1)}` : "";
 }
 
 function getCityFromSpace(space) {
@@ -39,78 +51,34 @@ function getCityFromSpace(space) {
   );
 }
 
-function getStaticPanelCopy(consultant) {
-  const name = consultant?.name ? `${firstName(consultant.name)} & team` : "expert support";
-
-  return {
-    kicker: "ThinkSync consultant",
-    title: `Upgrade your office with ${name}`,
-    price: null,
-    ctaLabel: consultant?.name ? `Contact ${firstName(consultant.name)}` : "Connect with us",
-  };
+function maskPhone(value = "") {
+  const clean = String(value || "").replace(/[^\d+]/g, "");
+  if (!clean) return "";
+  const suffix = clean.replace(/\D/g, "").slice(-4);
+  return suffix ? `+91 XXXXX X${suffix}` : "";
 }
 
-function getPanelCopy(space, consultant, staticMode = false) {
-  if (staticMode || !space) {
-    return getStaticPanelCopy(consultant);
-  }
-
+function getPrice(space) {
+  if (!space) return null;
   const variant = getSpaceVariant(space);
-  const consultantName = consultant?.name ? firstName(consultant.name) : "a ThinkSync expert";
 
   if (variant === "virtual_office") {
-    return {
-      kicker: "Virtual office expert",
-      title: `Get your virtual office with ${consultantName}`,
-      price: {
-        amount: getVirtualOfficeStartingPrice(space),
-        unit: "/ month",
-      },
-      ctaLabel: consultant?.name ? `Contact ${firstName(consultant.name)}` : "Get Best Quote",
-    };
+    return { amount: getVirtualOfficeStartingPrice(space), unit: "/ month" };
   }
 
   if (variant === "coworking_long_term") {
     const seat = getCheapestSeatingOption(space);
-
     return {
-      kicker: "Workspace advisor",
-      title: `Interested in ${space.name || "this workspace"}?`,
-      price: {
-        amount: Number(seat?.pricing?.amount || 0),
-        unit: seat?.pricing?.unit === "per_cabin" ? "/ cabin / month" : "/ desk / month",
-      },
-      ctaLabel: consultant?.name ? `Contact ${firstName(consultant.name)}` : "Get Best Price",
+      amount: Number(seat?.pricing?.amount || 0),
+      unit: seat?.pricing?.unit === "per_cabin" ? "/ cabin / month" : "/ desk / month",
     };
   }
 
   const commercialPrice = getCommercialPrice(space);
-
   return {
-    kicker: "Enterprise workspace help",
-    title: `Interested in ${space.name || getDisplaySpaceTypeLabel(space)}?`,
-    price: {
-      amount: Number(commercialPrice?.amount || 0),
-      unit: commercialPrice?.unit || "/ month",
-    },
-    ctaLabel: consultant?.name
-      ? `Contact ${firstName(consultant.name)}`
-      : getLeadCtaLabel(space || {}),
+    amount: Number(commercialPrice?.amount || 0),
+    unit: commercialPrice?.unit || "/ month",
   };
-}
-
-function getTrustStatement(space) {
-  const variant = getSpaceVariant(space || {});
-
-  if (variant === "virtual_office") {
-    return "Verified plan guidance for business address and registration needs.";
-  }
-
-  if (variant === "coworking_short_term") {
-    return "Quick help with availability, bookings, and workspace access.";
-  }
-
-  return "Free assistance with pricing, workspace tours, and lease discussions.";
 }
 
 function buildRoutingParams({ space, city, product, spaceType, pageType }) {
@@ -136,6 +104,7 @@ export default function ListingLeadPanel({
   product = "",
   spaceType = "",
   pageType = "",
+  showTourAction = false,
   onPrimaryAction,
   onSecondaryAction,
   onConsultantResolved,
@@ -159,7 +128,7 @@ export default function ListingLeadPanel({
         if (!mounted) return;
         setConsultant(nextConsultant);
         onConsultantResolved?.(nextConsultant, payload?.context || null);
-      } catch (error) {
+      } catch {
         if (mounted) {
           setConsultant(null);
           onConsultantResolved?.(null, null);
@@ -170,103 +139,133 @@ export default function ListingLeadPanel({
     }
 
     loadConsultant();
-
     return () => {
       mounted = false;
     };
   }, [onConsultantResolved, routingParams]);
 
-  const copy = getPanelCopy(space || null, consultant, staticMode);
-  const variant = getSpaceVariant(space || {});
-  const ctaLabel =
-    copy.ctaLabel ||
-    (staticMode || !space
-      ? "Connect with us"
-      : variant === "private_office"
-        ? "Get Best Price"
-        : getLeadCtaLabel(space || {}));
+  const price = staticMode ? null : getPrice(space);
+  const phone =
+    consultant?.phoneMasked ||
+    maskPhone(consultant?.phoneNumber || consultant?.phone || consultant?.mobile);
+  const consultantFirstName = getFirstName(consultant?.name);
+  const contactLabel = consultantFirstName
+    ? `Contact ${consultantFirstName}`
+    : "Contact With Us";
 
   return (
-    <aside className="rounded-[22px] border border-slate-200 bg-white p-4 shadow-sm">
-      <div className="inline-flex items-center gap-2 rounded-full bg-orange-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-orange-700">
-        <Sparkles className="h-3.5 w-3.5" />
-        {copy.kicker}
-      </div>
-
-      <h3 className="mt-3 text-[18px] font-semibold leading-snug tracking-tight text-slate-950">
-        {copy.title}
-      </h3>
-
-      <div className="mt-4 flex items-center gap-3">
-        <div className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-2xl bg-slate-100 text-sm font-bold text-slate-700">
-          {consultant?.profileImageUrl ? (
-            <img
-              src={consultant.profileImageUrl}
-              alt={consultant.name}
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            getInitials(consultant?.name)
-          )}
+    <aside className="overflow-hidden rounded-[24px] border border-slate-200 bg-white">
+      <div className="p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-2 rounded-full bg-orange-50 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.17em] text-orange-700">
+            <Sparkles className="h-3.5 w-3.5" />
+            ThinkSync Consultant
+          </span>
+          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700">
+            <BadgeCheck className="h-3.5 w-3.5" />
+            Verified
+          </span>
         </div>
 
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[15px] font-semibold text-slate-950">
-            {consultant?.name || (loadingConsultant ? "Finding consultant..." : "ThinkSync Team")}
-          </p>
-          <p className="mt-0.5 truncate text-xs text-slate-500">
-            {consultant?.designation || "Workspace Consultant"}
-          </p>
-          <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-md bg-emerald-50 px-2 py-1 text-[10px] font-semibold text-emerald-700">
-            <ShieldCheck className="h-3.5 w-3.5" />
-            Verified Consultant
+        <h3 className="mt-4 text-[20px] font-bold leading-tight tracking-tight text-slate-950">
+          Find the right workspace, faster
+        </h3>
+        <p className="mt-1.5 text-[13px] leading-5 text-slate-500">
+          Expert support for pricing, visits, negotiation, and move-in.
+        </p>
+
+        <div className="mt-5 flex items-center gap-3">
+          <div className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-2xl bg-slate-100 text-sm font-black text-slate-700">
+            {consultant?.profileImageUrl ? (
+              <img
+                src={consultant.profileImageUrl}
+                alt={consultant.name || "ThinkSync consultant"}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              getInitials(consultant?.name)
+            )}
+          </div>
+
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[15px] font-bold text-slate-950">
+              {consultant?.name || (loadingConsultant ? "Assigning consultant..." : "ThinkSync Team")}
+            </p>
+            <p className="mt-0.5 truncate text-xs text-slate-500">
+              {consultant?.designation || "Workspace Consultant"}
+            </p>
+            {phone ? (
+              <p className="mt-1 flex items-center gap-1.5 text-xs font-semibold text-slate-600">
+                <PhoneCall className="h-3.5 w-3.5" />
+                {phone}
+              </p>
+            ) : null}
           </div>
         </div>
-      </div>
 
-      <div className="mt-3 rounded-xl bg-slate-50 px-3 py-2.5">
-        <p className="text-[13px] leading-5 text-slate-600">{getTrustStatement(space)}</p>
-      </div>
-
-      {(copy.price?.amount > 0 || consultant?.phoneMasked || consultant?.emailMasked) ? (
-        <div className="mt-3 flex flex-wrap items-end justify-between gap-2 border-t border-slate-100 pt-3">
-          {copy.price?.amount > 0 ? (
+        {price?.amount > 0 ? (
+          <div className="mt-4 flex items-end justify-between gap-3 rounded-2xl bg-slate-50 px-4 py-3">
             <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
-                Starting from
+              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
+                Indicative price
               </p>
-              <p className="mt-1 text-lg font-bold tracking-tight text-slate-900">
-                {formatCurrency(copy.price.amount)}
-                <span className="text-xs font-medium text-slate-500"> {copy.price.unit}</span>
+              <p className="mt-1 text-lg font-black tracking-tight text-slate-950">
+                {formatCurrency(price.amount)}
+                <span className="text-xs font-semibold text-slate-500"> {price.unit}</span>
               </p>
             </div>
-          ) : null}
-          {consultant?.phoneMasked || consultant?.emailMasked ? (
-            <p className="max-w-full truncate text-xs font-medium text-slate-500">
-              {consultant?.phoneMasked || consultant?.emailMasked}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
+            <ShieldCheck className="h-5 w-5 text-emerald-600" />
+          </div>
+        ) : null}
 
-      <div className="mt-4 grid gap-2">
+        <div className="mt-5 border-t border-slate-100 pt-4">
+          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">
+            Included support
+          </p>
+          <div className="mt-3 grid grid-cols-2 gap-2.5">
+            {BENEFITS.map(({ icon: Icon, label }) => (
+              <div key={label} className="flex items-start gap-2 text-[11px] font-semibold leading-4 text-slate-600">
+                <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-indigo-600" />
+                <span>{label}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
         <button
           type="button"
           onClick={onPrimaryAction}
-          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-slate-950 px-4 text-sm font-semibold text-white transition hover:bg-orange-600"
+          className="mt-5 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-slate-950 px-4 text-sm font-bold text-white transition hover:bg-orange-600"
         >
-          {ctaLabel}
+          {contactLabel}
           <ArrowRight className="h-4 w-4" />
         </button>
 
-        <button
-          type="button"
-          onClick={onSecondaryAction || onPrimaryAction}
-          className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"
+        {showTourAction ? (
+          <button
+            type="button"
+            onClick={onSecondaryAction}
+            className="mt-2 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-800 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
+          >
+            <CalendarDays className="h-4 w-4" />
+            Book a workspace tour
+          </button>
+        ) : null}
+      </div>
+
+      <div className="flex items-center justify-between gap-3 border-t border-indigo-100 bg-indigo-50 px-5 py-3.5">
+        <div>
+          <p className="text-xs font-black text-indigo-950">The ThinkSync Advantage</p>
+          <p className="mt-0.5 text-[11px] font-medium text-indigo-700">
+            No brokerage. Exclusive workspace pricing.
+          </p>
+        </div>
+        <Link
+          href="/#why-thinksync"
+          className="shrink-0 text-xs font-bold text-indigo-700 underline-offset-4 hover:underline"
         >
-          <PhoneCall className="h-4 w-4" />
-          Book a workspace tour
-        </button>
+          Learn More
+        </Link>
       </div>
     </aside>
   );

@@ -518,7 +518,7 @@ export default function ListingPage({ params }) {
       </div>
 
       {showStickyFilters && (
-        <div className="fixed inset-x-0 top-0 z-[110] border-b border-slate-100 bg-white/90 backdrop-blur-2xl shadow-lg">
+        <div className="fixed inset-x-0 top-0 z-[900] border-b border-slate-100 bg-white/90 backdrop-blur-2xl shadow-lg">
           <SpacesFilters
             value={filters}
             onChange={handleFiltersChange}
@@ -549,12 +549,9 @@ export default function ListingPage({ params }) {
       
 
         {/* Main content grid */}
-        <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_400px]">
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_440px]">
           {/* Listings section - fully responsive */}
-          <section
-            className={`min-w-0 self-start space-y-6 transition-opacity ${isFetching && !isLoading ? 'opacity-70' : 'opacity-100'}`}
-            aria-busy={isFetching}
-          >
+          <section className="min-w-0 self-start space-y-6" aria-busy={isFetching}>
             {isLoading ? (
               <ListingSkeleton />
             ) : isError ? (
@@ -606,7 +603,7 @@ export default function ListingPage({ params }) {
           {/* Sidebar - modern & sticky */}
           {showRightPanel && (
             <aside
-              className="relative hidden self-start xl:sticky xl:top-[132px] xl:block"
+              className="relative hidden h-fit self-start xl:sticky xl:top-[132px] xl:block"
             >
               {isShortTermLayout ? (
                 <RealDiscoveryMap
@@ -623,9 +620,9 @@ export default function ListingPage({ params }) {
                   product={filters.spaceType === 'all' ? routeSpaceType : filters.spaceType}
                   spaceType={filters.spaceType === 'all' ? routeSpaceType : filters.spaceType}
                   pageType="listing"
+                  showTourAction={false}
                   onConsultantResolved={handleConsultantResolved}
                   onPrimaryAction={() => openEnquiryFor(null)}
-                  onSecondaryAction={() => openEnquiryFor(null)}
                 />
               )}
             </aside>

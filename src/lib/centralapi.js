@@ -27,7 +27,13 @@ api.interceptors.request.use((config) => {
 // Automatic refresh on 401
 let isRefreshing = false;
 let failedQueue = [];
-const PUBLIC_ENDPOINTS = ["/send-otp", "/verify-otp", "/signup"];
+const PUBLIC_ENDPOINTS = [
+  "/send-otp",
+  "/verify-otp",
+  "/signup",
+  "/enquiries",
+  "/visit-requests",
+];
 
 const processQueue = (error, token = null) => {
   failedQueue.forEach((prom) => {

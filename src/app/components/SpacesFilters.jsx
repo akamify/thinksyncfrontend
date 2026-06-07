@@ -256,7 +256,7 @@ export default function SpacesFilters({
 
       {/* Mobile Bottom Sheet Modal */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-[90] xl:hidden">
+        <div className="fixed inset-0 z-[1500] xl:hidden">
           <button
             type="button"
             aria-label="Close filters"

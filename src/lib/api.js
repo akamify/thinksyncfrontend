@@ -310,7 +310,9 @@ export const getUserProfile = async () => {
 
     return res.data?.data || null;
   } catch (err) {
-    console.error('getUserProfile error:', err);
+    if (err?.response?.status !== 401) {
+      console.error('getUserProfile error:', err);
+    }
     throw err;
   }
 };

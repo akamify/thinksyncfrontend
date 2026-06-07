@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import Image from "next/image";
@@ -272,7 +273,9 @@ const Header = () => {
   const pathname = usePathname();
   const router = useRouter();
   const accountRef = useRef(null);
+  const accountMenuRef = useRef(null);
   const solutionsRef = useRef(null);
+  const solutionsMenuRef = useRef(null);
   const closeTimerRef = useRef(null);
   const solutionsCloseTimerRef = useRef(null);
 
@@ -373,12 +376,18 @@ const Header = () => {
 
   useEffect(() => {
     const handler = (e) => {
-      if (accountRef.current && !accountRef.current.contains(e.target)) {
+      const clickedAccount =
+        accountRef.current?.contains(e.target) ||
+        accountMenuRef.current?.contains(e.target);
+      if (!clickedAccount) {
         setIsAccountOpen(false);
         clearCloseTimer();
       }
 
-      if (solutionsRef.current && !solutionsRef.current.contains(e.target)) {
+      const clickedSolutions =
+        solutionsRef.current?.contains(e.target) ||
+        solutionsMenuRef.current?.contains(e.target);
+      if (!clickedSolutions) {
         setIsSolutionsOpen(false);
         clearSolutionsCloseTimer();
       }
@@ -490,9 +499,13 @@ const Header = () => {
     </div>
   );
 
-  const renderSolutionsMegaMenu = () => (
+  const renderSolutionsMegaMenu = () => {
+    if (typeof document === "undefined") return null;
+
+    return createPortal(
     <div
-      className="fixed left-1/2 top-[72px] z-[1200] max-h-[calc(100vh-6rem)] w-[min(calc(100vw-2rem),1100px)] -translate-x-1/2 overflow-y-auto rounded-[28px] border border-slate-200 bg-white p-5 shadow-[0_24px_80px_rgba(15,23,42,0.16)]"
+      ref={solutionsMenuRef}
+      className="fixed left-1/2 top-[76px] z-[20000] max-h-[calc(100vh-6rem)] w-[min(calc(100vw-2rem),1100px)] -translate-x-1/2 overflow-y-auto rounded-[28px] border border-slate-200 bg-white p-5 shadow-[0_24px_80px_rgba(15,23,42,0.22)]"
       onMouseEnter={openSolutionsMenu}
       onMouseLeave={closeSolutionsMenu}
       role="menu"
@@ -544,8 +557,27 @@ const Header = () => {
           </div>
         </div>
       </div>
-    </div>
-  );
+    </div>,
+      document.body,
+    );
+  };
+
+  const renderAccountMenu = () => {
+    if (typeof document === "undefined") return null;
+
+    return createPortal(
+      <div
+        ref={accountMenuRef}
+        className="fixed right-6 top-[76px] z-[20000] w-56 rounded-2xl border border-gray-100 bg-white p-2 shadow-2xl dark:border-white/10 dark:bg-slate-900 md:right-8"
+        onMouseEnter={openAccountMenu}
+        onMouseLeave={closeAccountMenu}
+        role="menu"
+      >
+        {renderDropdown()}
+      </div>,
+      document.body,
+    );
+  };
 
   const mobileSolutionGroups = {
     onDemand: ON_DEMAND_SOLUTIONS.map((item) => ({ ...item, href: getSolutionHref(item) })),
@@ -680,13 +712,7 @@ const Header = () => {
                 </button>
 
                 {isAccountOpen && (
-                  <div
-                    className="absolute right-0 top-full mt-2 w-56 p-2 bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-white/10 shadow-2xl"
-                    onMouseEnter={openAccountMenu}
-                    onMouseLeave={closeAccountMenu}
-                  >
-                    {renderDropdown()}
-                  </div>
+                  renderAccountMenu()
                 )}
               </div>
 

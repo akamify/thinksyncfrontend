@@ -31,6 +31,7 @@ import BookingDrawer from './BookingDrawer';
 import PricingPlanBtn from './PricingPlanBtn';
 import Enquiry from './Enquiry';
 import SeatingOptionsSection from './SeatingOptionsSection';
+import TourBookingModal from './TourBookingModal';
 
 import VirtualOfficePlansSection from './VirtualOfficePlansSection';
 import VirtualOfficeAddress from "./VirtualOfficeAddress"
@@ -127,6 +128,7 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
   const [desktopPanel, setDesktopPanel] = useState('booking');
   const [plansModalOpen, setPlansModalOpen] = useState(false);
   const [openEnquiry, setOpenEnquiry] = useState(false);
+  const [tourBookingOpen, setTourBookingOpen] = useState(false);
   const [mobileSummaryOpen, setMobileSummaryOpen] = useState(false);
   const [leadConsultant, setLeadConsultant] = useState(null);
   const [leadContext, setLeadContext] = useState(null);
@@ -671,7 +673,7 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
   const desktopPanelWidth = isDesktop && showDesktopBooking ? 420 : 0;
 
   const leftContent = (
-    <main className="min-w-0 w-full overflow-x-hidden space-y-5 sm:space-y-12 lg:space-y-12">
+    <main className="min-w-0 w-full space-y-5 sm:space-y-12 lg:space-y-12">
       <div className="space-y-0">
         {/* MOBILE IMAGE FIRST */}
         <div className="-mx-2 overflow-hidden sm:mx-0 lg:hidden">
@@ -766,25 +768,26 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
   return (
     <div
       className={[
-        'relative mx-auto w-full max-w-8xl overflow-x-hidden px-2 py-2 md:px-2 lg:px-4',
+        'relative mx-auto w-full max-w-8xl px-2 py-2 md:px-2 lg:px-4',
         showMobileStickyBar ? 'pb-28' : '',
       ].join(' ')}
     >
       {isLeadLayout ? (
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_420px]">
           <div className="min-w-0">{leftContent}</div>
 
-          <div className="hidden lg:block">
-            <div className="fixed top-24 w-[380px]">
+          <aside className="hidden h-fit self-start lg:block">
+            <div className="fixed right-4 top-24 z-30 w-[420px] 2xl:right-[max(1rem,calc((100vw-88rem)/2+1rem))]">
               <ListingLeadPanel
                 space={space}
                 pageType="listing_details"
+                showTourAction
                 onConsultantResolved={handleConsultantResolved}
                 onPrimaryAction={() => setOpenEnquiry(true)}
-                onSecondaryAction={() => setOpenEnquiry(true)}
+                onSecondaryAction={() => setTourBookingOpen(true)}
               />
             </div>
-          </div>
+          </aside>
         </div>
       ) : (
         <div className="relative min-w-0">
@@ -989,6 +992,11 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
         consultant={leadConsultant}
         context={leadContext}
         pageType="listing_details"
+      />
+      <TourBookingModal
+        open={tourBookingOpen}
+        onClose={() => setTourBookingOpen(false)}
+        space={space}
       />
     </div>
   );
