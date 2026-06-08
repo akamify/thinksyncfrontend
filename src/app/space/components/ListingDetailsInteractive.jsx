@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
@@ -27,7 +28,6 @@ import BookingCard from './BookingCard';
 import LocationMap from './LocationMap';
 import Resources from './Resources';
 import AddonsSection from './AddonsSection';
-import BookingDrawer from './BookingDrawer';
 import PricingPlanBtn from './PricingPlanBtn';
 import Enquiry from './Enquiry';
 import SeatingOptionsSection from './SeatingOptionsSection';
@@ -38,6 +38,7 @@ import VirtualOfficeAddress from "./VirtualOfficeAddress"
 import DocumentsSample from "./DocumentsSample"
 
 import ListingLeadPanel from '../../components/ListingLeadPanel';
+import MarketplaceFaq from '../../components/MarketplaceFaq';
 
 import AboutSection from './AboutSection';
 
@@ -86,18 +87,29 @@ function formatMoney(value) {
   return Number(Math.round(Number(value || 0))).toLocaleString('en-IN');
 }
 
-function InlineCard({ title, subtitle, children }) {
+function getSpaceCityLabel(space) {
   return (
-    <section className="rounded-[28px] border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="mb-4">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-orange-600">
-          {subtitle}
-        </p>
-        <h3 className="mt-1 text-xl font-semibold tracking-tight text-slate-900">{title}</h3>
-      </div>
-      {children}
-    </section>
+    space?.location?.cityName ||
+    space?.address?.city?.name ||
+    space?.city ||
+    ''
   );
+}
+
+function getFaqListingMode(space, variant) {
+  if (variant === 'coworking_short_term') return 'short-term';
+  if (
+    ['coworking_long_term', 'private_office', 'managed_office'].includes(variant)
+  ) {
+    return 'long-term';
+  }
+  if (space?.listingModes?.longTerm && !space?.listingModes?.shortTerm) {
+    return 'long-term';
+  }
+  if (space?.listingModes?.shortTerm && !space?.listingModes?.longTerm) {
+    return 'short-term';
+  }
+  return '';
 }
 
 export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
@@ -125,7 +137,6 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
 
   const [selection, setSelection] = useState(null);
   const [isDesktop, setIsDesktop] = useState(false);
-  const [desktopPanel, setDesktopPanel] = useState('booking');
   const [plansModalOpen, setPlansModalOpen] = useState(false);
   const [openEnquiry, setOpenEnquiry] = useState(false);
   const [enquiryAddon, setEnquiryAddon] = useState(null);
@@ -204,11 +215,6 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
     };
   }, [plansModalOpen]);
 
-  useEffect(() => {
-    if (!space || !isDesktop || isLeadLayout) return;
-    setDesktopPanel('booking');
-  }, [isDesktop, isLeadLayout, space?._id]);
-
   const scrollToResources = () => {
     document.getElementById('resources-section')?.scrollIntoView({
       behavior: 'smooth',
@@ -249,11 +255,6 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
 
     const onOpenBookingDrawer = () => {
       if (!ui.booking) return;
-
-      if (isDesktop) {
-        setDesktopPanel('booking');
-        return;
-      }
 
       if (!selectedResourceId) {
         scrollToResources();
@@ -342,19 +343,9 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
       spaceType: space.spaceType || null,
     });
 
-    if (isDesktop) setDesktopPanel('booking');
-
     setTimeout(() => {
       scrollToAvailability();
     }, 120);
-  };
-
-  const closeBooking = () => {
-    if (!ui.booking) return;
-
-    if (isDesktop) {
-      setDesktopPanel('booking');
-    }
   };
 
   const handleShopAddonAdd = (addon) => {
@@ -421,11 +412,6 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
     // mobile sticky
     setMobileSummaryOpen(true);
 
-    // desktop panel
-    if (isDesktop) {
-      setDesktopPanel("booking");
-    }
-
     // scroll booking
     setTimeout(() => {
       document
@@ -466,8 +452,6 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
     return Boolean(dayConfig && !dayConfig.isOpen);
   };
 
-  const showDesktopBooking = isDesktop && ui.booking && desktopPanel === 'booking';
-
   const bookingCard = useMemo(() => {
     if (!space || !ui.booking) return null;
 
@@ -477,7 +461,6 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
         basePrice={space.listingPrices?.daily || 500}
         selection={addonSelection || selection}
         submissionMode={isInternalWorkspaceFlow ? 'internal' : 'checkout'}
-        className="h-full"
       />
     );
   }, [addonSelection, isInternalWorkspaceFlow, selection, space, ui.booking]);
@@ -653,7 +636,7 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
     ui.booking,
   ]);
 
-  const showMobileStickyBar = !isDesktop && Boolean(mobileStickyState);
+  const showMobileStickyBar = !isDesktop && !isLeadLayout && Boolean(mobileStickyState);
   const showStickyBookingSummary =
     mobileStickyState?.mode === 'ready' || mobileStickyState?.mode === 'internal-ready';
   const mobilePrimaryLabel = isLeadLayout
@@ -681,10 +664,11 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
   if (isLoading && !space) return <p className="p-6">Loading...</p>;
   if (!space) return <p className="p-6">Space not found</p>;
 
-  const desktopPanelWidth = isDesktop && showDesktopBooking ? 420 : 0;
+  const faqCityLabel = getSpaceCityLabel(space);
+  const faqListingMode = getFaqListingMode(space, variant);
 
-  const leftContent = (
-    <main className="min-w-0 w-full space-y-5 sm:space-y-12 lg:space-y-12">
+  const workspaceEvaluationContent = (
+    <div className="min-w-0 w-full space-y-5 sm:space-y-12 lg:space-y-12">
       <div className="space-y-0">
         {/* MOBILE IMAGE FIRST */}
         <div className="-mx-2 overflow-hidden sm:mx-0 lg:hidden">
@@ -768,63 +752,115 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
           />
         </div>
       )}
-      <ReviewsSection space={space} spaceType={spaceType} role={role} variant={variant} />
 
       <AboutSection space={space} />
 
       <LocationMap space={space} spaceType={spaceType} role={role} variant={variant} />
-    </main>
+    </div>
+  );
+
+  const postContentSections = (
+    <div className="space-y-5 sm:space-y-10">
+      <ReviewsSection space={space} spaceType={spaceType} role={role} variant={variant} />
+
+      <MarketplaceFaq
+        cityLabel={faqCityLabel}
+        spaceType={space?.spaceType || variant}
+        listingMode={faqListingMode}
+      />
+
+      <section className="rounded-[30px] border border-slate-200 bg-gradient-to-br from-slate-50 via-white to-orange-50 px-6 py-8 shadow-sm sm:px-8">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+          <div className="max-w-3xl">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-orange-600">
+              More to explore
+            </p>
+            <h3 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">
+              Continue your workspace research with city guides and consultant support
+            </h3>
+            <p className="mt-3 text-sm leading-6 text-slate-600">
+              Browse marketplace guides, compare nearby options, and connect with workspace consultants
+              before finalizing tours or commercial terms.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-3">
+            <Link
+              href="/blogs"
+              className="inline-flex h-11 items-center justify-center rounded-2xl border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-800 transition hover:border-orange-200 hover:bg-orange-50 hover:text-orange-700"
+            >
+              Read blogs and guides
+            </Link>
+            <Link
+              href={faqCityLabel ? `/consultants/${String(faqCityLabel).toLowerCase().replace(/\s+/g, '-')}` : '/consultants'}
+              className="inline-flex h-11 items-center justify-center rounded-2xl bg-slate-950 px-5 text-sm font-semibold text-white transition hover:bg-orange-600"
+            >
+              View city consultants
+            </Link>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+
+  const desktopSidebar = isLeadLayout ? (
+    <ListingLeadPanel
+      space={space}
+      pageType="listing_details"
+      showTourAction
+      onConsultantResolved={handleConsultantResolved}
+      onPrimaryAction={openWorkspaceEnquiry}
+      onSecondaryAction={() => setTourBookingOpen(true)}
+    />
+  ) : (
+    bookingCard
+  );
+
+  const mobileSidebar = isLeadLayout ? (
+    <ListingLeadPanel
+      space={space}
+      pageType="listing_details"
+      showTourAction
+      onConsultantResolved={handleConsultantResolved}
+      onPrimaryAction={openWorkspaceEnquiry}
+      onSecondaryAction={() => setTourBookingOpen(true)}
+    />
+  ) : (
+    bookingCard
   );
 
   return (
     <div
       className={[
-        'relative mx-auto w-full max-w-8xl px-2 py-2 md:px-2 lg:px-4',
+        'relative mx-auto w-full max-w-screen-2xl px-4 pb-10 pt-2 lg:px-8 xl:pb-14',
         showMobileStickyBar ? 'pb-28' : '',
       ].join(' ')}
     >
-      {isLeadLayout ? (
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_420px]">
-          <div className="min-w-0">{leftContent}</div>
+      <div className="space-y-8 xl:space-y-10">
+        <div
+          className={
+            desktopSidebar
+              ? 'grid gap-5 xl:grid-cols-[minmax(0,1fr)_440px] xl:items-start'
+              : ''
+          }
+        >
+          <section className="min-w-0 self-start">{workspaceEvaluationContent}</section>
 
-          <aside className="hidden h-fit self-start lg:block">
-            <div className="fixed right-4 top-24 z-30 w-[420px] 2xl:right-[max(1rem,calc((100vw-88rem)/2+1rem))]">
-              <ListingLeadPanel
-                space={space}
-                pageType="listing_details"
-                showTourAction
-                onConsultantResolved={handleConsultantResolved}
-                onPrimaryAction={openWorkspaceEnquiry}
-                onSecondaryAction={() => setTourBookingOpen(true)}
-              />
-            </div>
-          </aside>
+          {desktopSidebar ? (
+            <aside className="relative hidden h-fit self-start xl:sticky xl:top-[132px] xl:block">
+              {desktopSidebar}
+            </aside>
+          ) : null}
         </div>
-      ) : (
-        <div className="relative min-w-0">
-          <div
-            className="min-w-0 transition-[padding-right] duration-300 ease-in-out"
-            style={{ paddingRight: `${desktopPanelWidth}px` }}
-          >
-            {leftContent}
+
+        {mobileSidebar ? (
+          <div className="xl:hidden">
+            {mobileSidebar}
           </div>
+        ) : null}
 
-          {ui.booking && (
-            <div className="hidden lg:block fixed right-0 top-[80px] z-40 h-[calc(100dvh-80px)] w-[420px]">
-
-              <div className="flex h-full flex-col overflow-hidden rounded-l-[28px] border border-slate-100 bg-white shadow-sm">
-
-
-                {/* Scrollable Content */}
-                <div className="flex-1 overflow-y-auto">
-                  {bookingCard}
-                </div>
-              </div>
-            </div>
-          )}
-
-        </div>
-      )}
+        <div className="pt-2">{postContentSections}</div>
+      </div>
 
       {showMobileStickyBar && (
         <div className="fixed inset-x-0 bottom-0 z-[80] lg:hidden">

@@ -26,7 +26,7 @@ export default function ListingDetailsPageClient({ slug }) {
   return (
     <>
       <Header />
-      <main className="min-h-screen overflow-x-hidden bg-background">
+      <main className="min-h-screen bg-background">
         <ListingDetailsInteractive slug={slug} loading={isLoading} error={isError} />
       </main>
     </>
