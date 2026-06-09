@@ -6,6 +6,7 @@ export const OTP_REGEX = /^\d{6}$/;
 export const USERNAME_REGEX = /^[a-z0-9](?:[a-z0-9]|[._](?=[a-z0-9])){1,18}[a-z0-9]$/;
 
 export const AUTH_STORAGE_KEYS = ["accessToken", "refreshToken", "user"];
+export const AUTH_INTENT_STORAGE_PREFIX = "thinksync-auth-intent:";
 
 function safeWindow() {
   return typeof window !== "undefined" ? window : null;
@@ -143,8 +144,82 @@ export function getPostLoginDestination() {
   return "/dashboard";
 }
 
-export function getLoginRouteForPath() {
-  return "/login";
+export function isSafeRelativePath(value) {
+  const text = String(value || "").trim();
+  return Boolean(text) && text.startsWith("/") && !text.startsWith("//");
+}
+
+export function getCurrentRelativeUrl() {
+  const win = safeWindow();
+  if (!win) return "/";
+
+  return `${win.location.pathname || "/"}${win.location.search || ""}${win.location.hash || ""}`;
+}
+
+export function storeAuthIntent({ returnTo, state = null } = {}) {
+  const win = safeWindow();
+  if (!win) return null;
+
+  const nextReturnTo = isSafeRelativePath(returnTo) ? returnTo : getCurrentRelativeUrl();
+  const intentId =
+    typeof win.crypto?.randomUUID === "function"
+      ? win.crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+
+  win.sessionStorage.setItem(
+    `${AUTH_INTENT_STORAGE_PREFIX}${intentId}`,
+    JSON.stringify({
+      returnTo: nextReturnTo,
+      state,
+      createdAt: Date.now(),
+    }),
+  );
+
+  return intentId;
+}
+
+export function readAuthIntent(intentId) {
+  const win = safeWindow();
+  if (!win || !intentId) return null;
+
+  const raw = win.sessionStorage.getItem(`${AUTH_INTENT_STORAGE_PREFIX}${intentId}`);
+  if (!raw) return null;
+
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && isSafeRelativePath(parsed.returnTo) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function consumeAuthIntent(intentId) {
+  const win = safeWindow();
+  if (!win || !intentId) return null;
+
+  const parsed = readAuthIntent(intentId);
+  win.sessionStorage.removeItem(`${AUTH_INTENT_STORAGE_PREFIX}${intentId}`);
+  return parsed;
+}
+
+export function getAuthIntentDestination(intentId, fallback = "/dashboard") {
+  const intent = consumeAuthIntent(intentId);
+  return intent?.returnTo && isSafeRelativePath(intent.returnTo)
+    ? intent.returnTo
+    : fallback;
+}
+
+export function getLoginRouteForPath(returnTo = null) {
+  const nextReturnTo =
+    isSafeRelativePath(returnTo) ? returnTo : getCurrentRelativeUrl();
+  const intentId = storeAuthIntent({ returnTo: nextReturnTo });
+  return intentId ? `/login?intent=${encodeURIComponent(intentId)}` : "/login";
+}
+
+export function redirectToLoginWithIntent(router, returnTo = null) {
+  const nextPath = getLoginRouteForPath(returnTo);
+  router?.replace?.(nextPath);
+  return nextPath;
 }
 
 export function isAbsoluteUrl(value) {

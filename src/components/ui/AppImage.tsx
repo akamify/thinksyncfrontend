@@ -80,7 +80,8 @@ function AppImage({
     }
   };
 
-  const isExternal = imageSrc.startsWith('http');
+  const isTransientSource =
+    imageSrc.startsWith('blob:') || imageSrc.startsWith('data:');
 
   return (
     <div 
@@ -120,7 +121,7 @@ function AppImage({
         transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
         className="h-full w-full"
       >
-        {isExternal ? (
+        {isTransientSource ? (
           <img
             src={imageSrc}
             alt={alt}
@@ -139,6 +140,7 @@ function AppImage({
             sizes={sizes}
             priority={priority}
             quality={quality}
+            unoptimized={props.unoptimized}
             className={`object-cover ${className} ${onClick ? 'cursor-pointer hover:brightness-90 transition-all' : ''}`}
             onLoad={handleLoad}
             onError={handleError}

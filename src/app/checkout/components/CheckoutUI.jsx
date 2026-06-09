@@ -39,6 +39,7 @@ export default function CheckoutUI({
   onClear,
   unresolvedPlanId,
   couponSection = null,
+  validationIssues = [],
 }) {
   const paymentMethods = [
     { id: 'upi', label: 'UPI', desc: 'Pay instantly with UPI apps', accent: 'from-emerald-500 to-teal-500' },
@@ -81,6 +82,19 @@ export default function CheckoutUI({
             <strong className="block text-sm sm:text-base">Booking saved safely</strong>
             <div className="mt-1 text-sm leading-6 text-indigo-700">
               Your booking draft is stored on the server. You can refresh this page or resume payment later.
+            </div>
+          </div>
+        )}
+
+        {validationIssues.length > 0 && (
+          <div className="mb-6 rounded-3xl border border-amber-200 bg-amber-50 px-4 py-4 text-amber-900 shadow-sm">
+            <strong className="block text-sm sm:text-base">Review required before payment</strong>
+            <div className="mt-2 space-y-2 text-sm leading-6 text-amber-800">
+              {validationIssues.map((issue, index) => (
+                <div key={`${issue?.code || "issue"}-${index}`}>
+                  {issue?.message || "This booking draft needs your review."}
+                </div>
+              ))}
             </div>
           </div>
         )}

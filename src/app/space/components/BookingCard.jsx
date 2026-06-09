@@ -3,8 +3,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Trash2 } from 'lucide-react';
 import { useSpaceStore } from '../../../store/useSpaceStore';
-import { useQuery } from '@tanstack/react-query';
-import axios from 'axios';
 import { useRouter } from 'next/navigation';
 import { createInternalWorkspaceBooking } from '../../../lib/api';
 import {
@@ -19,27 +17,6 @@ import {
 } from '../../../utils/booking';
 
 const GST_RATE = 0.18;
-
-const getSlugFromUrl = () => {
-  try {
-    if (typeof window === 'undefined') return null;
-
-    const searchParams = new URLSearchParams(window.location.search);
-    const qSlug = searchParams.get('slug') || searchParams.get('id');
-    if (qSlug) return qSlug;
-
-    const parts = window.location.pathname.split('/').filter(Boolean);
-    return parts.length ? parts[parts.length - 1] : null;
-  } catch {
-    return null;
-  }
-};
-
-const fetchSpaceBySlug = async (slug) => {
-  if (!slug) return null;
-  const res = await axios.get(`/api/space/${slug}`);
-  return res.data?.data || null;
-};
 
 const humanizeLabel = (value) => {
   if (value == null) return '';
@@ -143,6 +120,7 @@ const buildSelectionBreakdown = (chargeLines = [], pricing = {}) => {
 };
 
 export default function BookingCard({
+  space: propSpace = null,
   spaceName: propSpaceName,
   basePrice: propBasePrice = 150,
   selection = null,
@@ -150,10 +128,8 @@ export default function BookingCard({
   className = '',
 }) {
   const router = useRouter();
-  const [slug, setSlug] = useState(null);
 
   const selectedSpace = useSpaceStore((s) => s.selectedSpace);
-  const setSelectedSpace = useSpaceStore((s) => s.setSelectedSpace);
   const cart = useSpaceStore((s) => s.cart);
   const addToCart = useSpaceStore((s) => s.addToCart);
   const removeFromCart = useSpaceStore((s) => s.removeFromCart);
@@ -171,23 +147,6 @@ export default function BookingCard({
   const dropdownRef = useRef(null);
 
   useEffect(() => {
-    setSlug(getSlugFromUrl());
-  }, []);
-
-  const { data: fetchedSpace } = useQuery({
-    queryKey: ['space', slug],
-    queryFn: ({ queryKey }) => fetchSpaceBySlug(queryKey[1]),
-    enabled: !selectedSpace && Boolean(slug),
-    staleTime: 1000 * 60 * 5,
-  });
-
-  useEffect(() => {
-    if (fetchedSpace && !selectedSpace) {
-      setSelectedSpace(fetchedSpace);
-    }
-  }, [fetchedSpace, selectedSpace, setSelectedSpace]);
-
-  useEffect(() => {
     const onOutsideClick = (e) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
         setAddonsOpen(false);
@@ -198,7 +157,7 @@ export default function BookingCard({
     return () => document.removeEventListener('mousedown', onOutsideClick);
   }, []);
 
-  const space = selectedSpace || fetchedSpace || null;
+  const space = propSpace || selectedSpace || null;
 
   const isHourlyMode = selection?.mode === 'Time Slots';
   const isRangeMode = selection?.mode === 'Date Range';
@@ -891,6 +850,14 @@ export default function BookingCard({
     return `${count} day${count === 1 ? '' : 's'} selected`;
   }, [selection]);
 
+  const blockingValidationIssues = useMemo(
+    () =>
+      Array.isArray(selection?.validationIssues)
+        ? selection.validationIssues.filter((issue) => issue?.blocking !== false)
+        : [],
+    [selection?.validationIssues],
+  );
+
   return (
     <div
       className={`w-full rounded-3xl border border-white/60 bg-white/80 p-6 shadow-[0_8px_30px_rgb(0,0,0,0.06)] backdrop-blur-xl ${className}`}
@@ -1114,11 +1081,21 @@ export default function BookingCard({
         </div>
       )}
 
+      {blockingValidationIssues.length > 0 && (
+        <div className="mb-5 space-y-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-700">
+          {blockingValidationIssues.map((issue, index) => (
+            <div key={`${issue?.code || 'issue'}-${index}`}>
+              {issue?.message || 'Review your saved booking selection before continuing.'}
+            </div>
+          ))}
+        </div>
+      )}
+
       {baseItem && (
         <div className="mt-auto flex flex-col gap-3">
           <button
             onClick={handleBookNow}
-            disabled={submitting}
+            disabled={submitting || blockingValidationIssues.length > 0}
             className="w-full rounded-xl bg-gradient-to-r from-orange-500 to-orange-600 py-3.5 text-base font-bold text-white shadow-[0_4px_14px_0_rgba(249,115,22,0.39)] transition-all hover:from-orange-600 hover:to-orange-700 hover:shadow-[0_6px_20px_rgba(249,115,22,0.23)] active:scale-[0.98]"
             type="button"
           >
@@ -1132,6 +1109,7 @@ export default function BookingCard({
           {!isInternalReservation ? (
             <button
               onClick={handleAddToCart}
+              disabled={blockingValidationIssues.length > 0}
               className="w-full rounded-xl border-2 border-slate-200 bg-transparent py-3 text-base font-bold text-slate-700 transition-all hover:border-slate-300 hover:bg-slate-50 active:scale-[0.98]"
               type="button"
             >

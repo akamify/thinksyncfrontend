@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Suspense, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { sendOtp } from "../../lib/api";
 import useUserRedirectIfLoggedIn from "../../hooks/useAdminRedirect";
 import { isValidIdentifier, normalizeIdentifier } from "../../lib/auth";
@@ -28,6 +28,7 @@ function LoginFallback() {
 
 function UserLoginContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   useUserRedirectIfLoggedIn();
 
   const [identifier, setIdentifier] = useState("");
@@ -55,8 +56,16 @@ function UserLoginContent() {
     try {
       await sendOtp({ identifier: normalized });
       setMessage("OTP has been sent. Please check your email or SMS.");
+      const intent = searchParams?.get("intent");
+      const nextQuery = new URLSearchParams({
+        identifier: normalized,
+        source: "login",
+      });
+      if (intent) {
+        nextQuery.set("intent", intent);
+      }
       router.push(
-        `/user-verification?identifier=${encodeURIComponent(normalized)}&source=login`,
+        `/user-verification?${nextQuery.toString()}`,
       );
     } catch (err) {
       const serverMessage = err?.response?.data?.message || err?.message;

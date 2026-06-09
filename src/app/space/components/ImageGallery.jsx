@@ -163,6 +163,7 @@ function buildMediaItems(space) {
       id: `video-${video.s3Key || "main"}`,
       type: "video",
       url: video.url,
+      mimeType: video.mimeType || "video/mp4",
       poster: video.poster || "",
       caption: video.caption || space?.name || "Space video",
     });
@@ -256,13 +257,14 @@ function MediaRenderer({
       <div className="absolute inset-0 bg-black">
         <video
           key={`${item.id}-${item.url}-${mode}`}
-          src={item.url}
           controls
           playsInline
           preload="metadata"
           className="absolute inset-0 h-full w-full object-contain"
           poster={item.poster || undefined}
-        />
+        >
+          <source src={item.url} type={item.mimeType || "video/mp4"} />
+        </video>
         {!item.url ? <VideoPlaceholder label={item.caption || "Video"} /> : null}
       </div>
     );

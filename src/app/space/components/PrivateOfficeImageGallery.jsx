@@ -78,6 +78,7 @@ export default function PrivateOfficeImageGallery({ space }) {
         id: `video-${video.s3Key || "main"}`,
         type: "video",
         url: video.url,
+        mimeType: video.mimeType || "video/mp4",
         poster: video.poster || "",
         caption: video.caption || space?.name || "space video",
       });
@@ -456,12 +457,13 @@ export default function PrivateOfficeImageGallery({ space }) {
                 </>
               ) : (
                 <video
-                  src={current.url}
                   poster={current.poster || undefined}
                   controls
                   autoPlay
                   className="h-full w-full object-contain"
-                />
+                >
+                  <source src={current.url} type={current.mimeType || "video/mp4"} />
+                </video>
               )}
 
               <button

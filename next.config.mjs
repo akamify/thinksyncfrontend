@@ -1,25 +1,35 @@
 /** @type {import('next').NextConfig} */
+const assetHosts = [
+  process.env.NEXT_PUBLIC_ASSET_HOST,
+  process.env.NEXT_PUBLIC_S3_HOSTNAME,
+  process.env.NEXT_PUBLIC_MEDIA_HOST,
+  "my-app-images-0565.s3.eu-north-1.amazonaws.com",
+]
+  .filter(Boolean)
+  .map((value) => String(value).replace(/^https?:\/\//, "").replace(/\/.*$/, ""));
+
+const uniqueAssetHosts = [...new Set(assetHosts)];
+
 const nextConfig = {
   productionBrowserSourceMaps: true,
 
   distDir: process.env.DIST_DIR || ".next",
 
   typescript: {
-    ignoreBuildErrors: true, // ⚠️ production me false rakhna better
+    ignoreBuildErrors: true,
   },
 
   eslint: {
-    ignoreDuringBuilds: true, // ⚠️ production me false rakhna better
+    ignoreDuringBuilds: true,
   },
 
   images: {
-    // ✅ domains removed (deprecated)
     remotePatterns: [
-      {
+      ...uniqueAssetHosts.map((hostname) => ({
         protocol: "https",
-        hostname: "my-app-images-0565.s3.eu-north-1.amazonaws.com",
+        hostname,
         pathname: "/**",
-      },
+      })),
       {
         protocol: "https",
         hostname: "images.unsplash.com",
@@ -35,7 +45,6 @@ const nextConfig = {
     ],
   },
 
-  // ❌ REMOVE redirect (VERY IMPORTANT)
   async redirects() {
     return [];
   },

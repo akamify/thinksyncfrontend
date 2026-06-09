@@ -4,7 +4,11 @@ import { useEffect } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { clearAccessToken, getAccessToken, getKycConfigAndStatus } from "@/lib/api";
-import { getPostLoginDestination, redirectTo } from "@/lib/auth";
+import {
+  getAuthIntentDestination,
+  getPostLoginDestination,
+  redirectTo,
+} from "@/lib/auth";
 
 export const useRedirectIfLoggedIn = () => {
   const router = useRouter();
@@ -66,10 +70,16 @@ export default function useUserRedirectIfLoggedIn() {
     if (auth?.loading) return;
 
     const token = getAccessToken();
-    if (!token || searchParams?.get("intent")) return;
+    if (!token) return;
 
     if (auth?.role) {
-      router.replace(getPostLoginDestination({ role: auth.role, status: auth.status }));
+      const intentId = searchParams?.get("intent");
+      router.replace(
+        getAuthIntentDestination(
+          intentId,
+          getPostLoginDestination({ role: auth.role, status: auth.status }),
+        ),
+      );
       return;
     }
 

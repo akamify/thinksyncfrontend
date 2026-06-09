@@ -1,6 +1,6 @@
 // lib/centralapi.js
 import axios from "axios";
-import { clearAuthStorage, getLoginRouteForPath } from "./auth";
+import { clearAuthStorage, getCurrentRelativeUrl, getLoginRouteForPath } from "./auth";
 import { getApiBaseUrl } from "./apiBase";
 
 const api = axios.create({
@@ -94,7 +94,7 @@ api.interceptors.response.use(
         clearAuthStorage();
 
         if (typeof window !== "undefined") {
-          const loginRoute = getLoginRouteForPath(window.location.pathname);
+          const loginRoute = getLoginRouteForPath(getCurrentRelativeUrl());
           window.location.replace(loginRoute);
         }
 

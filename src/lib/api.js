@@ -169,6 +169,41 @@ export const getCheckoutBooking = async (bookingId) => {
   return data;
 };
 
+export const listBookingDrafts = async (params = {}) => {
+  const { data } = await api.get("/booking-drafts", { params });
+  return data;
+};
+
+export const getActiveBookingDraft = async () => {
+  const { data } = await api.get("/booking-drafts/active");
+  return data;
+};
+
+export const createBookingDraft = async (payload) => {
+  const { data } = await api.post("/booking-drafts", payload);
+  return data;
+};
+
+export const getBookingDraft = async (draftId) => {
+  const { data } = await api.get(`/booking-drafts/${draftId}`);
+  return data;
+};
+
+export const updateBookingDraft = async (draftId, payload) => {
+  const { data } = await api.patch(`/booking-drafts/${draftId}`, payload);
+  return data;
+};
+
+export const cancelBookingDraft = async (draftId, payload = {}) => {
+  const { data } = await api.post(`/booking-drafts/${draftId}/cancel`, payload);
+  return data;
+};
+
+export const checkoutBookingDraft = async (draftId, payload = {}) => {
+  const { data } = await api.post(`/booking-drafts/${draftId}/checkout`, payload);
+  return data;
+};
+
 export const retryBookingPayment = async (bookingId) => {
   const { data } = await api.post(`/payout/me/bookings/${bookingId}/retry-payment`);
   return data;

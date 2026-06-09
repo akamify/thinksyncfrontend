@@ -13,7 +13,6 @@ import {
   SquareCenterlineDashedVertical,
 } from 'lucide-react';
 
-import { fetchSpaceDetails } from '@/lib/api';
 import { useSpaceStore } from '@/store/useSpaceStore';
 import {
   formatCurrency,
@@ -458,10 +457,7 @@ export default function SpaceCard({
     if (!listing?.slug) return;
 
     try {
-      const full = detail || (await fetchSpaceDetails(listing.slug));
-      setSelectedSpace(full);
-    } catch (error) {
-      console.error('Failed to prefetch space details:', error);
+      setSelectedSpace(detail || listing);
     } finally {
       router.push(detailHref);
     }

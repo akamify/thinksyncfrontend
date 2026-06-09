@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { verifyUserOtp, setAccessToken, sendOtp } from "../../lib/api";
 import { useAuth } from "../../context/AuthContext";
 import {
+  getAuthIntentDestination,
   getAuthUserFromResponse,
   getPostLoginDestination,
   isValidOtp,
@@ -56,6 +57,7 @@ function UserVerifyOtpContent() {
   const [identifierFromUrl, setIdentifierFromUrl] = useState("");
   const [identifier, setIdentifier] = useState("");
   const [source, setSource] = useState("login");
+  const [intentId, setIntentId] = useState("");
   const [otp, setOtp] = useState("");
   const [loading, setLoading] = useState(false);
   const [resendLoading, setResendLoading] = useState(false);
@@ -66,6 +68,7 @@ function UserVerifyOtpContent() {
   useEffect(() => {
     const nextIdentifier = normalizeIdentifier(searchParams?.get("identifier"));
     const nextSource = searchParams?.get("source") || "login";
+    const nextIntentId = searchParams?.get("intent") || "";
 
     if (!nextIdentifier) {
       router.replace(nextSource === "signup" ? "/signup" : "/login");
@@ -75,6 +78,7 @@ function UserVerifyOtpContent() {
     setIdentifierFromUrl(nextIdentifier);
     setIdentifier(nextIdentifier);
     setSource(nextSource);
+    setIntentId(nextIntentId);
   }, [router, searchParams]);
 
   useEffect(() => {
@@ -126,11 +130,14 @@ function UserVerifyOtpContent() {
       });
 
       redirectTo(
-        getPostLoginDestination({
-          role: authUser.role,
-          status: authUser.status || "verified",
-          customRoles: authUser.customRoles,
-        }),
+        getAuthIntentDestination(
+          intentId,
+          getPostLoginDestination({
+            role: authUser.role,
+            status: authUser.status || "verified",
+            customRoles: authUser.customRoles,
+          }),
+        ),
         router,
       );
     } catch (err) {

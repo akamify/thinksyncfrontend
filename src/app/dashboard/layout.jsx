@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { getUserProfile } from "../../lib/api";
 import { useAuth } from "../../context/AuthContext";
+import { redirectToLoginWithIntent } from "../../lib/auth";
 import PendingReviewPrompt from "../../components/PendingReviewPrompt";
 
 const navItems = [
@@ -134,7 +135,7 @@ function SidebarNav({ pathname, onNavigate }) {
 export default function DashboardLayout({ children, user: initialUser = null }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { logout, isEmployee, workspaceHome, company } = useAuth();
+  const { logout, isEmployee, workspaceHome, company, user, loading: authLoading } = useAuth();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -142,6 +143,13 @@ export default function DashboardLayout({ children, user: initialUser = null }) 
   const [profileLoading, setProfileLoading] = useState(true);
 
   const closeMobile = () => setMobileMenuOpen(false);
+
+  useEffect(() => {
+    if (authLoading) return;
+    if (!user?._id) {
+      redirectToLoginWithIntent(router);
+    }
+  }, [authLoading, router, user?._id]);
 
   useEffect(() => {
     const loadProfile = async () => {

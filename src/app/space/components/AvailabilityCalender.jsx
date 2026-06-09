@@ -54,6 +54,7 @@ const isContinuousDates = (dates = []) => {
 export default function AvailabilityCalendar({
   spaceId,
   bookingTarget = null,
+  initialSelection = null,
   openingHour = 9,
   closingHour = 21,
   getOperatingHoursForDate,
@@ -102,6 +103,7 @@ export default function AvailabilityCalendar({
   } = useAvailability({
     spaceId,
     bookingTarget,
+    initialSelection,
     openingHour,
     closingHour,
     getOperatingHoursForDate,

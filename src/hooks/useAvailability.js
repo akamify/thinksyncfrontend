@@ -635,6 +635,7 @@ function buildBookingsByDateMap(bookings = []) {
 export function useAvailability({
   spaceId,
   bookingTarget,
+  initialSelection = null,
   openingHour = 9,
   closingHour = 21,
   getOperatingHoursForDate,
@@ -655,10 +656,13 @@ export function useAvailability({
   const [, setAnchorHourIndex] = useState(null);
   const [selectedRangeKeys, setSelectedRangeKeys] = useState([]);
   const [now, setNow] = useState(() => new Date());
+  const [userAdjustedSelection, setUserAdjustedSelection] = useState(false);
 
   const requestIdRef = useRef(0);
   const dayMetaCacheRef = useRef(new Map());
   const planInitKeyRef = useRef('');
+  const initialSelectionKeyRef = useRef('');
+  const initialSlotsHydratedKeyRef = useRef('');
 
   const today = useMemo(() => startOfDay(now), [now]);
   const maxBookableDate = useMemo(() => startOfDay(getMaxBookableDate(now)), [now]);
@@ -730,10 +734,71 @@ export function useAvailability({
     setSelectedSlotIndexes([]);
     setAnchorHourIndex(null);
     setSelectedRangeKeys([]);
+    initialSlotsHydratedKeyRef.current = '';
+    setUserAdjustedSelection(false);
     if (bookingTarget?.mode === 'plan') {
       setActiveTab('Date Range');
     }
   }, [bookingTarget, spaceId]);
+
+  useEffect(() => {
+    const selectionKey = JSON.stringify({
+      spaceId,
+      targetMode: bookingTarget?.mode || '',
+      targetId: bookingTarget?.id || '',
+      startDateTime: initialSelection?.startDateTime || '',
+      endDateTime: initialSelection?.endDateTime || '',
+      bookingType: initialSelection?.bookingType || '',
+      selectedDateKeys: initialSelection?.selectedDateKeys || [],
+      selectedSlots: (initialSelection?.selectedSlots || []).map((slot) => ({
+        start: slot?.start || '',
+        end: slot?.end || '',
+      })),
+    });
+
+    if (!initialSelection?.startDateTime || initialSelectionKeyRef.current === selectionKey) {
+      return;
+    }
+
+    initialSelectionKeyRef.current = selectionKey;
+    initialSlotsHydratedKeyRef.current = '';
+
+    const isTimeSlotsMode =
+      initialSelection?.mode === 'Time Slots' ||
+      (Array.isArray(initialSelection?.selectedSlots) &&
+        initialSelection.selectedSlots.length > 0 &&
+        normalizePlan(initialSelection?.bookingType) === 'hourly');
+
+    const nextSelectedDate = initialSelection?.selectedDate
+      ? new Date(initialSelection.selectedDate)
+      : initialSelection?.startDateTime
+      ? new Date(initialSelection.startDateTime)
+      : new Date();
+
+    if (!Number.isNaN(nextSelectedDate.getTime())) {
+      nextSelectedDate.setHours(0, 0, 0, 0);
+      setSelectedDate(nextSelectedDate);
+      setCurrentMonth(startOfMonth(nextSelectedDate));
+    }
+
+    setActiveTab(isTimeSlotsMode ? 'Time Slots' : 'Date Range');
+    setSelectedRangeKeys(
+      Array.isArray(initialSelection?.selectedDateKeys)
+        ? initialSelection.selectedDateKeys.filter(Boolean)
+        : [],
+    );
+    setUserAdjustedSelection(false);
+
+    if (!isTimeSlotsMode) {
+      setSelectedSlotIndexes([]);
+      setAnchorHourIndex(null);
+    }
+  }, [
+    bookingTarget?.id,
+    bookingTarget?.mode,
+    initialSelection,
+    spaceId,
+  ]);
 
   useEffect(() => {
     if (selectedDate && !isSameMonth(selectedDate, currentMonth)) {
@@ -1122,6 +1187,51 @@ export function useAvailability({
     );
   }, [hourlyAvailability, selectedDate, now, visibleBookingsByDate, isDayClosed]);
 
+  useEffect(() => {
+    if (
+      !initialSelection?.startDateTime ||
+      !Array.isArray(initialSelection?.selectedSlots) ||
+      initialSelection.selectedSlots.length === 0 ||
+      activeTab !== 'Time Slots' ||
+      !hourlyAvailability.length
+    ) {
+      return;
+    }
+
+    const slotHydrationKey = JSON.stringify({
+      spaceId,
+      startDateTime: initialSelection.startDateTime,
+      selectedSlots: initialSelection.selectedSlots.map((slot) => ({
+        start: slot?.start || '',
+        end: slot?.end || '',
+      })),
+    });
+
+    if (initialSlotsHydratedKeyRef.current === slotHydrationKey) {
+      return;
+    }
+
+    const desiredKeys = new Set(
+      initialSelection.selectedSlots.map((slot) =>
+        `${new Date(slot?.start || '').toISOString()}|${new Date(slot?.end || '').toISOString()}`,
+      ),
+    );
+
+    const nextIndexes = hourlyAvailability
+      .map((slot, index) => ({
+        index,
+        key: `${slot.start.toISOString()}|${slot.end.toISOString()}`,
+      }))
+      .filter((slot) => desiredKeys.has(slot.key))
+      .map((slot) => slot.index);
+
+    if (nextIndexes.length > 0) {
+      setSelectedSlotIndexes(nextIndexes);
+      setAnchorHourIndex(nextIndexes[0] ?? null);
+      initialSlotsHydratedKeyRef.current = slotHydrationKey;
+    }
+  }, [activeTab, hourlyAvailability, initialSelection, spaceId]);
+
   const selectedHourlyBlocks = useMemo(() => {
     return selectedSlotIndexes
       .map((index) => hourlyAvailability[index])
@@ -1158,6 +1268,78 @@ export function useAvailability({
     () => formatSelectedDateLabel(selectedRangeDates),
     [selectedRangeDates]
   );
+
+  const restorationIssues = useMemo(() => {
+    if (!initialSelection?.startDateTime || userAdjustedSelection) return [];
+
+    const issues = [];
+    const initialMode =
+      initialSelection?.mode ||
+      (Array.isArray(initialSelection?.selectedSlots) &&
+      initialSelection.selectedSlots.length > 0
+        ? 'Time Slots'
+        : 'Date Range');
+
+    if (initialMode === 'Time Slots') {
+      const requestedSlots = Array.isArray(initialSelection?.selectedSlots)
+        ? initialSelection.selectedSlots
+        : [];
+
+      const availableKeys = new Set(
+        hourlyAvailability
+          .filter((slot) => slot?.available && !slot?.isPast)
+          .map((slot) => `${slot.start.toISOString()}|${slot.end.toISOString()}`),
+      );
+
+      const missingSlots = requestedSlots.filter((slot) => {
+        const start = slot?.start ? new Date(slot.start) : null;
+        const end = slot?.end ? new Date(slot.end) : null;
+        if (!start || !end || Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+          return false;
+        }
+        return !availableKeys.has(`${start.toISOString()}|${end.toISOString()}`);
+      });
+
+      if (missingSlots.length > 0) {
+        issues.push({
+          code: 'restored_slots_unavailable',
+          message:
+            'Some previously selected time slots are no longer available. Review your saved selection before continuing.',
+          blocking: true,
+          severity: 'error',
+          meta: {
+            missingSlots: missingSlots.map((slot) => slot?.label || slot?.start || ''),
+          },
+        });
+      }
+    } else {
+      const requestedKeys = Array.isArray(initialSelection?.selectedDateKeys)
+        ? initialSelection.selectedDateKeys
+        : [];
+
+      const unavailableDates = requestedKeys.filter((key) => {
+        const date = parseDateKey(key);
+        if (!date) return false;
+        const meta = getDayMeta(date);
+        return ['closed', 'locked', 'past', 'full'].includes(meta.status);
+      });
+
+      if (unavailableDates.length > 0) {
+        issues.push({
+          code: 'restored_dates_unavailable',
+          message:
+            'Some previously selected dates are no longer available. Review your saved date selection before continuing.',
+          blocking: true,
+          severity: 'error',
+          meta: {
+            unavailableDates,
+          },
+        });
+      }
+    }
+
+    return issues;
+  }, [getDayMeta, hourlyAvailability, initialSelection, userAdjustedSelection]);
 
   const isRangeDateSelectable = useCallback(
     (date) => {
@@ -1372,6 +1554,7 @@ export function useAvailability({
       setCurrentMonth(startOfMonth(day));
       setSelectedSlotIndexes([]);
       setAnchorHourIndex(null);
+      setUserAdjustedSelection(true);
     },
     [getDayMeta, isPlanPurchaseMode]
   );
@@ -1381,6 +1564,7 @@ export function useAvailability({
       if (isPlanPurchaseMode) return;
       const slot = hourlyAvailability[index];
       if (!slot || !slot.available || slot.isPast) return;
+      setUserAdjustedSelection(true);
 
       setSelectedSlotIndexes((previous) => {
         const alreadySelected = previous.includes(index);
@@ -1438,6 +1622,7 @@ export function useAvailability({
 
       const clickedDate = startOfDay(day);
       const key = meta.dateKey;
+      setUserAdjustedSelection(true);
 
       if (isPlanPurchaseMode) {
         if (planPurchaseType === 'monthly') return;
@@ -1478,6 +1663,7 @@ export function useAvailability({
     (value) => {
       const date = fromInputDateValue(value);
       if (!date) return;
+      setUserAdjustedSelection(true);
 
       const meta = getDayMeta(date);
       if (['closed', 'locked', 'past', 'full'].includes(meta.status)) return;
@@ -1524,6 +1710,7 @@ export function useAvailability({
       if (isPlanPurchaseMode) return;
       const date = fromInputDateValue(value);
       if (!date) return;
+      setUserAdjustedSelection(true);
 
       const meta = getDayMeta(date);
       if (['closed', 'locked', 'past', 'full'].includes(meta.status)) return;
@@ -1550,6 +1737,10 @@ export function useAvailability({
   useEffect(() => {
     if (typeof onSelectionChange !== 'function') return;
 
+    const blockingRestorationIssues = restorationIssues.filter(
+      (issue) => issue?.blocking !== false,
+    );
+
     onSelectionChange({
       mode: isPlanPurchaseMode ? 'Date Range' : activeTab,
       selectedDate,
@@ -1572,11 +1763,13 @@ export function useAvailability({
       displayStart: selectionComputation.displayStart,
       displayEnd: selectionComputation.displayEnd,
       summaryLabel: selectionComputation.summaryLabel,
-      canBook: selectionComputation.canBook,
+      canBook: selectionComputation.canBook && blockingRestorationIssues.length === 0,
       autoSwitchedPlan: selectionComputation.bookingType,
       hasGaps: selectionComputation.hasGaps,
       hasPartialDays: selectionComputation.hasPartialDays,
       selectedDateCount: selectionComputation.selectedDateCount,
+      validationIssues: restorationIssues,
+      needsReview: blockingRestorationIssues.length > 0,
       spaceId,
       bookingTarget: bookingTarget || null,
       refreshBookings,
@@ -1597,6 +1790,7 @@ export function useAvailability({
     selectedRangeDates,
     selectedSlot,
     selectedTimeRangeLabel,
+    restorationIssues,
     selectionComputation,
     spaceId,
   ]);

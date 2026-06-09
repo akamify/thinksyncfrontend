@@ -1,16 +1,13 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  ChevronRight,
-  Filter,
   Sparkles,
   ShoppingBag,
   Star,
   X,
-  MessageCircle,
-  Plus,
 } from "lucide-react";
 import { useSpaceStore } from "../../../store/useSpaceStore";
 
@@ -45,20 +42,87 @@ function normalizeArray(value) {
   return Array.isArray(value) ? value.filter(Boolean) : [];
 }
 
+function getStorageAssetHost() {
+  const configuredHost =
+    process.env.NEXT_PUBLIC_ASSET_HOST ||
+    process.env.NEXT_PUBLIC_S3_HOSTNAME ||
+    process.env.NEXT_PUBLIC_MEDIA_HOST ||
+    "my-app-images-0565.s3.eu-north-1.amazonaws.com";
+
+  return String(configuredHost || "")
+    .replace(/^https?:\/\//i, "")
+    .replace(/\/+$/, "")
+    .trim();
+}
+
+function buildStorageUrlFromKey(key) {
+  const cleanKey = String(key || "").trim().replace(/^\/+/, "");
+  const host = getStorageAssetHost();
+
+  if (!cleanKey || !host) return "";
+
+  const encodedKey = cleanKey
+    .split("/")
+    .map((segment) => encodeURIComponent(segment))
+    .join("/");
+
+  return `https://${host}/${encodedKey}`;
+}
+
+function getImageCandidates(image) {
+  if (!image) return [];
+
+  const raw = [
+    image.url,
+    image.previewUrl,
+    image.signedUrl,
+    image.imageUrl,
+    image.src,
+    buildStorageUrlFromKey(image.s3Key || image.key),
+  ].filter(Boolean);
+
+  const base = String(
+    process.env.NEXT_PUBLIC_API_BASE || "http://localhost:5000/api",
+  ).replace(/\/api\/?$/, "");
+
+  return Array.from(
+    new Set(
+      raw
+        .map((value) => {
+          const clean = String(value || "").trim();
+          if (!clean) return "";
+          if (/^(https?:|blob:|data:)/i.test(clean)) return clean;
+          return `${base}/${clean.replace(/^\/+/, "")}`;
+        })
+        .filter(Boolean),
+    ),
+  );
+}
+
+function getImageUrl(image) {
+  return getImageCandidates(image)[0] || "";
+}
+
 function getAddonImage(addon) {
   const images = normalizeArray(addon?.images);
-  return images[0]?.url || "";
+  return getImageUrl(images[0]);
 }
 
 function getAddonPrimaryImage(addon) {
   const images = normalizeArray(addon?.images);
-  return images[0] || null;
+  const primary =
+    images.find((image) => image?.isPrimary && getImageUrl(image)) ||
+    images.find((image) => getImageUrl(image)) ||
+    null;
+
+  return primary;
 }
 
-function GlassPill({ children, active = false, className = "" }) {
+function GlassPill({ children, active = false, className = "", onClick }) {
   return (
     <button
       type="button"
+      onClick={onClick}
       className={cn(
         "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold transition-all backdrop-blur-md",
         active
@@ -108,9 +172,6 @@ function DetailRow({ label, value }) {
   );
 }
 
-
-
-
 function AddonModal({ open, addon, onClose, onPrimaryAction, primaryLabel }) {
   useEffect(() => {
     if (!open) return;
@@ -135,8 +196,12 @@ function AddonModal({ open, addon, onClose, onPrimaryAction, primaryLabel }) {
   const images = normalizeArray(addon.images);
   const benefits = normalizeArray(addon.benefits);
   const tags = normalizeArray(addon.tags);
-  const mainImage = images[0]?.url || "";
-  const secondaryImages = images.slice(1, 5);
+  const primaryImage = getAddonPrimaryImage(addon);
+  const mainImage = getImageUrl(primaryImage);
+  const secondaryImages = images
+    .filter((image) => image !== primaryImage && getImageUrl(image))
+    .slice(0, 4);
+
   const currency = addon.currency || "INR";
   const priceText = formatPrice(addon.price, currency);
 
@@ -177,9 +242,7 @@ function AddonModal({ open, addon, onClose, onPrimaryAction, primaryLabel }) {
               <h2 className="mt-3 truncate text-2xl font-black tracking-tight text-white sm:text-3xl">
                 {addon.title || "Addon"}
               </h2>
-              <p className="mt-1 text-sm text-white/65">
-                Full addon details
-              </p>
+              <p className="mt-1 text-sm text-white/65">Full addon details</p>
             </div>
 
             <button
@@ -198,10 +261,13 @@ function AddonModal({ open, addon, onClose, onPrimaryAction, primaryLabel }) {
             <div className="overflow-hidden rounded-[28px] border border-white/15 bg-white/10 shadow-[0_20px_60px_rgba(15,23,42,0.15)]">
               <div className="relative aspect-[16/10] bg-slate-900/20">
                 {mainImage ? (
-                  <img
+                  <Image
                     src={mainImage}
                     alt={addon.title || "Addon"}
-                    className="h-full w-full object-cover"
+                    fill
+                    sizes="(max-width: 1024px) 100vw, 50vw"
+                    className="object-cover"
+                    priority
                   />
                 ) : (
                   <div className="flex h-full items-center justify-center text-sm text-white/60">
@@ -213,18 +279,26 @@ function AddonModal({ open, addon, onClose, onPrimaryAction, primaryLabel }) {
 
               {secondaryImages.length > 0 ? (
                 <div className="grid grid-cols-4 gap-2 p-3">
-                  {secondaryImages.map((img, idx) => (
-                    <div
-                      key={img?._id || img?.s3Key || img?.url || idx}
-                      className="overflow-hidden rounded-2xl border border-white/10 bg-white/5"
-                    >
-                      <img
-                        src={img?.url}
-                        alt={img?.caption || addon.title || "Addon image"}
-                        className="h-20 w-full object-cover"
-                      />
-                    </div>
-                  ))}
+                  {secondaryImages.map((img, idx) => {
+                    const imgUrl = getImageUrl(img);
+
+                    return (
+                      <div
+                        key={img?._id || img?.s3Key || img?.url || idx}
+                        className="overflow-hidden rounded-2xl border border-white/10 bg-white/5"
+                      >
+                        <div className="relative h-20 w-full">
+                          <Image
+                            src={imgUrl}
+                            alt={img?.caption || addon.title || "Addon image"}
+                            fill
+                            sizes="160px"
+                            className="object-cover"
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               ) : null}
             </div>
@@ -393,12 +467,10 @@ function AddonRail({
       ? SERVICE_CATEGORIES
       : SHOP_CATEGORIES;
 
-    const ordered = [
+    return [
       ...preferredOrder.filter((cat) => present.has(cat)),
       ...Array.from(present).filter((cat) => !preferredOrder.includes(cat)),
     ];
-
-    return ordered;
   }, [items, subtitle]);
 
   const filtered = useMemo(() => {
@@ -464,7 +536,6 @@ function AddonRail({
                 const priceText = formatPrice(addon.price, currency);
                 const shortDescription = addon.description || "";
                 const isShop = addon.type === "shop";
-                const image = getAddonPrimaryImage(addon);
 
                 return (
                   <motion.article
@@ -480,10 +551,12 @@ function AddonRail({
                       <div className="overflow-hidden rounded-[24px] bg-slate-100">
                         <div className="relative aspect-[4/3]">
                           {imageUrl ? (
-                            <img
+                            <Image
                               src={imageUrl}
                               alt={addon.title || "Addon"}
-                              className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]"
+                              fill
+                              sizes="(max-width: 768px) 80vw, 290px"
+                              className="object-cover transition duration-500 group-hover:scale-[1.04]"
                             />
                           ) : (
                             <div className="flex h-full items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200 text-slate-400">
@@ -545,7 +618,9 @@ function AddonRail({
                           </Badge>
                         ) : null}
 
-                        {isShop && addon?.stock !== null && addon?.stock !== undefined ? (
+                        {isShop &&
+                        addon?.stock !== null &&
+                        addon?.stock !== undefined ? (
                           <Badge className="border-violet-200/30 bg-violet-500/10 text-violet-700">
                             Stock {addon.stock}
                           </Badge>

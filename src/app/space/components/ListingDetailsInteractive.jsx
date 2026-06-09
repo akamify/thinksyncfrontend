@@ -6,7 +6,13 @@ import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { CalendarClock, ChevronDown, MapPin, Users, X } from 'lucide-react';
 
-import { fetchSpaceDetails } from '../../../lib/api';
+import {
+  createBookingDraft,
+  fetchSpaceDetails,
+  getBookingDraft,
+  listBookingDrafts,
+  updateBookingDraft,
+} from '../../../lib/api';
 import { useSpaceStore } from '../../../store/useSpaceStore';
 import { useAuth } from '../../../context/AuthContext';
 import {
@@ -17,6 +23,11 @@ import {
 } from '../../../utils/booking';
 import { buildContextualDetailBreadcrumbItems } from '../../../utils/breadcrumbs';
 import { getSpaceVariant } from '../../../utils/workspaceExperience';
+import {
+  buildBookingDraftPayloadFromSelection,
+  buildRestoredWorkspaceStateFromDraft,
+  doesBookingStateBelongToWorkspace,
+} from '../../../utils/bookingDraft';
 
 import ImageGallery from './ImageGallery';
 import SpaceOverview from './SpaceOverview';
@@ -144,23 +155,37 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
   const [mobileSummaryOpen, setMobileSummaryOpen] = useState(false);
   const [leadConsultant, setLeadConsultant] = useState(null);
   const [leadContext, setLeadContext] = useState(null);
+  const [draftAutosaveId, setDraftAutosaveId] = useState('');
 
   const calendarRef = useRef(null);
+  const draftVersionRef = useRef(0);
+  const draftSaveTimerRef = useRef(null);
+  const restoreAttemptKeyRef = useRef('');
 
   const addToCart = useSpaceStore((s) => s.addToCart);
+  const cart = useSpaceStore((s) => s.cart);
+  const currentSelectedBooking = useSpaceStore((s) => s.selectedBooking);
   const [addonSelection, setAddonSelection] = useState(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ['space', slug],
     queryFn: () => fetchSpaceDetails(slug),
     enabled: !!slug,
+    staleTime: 1000 * 60 * 5,
+    refetchOnWindowFocus: false,
   });
 
   useEffect(() => {
     if (data) setSelectedSpace(data);
   }, [data, setSelectedSpace]);
 
-  const space = data || selectedSpace || null;
+  useEffect(() => {
+    if (typeof window === 'undefined' || !slug) return;
+    const storedDraftId = window.sessionStorage.getItem(`thinksync-listing-draft:${slug}`) || '';
+    setDraftAutosaveId(storedDraftId);
+  }, [slug]);
+
+  const space = data || (selectedSpace?.slug === slug ? selectedSpace : null) || null;
   const spaceType = space?.spaceType || null;
   const variant = useMemo(() => getSpaceVariant(space || { spaceType }), [space, spaceType]);
   const isInternalWorkspaceFlow =
@@ -175,23 +200,207 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
 
  
 
-  useEffect(() => {
-    setSelectedResourceId(null);
-    setSelection(null);
-    setBookingTarget(null);
-    setMobileSummaryOpen(false);
+  const clearWorkspaceBookingState = useCallback(
+    ({ clearDraftReference = false } = {}) => {
+      setSelection(null);
+      setAddonSelection(null);
+      setSelectedResourceId(null);
+      setBookingTarget(null);
+      setMobileSummaryOpen(false);
+      clearBaseItem();
+      clearSelectedBooking();
+      clearCart();
 
-    clearBaseItem();
-    clearSelectedBooking();
-    clearCart();
+      if (clearDraftReference && typeof window !== 'undefined') {
+        window.sessionStorage.removeItem(`thinksync-listing-draft:${slug}`);
+        setDraftAutosaveId('');
+        draftVersionRef.current = 0;
+      }
+    },
+    [
+      clearBaseItem,
+      clearCart,
+      clearSelectedBooking,
+      setBookingTarget,
+      setSelectedResourceId,
+      slug,
+    ],
+  );
+
+  const hydrateWorkspaceFromDraft = useCallback(
+    (draftDocument) => {
+      if (!draftDocument || !space) return false;
+
+      const restored = buildRestoredWorkspaceStateFromDraft(draftDocument, space);
+      if (!restored) return false;
+
+      clearWorkspaceBookingState();
+      setBaseItem(restored.baseItem || null);
+      restored.cart.forEach((item) => addToCart(item));
+      setSelectedBooking(restored.selectedBooking || null);
+      setSelection(restored.selection || null);
+      setSelectedResourceId(restored.selectedResourceId || null);
+      setBookingTarget(restored.bookingTarget || null);
+      setMobileSummaryOpen(Boolean(restored.selection?.canBook));
+      setDraftAutosaveId(String(draftDocument.id || draftDocument._id || ''));
+      draftVersionRef.current = Number(draftDocument.version || 0);
+
+      if (typeof window !== 'undefined' && (draftDocument.id || draftDocument._id)) {
+        window.sessionStorage.setItem(
+          `thinksync-listing-draft:${slug}`,
+          String(draftDocument.id || draftDocument._id),
+        );
+      }
+
+      return true;
+    },
+    [
+      addToCart,
+      clearWorkspaceBookingState,
+      setBaseItem,
+      setBookingTarget,
+      setSelectedBooking,
+      setSelectedResourceId,
+      slug,
+      space,
+    ],
+  );
+
+  useEffect(() => {
+    if (!space?._id) return;
+
+    const workspaceId = String(space._id);
+    const hasLocalBookingState = Boolean(
+      baseItem || cart.length > 0 || currentSelectedBooking?.startDateTime,
+    );
+    const localStateMatchesWorkspace = doesBookingStateBelongToWorkspace({
+      baseItem,
+      selectedBooking: currentSelectedBooking,
+      workspaceId,
+    });
+
+    if (hasLocalBookingState && !localStateMatchesWorkspace) {
+      clearWorkspaceBookingState();
+      return;
+    }
+
+    if (hasLocalBookingState && localStateMatchesWorkspace) {
+      return;
+    }
+
+    const restoreKey = `${slug}:${workspaceId}:${draftAutosaveId || 'lookup'}`;
+    if (restoreAttemptKeyRef.current === restoreKey) {
+      return;
+    }
+
+    restoreAttemptKeyRef.current = restoreKey;
+    let active = true;
+
+    const resolveDraftForWorkspace = async () => {
+      try {
+        let candidateDraft = null;
+
+        if (draftAutosaveId) {
+          const direct = await getBookingDraft(draftAutosaveId);
+          candidateDraft = direct?.data?.draft || null;
+        }
+
+        if (!candidateDraft) {
+          const draftList = await listBookingDrafts({
+            status: 'active',
+            limit: 20,
+          });
+          candidateDraft =
+            (draftList?.data?.drafts || []).find(
+              (draftItem) => String(draftItem?.space?.spaceId || '') === workspaceId,
+            ) || null;
+        }
+
+        if (!active || !candidateDraft) return;
+
+        if (
+          candidateDraft.status !== 'active' ||
+          String(candidateDraft?.space?.spaceId || '') !== workspaceId
+        ) {
+          clearWorkspaceBookingState({ clearDraftReference: true });
+          return;
+        }
+
+        hydrateWorkspaceFromDraft(candidateDraft);
+      } catch {
+        // best-effort restore; empty state is safer than crashing the details page
+      }
+    };
+
+    resolveDraftForWorkspace();
+
+    return () => {
+      active = false;
+    };
   }, [
+    baseItem,
+    cart.length,
+    clearWorkspaceBookingState,
+    currentSelectedBooking,
+    draftAutosaveId,
+    hydrateWorkspaceFromDraft,
     slug,
-    setBookingTarget,
-    setSelectedResourceId,
-    clearBaseItem,
-    clearSelectedBooking,
-    clearCart,
+    space?._id,
   ]);
+
+  useEffect(() => {
+    const payload = buildBookingDraftPayloadFromSelection({
+      selectedSpace: space,
+      baseItem,
+      cart,
+      selectedBooking: currentSelectedBooking,
+      sourceRoute:
+        typeof window !== 'undefined'
+          ? `${window.location.pathname}${window.location.search}`
+          : '',
+    });
+
+    if (!payload?.space?.spaceId || !payload?.selection?.startDateTime || !payload?.selection?.endDateTime) {
+      return undefined;
+    }
+
+    if (draftSaveTimerRef.current) {
+      clearTimeout(draftSaveTimerRef.current);
+    }
+
+    draftSaveTimerRef.current = setTimeout(async () => {
+      try {
+        const result = draftAutosaveId
+          ? await updateBookingDraft(draftAutosaveId, {
+              ...payload,
+              version: draftVersionRef.current || 0,
+            })
+          : await createBookingDraft(payload);
+
+        const savedDraft = result?.data?.draft || null;
+        if (!savedDraft?.id || typeof window === 'undefined') return;
+
+        setDraftAutosaveId(savedDraft.id);
+        draftVersionRef.current = Number(savedDraft.version || 0);
+        window.sessionStorage.setItem(`thinksync-listing-draft:${slug}`, savedDraft.id);
+      } catch (error) {
+        if (error?.response?.status === 409) {
+          const latestDraft = error?.response?.data?.data?.draft || null;
+          if (latestDraft?.id && typeof window !== 'undefined') {
+            setDraftAutosaveId(latestDraft.id);
+            draftVersionRef.current = Number(latestDraft.version || 0);
+            window.sessionStorage.setItem(`thinksync-listing-draft:${slug}`, latestDraft.id);
+          }
+        }
+      }
+    }, 800);
+
+    return () => {
+      if (draftSaveTimerRef.current) {
+        clearTimeout(draftSaveTimerRef.current);
+      }
+    };
+  }, [baseItem, cart, currentSelectedBooking, draftAutosaveId, slug, space]);
 
   useEffect(() => {
     const mediaQuery = window.matchMedia('(min-width: 1024px)');
@@ -457,6 +666,7 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
 
     return (
       <BookingCard
+        space={space}
         spaceName={space.name}
         basePrice={space.listingPrices?.daily || 500}
         selection={addonSelection || selection}
@@ -587,7 +797,7 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
       return;
     }
 
-    router.push('/checkout');
+    router.push(draftAutosaveId ? `/checkout/${draftAutosaveId}` : '/checkout');
   };
 
   const mobileStickyState = useMemo(() => {
@@ -633,6 +843,7 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
     isInternalWorkspaceFlow,
     isLeadLayout,
     space,
+    draftAutosaveId,
     ui.booking,
   ]);
 
@@ -731,6 +942,7 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
           <AvailabilityCalendar
             spaceId={space._id}
             bookingTarget={bookingTarget}
+            initialSelection={selection}
             getOperatingHoursForDate={getOperatingHoursForDate}
             isDayClosed={isDayClosed}
             onSelectionChange={handleSelectionChange}

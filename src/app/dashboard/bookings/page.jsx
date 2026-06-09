@@ -44,7 +44,6 @@ const FILTERS = [
 
 const FALLBACK_IMAGE =
   "https://placehold.co/900x600/e2e8f0/475569?text=No+Image";
-const ACTIVE_BOOKING_KEY = "thinksync-active-checkout-booking";
 
 function safeDate(value) {
   if (!value) return null;
@@ -565,7 +564,7 @@ function BookingCard({ booking, onView, onCancel, onResumePayment, isCancelling 
           )}
           {canResume && (
             <button
-              onClick={() => onResumePayment(booking?._id)}
+              onClick={() => onResumePayment(booking)}
               className="flex-1 rounded-xl bg-indigo-600 py-3 text-sm font-bold text-white transition-colors hover:bg-indigo-700 active:scale-95"
             >
               Resume payment
@@ -1189,10 +1188,19 @@ export default function Booking() {
   };
 
   const handleResumePayment = useCallback(
-    (bookingId) => {
+    (bookingOrId) => {
+      const bookingId =
+        typeof bookingOrId === "object" ? bookingOrId?._id : bookingOrId;
+      const draftId =
+        typeof bookingOrId === "object" ? bookingOrId?.sourceDraftId : "";
+
+      if (draftId) {
+        router.push(`/checkout/${draftId}`);
+        return;
+      }
+
       if (!bookingId) return;
-      localStorage.setItem(ACTIVE_BOOKING_KEY, bookingId);
-      router.push("/checkout");
+      router.push(`/checkout?bookingId=${bookingId}`);
     },
     [router],
   );
