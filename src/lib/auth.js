@@ -202,11 +202,19 @@ export function consumeAuthIntent(intentId) {
   return parsed;
 }
 
-export function getAuthIntentDestination(intentId, fallback = "/dashboard") {
-  const intent = consumeAuthIntent(intentId);
+function resolveAuthIntentDestination(intentId, fallback = "/dashboard", { consume = true } = {}) {
+  const intent = consume ? consumeAuthIntent(intentId) : readAuthIntent(intentId);
   return intent?.returnTo && isSafeRelativePath(intent.returnTo)
     ? intent.returnTo
     : fallback;
+}
+
+export function getAuthIntentDestination(intentId, fallback = "/dashboard") {
+  return resolveAuthIntentDestination(intentId, fallback, { consume: true });
+}
+
+export function peekAuthIntentDestination(intentId, fallback = "/dashboard") {
+  return resolveAuthIntentDestination(intentId, fallback, { consume: false });
 }
 
 export function getLoginRouteForPath(returnTo = null) {

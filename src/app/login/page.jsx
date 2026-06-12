@@ -1,15 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
+  getAccessToken,
   passwordLogin,
   sendOtp,
   setAccessToken,
   verifyTwoFactorLogin,
 } from "../../lib/api";
-import useUserRedirectIfLoggedIn from "../../hooks/useAdminRedirect";
 import { useAuth } from "../../context/AuthContext";
 import {
   getAuthIntentDestination,
@@ -18,6 +18,7 @@ import {
   isSafeRelativePath,
   isValidIdentifier,
   normalizeIdentifier,
+  peekAuthIntentDestination,
   redirectTo,
 } from "../../lib/auth";
 
@@ -43,8 +44,9 @@ function LoginFallback() {
 function UserLoginContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { setAuthData } = useAuth();
-  useUserRedirectIfLoggedIn();
+  const auth = useAuth();
+  const { setAuthData } = auth;
+  const manualRedirectRef = useRef(false);
 
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -57,6 +59,28 @@ function UserLoginContent() {
   const [error, setError] = useState(null);
   const [message, setMessage] = useState(null);
   const [otpRetryAfter, setOtpRetryAfter] = useState(0);
+
+  useEffect(() => {
+    if (auth?.loading) return;
+    if (manualRedirectRef.current) return;
+
+    const token = getAccessToken();
+    if (!token || !auth?.role) return;
+
+    const nextParam = searchParams?.get("next");
+    const fallbackDestination = isSafeRelativePath(nextParam)
+      ? nextParam
+      : getPostLoginDestination({
+          role: auth.role,
+          status: auth.status,
+          customRoles: auth.customRoles,
+        });
+
+    redirectTo(
+      peekAuthIntentDestination(searchParams?.get("intent"), fallbackDestination),
+      router,
+    );
+  }, [auth?.customRoles, auth?.loading, auth?.role, auth?.status, router, searchParams]);
 
   const finishLogin = (response) => {
     const accessToken = response?.accessToken ?? response?.token;
@@ -84,6 +108,7 @@ function UserLoginContent() {
           customRoles: authUser.customRoles,
         });
 
+    manualRedirectRef.current = true;
     redirectTo(
       getAuthIntentDestination(
         searchParams?.get("intent"),

@@ -7,6 +7,7 @@ import { clearAccessToken, getAccessToken, getKycConfigAndStatus } from "@/lib/a
 import {
   getAuthIntentDestination,
   getPostLoginDestination,
+  peekAuthIntentDestination,
   redirectTo,
 } from "@/lib/auth";
 
@@ -75,7 +76,7 @@ export default function useUserRedirectIfLoggedIn() {
     if (auth?.role) {
       const intentId = searchParams?.get("intent");
       router.replace(
-        getAuthIntentDestination(
+        peekAuthIntentDestination(
           intentId,
           getPostLoginDestination({ role: auth.role, status: auth.status }),
         ),
