@@ -3,9 +3,23 @@
 import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { sendOtp } from "../../lib/api";
+import {
+  passwordLogin,
+  sendOtp,
+  setAccessToken,
+  verifyTwoFactorLogin,
+} from "../../lib/api";
 import useUserRedirectIfLoggedIn from "../../hooks/useAdminRedirect";
-import { isValidIdentifier, normalizeIdentifier } from "../../lib/auth";
+import { useAuth } from "../../context/AuthContext";
+import {
+  getAuthIntentDestination,
+  getAuthUserFromResponse,
+  getPostLoginDestination,
+  isSafeRelativePath,
+  isValidIdentifier,
+  normalizeIdentifier,
+  redirectTo,
+} from "../../lib/auth";
 
 const FeatureTag = ({ text }) => (
   <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-medium text-white/90 backdrop-blur-xl transition-all hover:bg-white/10 hover:border-orange-500/30">
@@ -29,17 +43,67 @@ function LoginFallback() {
 function UserLoginContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { setAuthData } = useAuth();
   useUserRedirectIfLoggedIn();
 
   const [identifier, setIdentifier] = useState("");
+  const [password, setPassword] = useState("");
+  const [mode, setMode] = useState("password");
   const [loading, setLoading] = useState(false);
+  const [twoFactorCode, setTwoFactorCode] = useState("");
+  const [backupCode, setBackupCode] = useState("");
+  const [twoFactorChallenge, setTwoFactorChallenge] = useState("");
+  const [rememberDevice, setRememberDevice] = useState(true);
   const [error, setError] = useState(null);
   const [message, setMessage] = useState(null);
+  const [otpRetryAfter, setOtpRetryAfter] = useState(0);
+
+  const finishLogin = (response) => {
+    const accessToken = response?.accessToken ?? response?.token;
+    const user = response?.user ?? response;
+
+    if (!accessToken) {
+      throw new Error("No access token received.");
+    }
+
+    setAccessToken(accessToken);
+    const authUser = getAuthUserFromResponse(user);
+    setAuthData({
+      role: authUser.role,
+      status: authUser.status || "verified",
+      customRoles: authUser.customRoles,
+      user: authUser.user,
+    });
+
+    const nextParam = searchParams?.get("next");
+    const fallbackDestination = isSafeRelativePath(nextParam)
+      ? nextParam
+      : getPostLoginDestination({
+          role: authUser.role,
+          status: authUser.status || "verified",
+          customRoles: authUser.customRoles,
+        });
+
+    redirectTo(
+      getAuthIntentDestination(
+        searchParams?.get("intent"),
+        fallbackDestination,
+      ),
+      router,
+    );
+  };
+
+  const getRetryAfterSeconds = (err) => {
+    const bodySeconds = Number(err?.response?.data?.retryAfterSeconds || 0);
+    const headerSeconds = Number(err?.response?.headers?.["retry-after"] || 0);
+    return Math.max(bodySeconds, headerSeconds, 0);
+  };
 
   const onSubmit = async (e) => {
     e.preventDefault();
     setError(null);
     setMessage(null);
+    setOtpRetryAfter(0);
 
     const normalized = normalizeIdentifier(identifier);
     if (!normalized) {
@@ -54,22 +118,75 @@ function UserLoginContent() {
 
     setLoading(true);
     try {
-      await sendOtp({ identifier: normalized });
-      setMessage("OTP has been sent. Please check your email or SMS.");
-      const intent = searchParams?.get("intent");
-      const nextQuery = new URLSearchParams({
-        identifier: normalized,
-        source: "login",
-      });
-      if (intent) {
-        nextQuery.set("intent", intent);
+      if (mode === "otp") {
+        await sendOtp({ identifier: normalized });
+        setMessage("OTP has been sent. Please check your email or SMS.");
+        const intent = searchParams?.get("intent");
+        const nextQuery = new URLSearchParams({
+          identifier: normalized,
+          source: "login",
+        });
+        if (intent) {
+          nextQuery.set("intent", intent);
+        }
+        const nextParam = searchParams?.get("next");
+        if (nextParam && isSafeRelativePath(nextParam)) {
+          nextQuery.set("next", nextParam);
+        }
+        router.push(`/user-verification?${nextQuery.toString()}`);
+      } else {
+        const response = await passwordLogin({
+          identifier: normalized,
+          password,
+        });
+        if (response?.requiresTwoFactor) {
+          setTwoFactorChallenge(response.challengeToken || "");
+          setMessage("Enter your authenticator code to finish login.");
+        } else {
+          finishLogin(response);
+        }
       }
-      router.push(
-        `/user-verification?${nextQuery.toString()}`,
-      );
     } catch (err) {
       const serverMessage = err?.response?.data?.message || err?.message;
-      setError(serverMessage || "Something went wrong. Please try again.");
+      const retryAfter = getRetryAfterSeconds(err);
+      setOtpRetryAfter(retryAfter);
+      setError(
+        retryAfter > 0
+          ? `${serverMessage || "Too many OTP requests, please try again later."} Try again in ${retryAfter}s.`
+          : serverMessage || "Something went wrong. Please try again.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleTwoFactorVerify = async (event) => {
+    event.preventDefault();
+    setError(null);
+    setMessage(null);
+
+    if (!twoFactorChallenge) {
+      setError("Two-factor challenge is missing. Please login again.");
+      return;
+    }
+
+    if (!twoFactorCode && !backupCode) {
+      setError("Enter an authenticator code or backup code.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const response = await verifyTwoFactorLogin({
+        challengeToken: twoFactorChallenge,
+        code: twoFactorCode || undefined,
+        backupCode: backupCode || undefined,
+        rememberDevice,
+      });
+      finishLogin(response);
+    } catch (err) {
+      const serverMessage = err?.response?.data?.message || err?.message;
+      setError(serverMessage || "Two-factor verification failed.");
     } finally {
       setLoading(false);
     }
@@ -146,6 +263,90 @@ function UserLoginContent() {
             </div>
 
             <form onSubmit={onSubmit} className="space-y-6">
+              <div className="inline-flex rounded-2xl border border-slate-200 bg-slate-50 p-1">
+                {[
+                  ["password", "Password"],
+                  ["otp", "OTP"],
+                ].map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => {
+                      setMode(value);
+                      setError(null);
+                      setMessage(null);
+                    }}
+                    className={`rounded-[1rem] px-4 py-2 text-sm font-bold transition ${
+                      mode === value
+                        ? "bg-white text-slate-900 shadow-sm"
+                        : "text-slate-500 hover:text-slate-700"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              {twoFactorChallenge ? (
+                <div className="space-y-4 rounded-3xl border border-slate-200 bg-slate-50/70 p-5">
+                  <div>
+                    <label className="text-sm font-semibold text-slate-700 ml-1">
+                      Authenticator code
+                    </label>
+                    <input
+                      type="text"
+                      value={twoFactorCode}
+                      onChange={(e) => setTwoFactorCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                      placeholder="123456"
+                      maxLength={6}
+                      className="mt-2 w-full rounded-2xl border border-slate-200 bg-white px-5 py-4 text-slate-900 transition-all focus:border-orange-500 focus:ring-4 focus:ring-orange-500/5 placeholder:text-slate-400"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-sm font-semibold text-slate-700 ml-1">
+                      Backup code
+                    </label>
+                    <input
+                      type="text"
+                      value={backupCode}
+                      onChange={(e) => setBackupCode(e.target.value.toUpperCase())}
+                      placeholder="Use backup code if needed"
+                      className="mt-2 w-full rounded-2xl border border-slate-200 bg-white px-5 py-4 text-slate-900 transition-all focus:border-orange-500 focus:ring-4 focus:ring-orange-500/5 placeholder:text-slate-400"
+                    />
+                  </div>
+                  <label className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-600">
+                    <input
+                      type="checkbox"
+                      checked={rememberDevice}
+                      onChange={(e) => setRememberDevice(e.target.checked)}
+                      className="h-4 w-4 rounded border-slate-300 text-orange-600 focus:ring-orange-500"
+                    />
+                    Remember this device for 30 days
+                  </label>
+                  <div className="flex flex-wrap gap-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTwoFactorChallenge("");
+                        setTwoFactorCode("");
+                        setBackupCode("");
+                      }}
+                      className="inline-flex h-12 items-center justify-center rounded-2xl border border-slate-200 px-5 text-sm font-bold text-slate-700 transition hover:bg-slate-50"
+                    >
+                      Back
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleTwoFactorVerify}
+                      disabled={loading}
+                      className="inline-flex h-12 flex-1 items-center justify-center rounded-2xl bg-[#0B1B3D] px-5 text-sm font-bold text-white transition hover:bg-[#152952] disabled:opacity-70"
+                    >
+                      {loading ? "Verifying..." : "Verify & Login"}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <>
               <div className="space-y-2">
                 <label className="text-sm font-semibold text-slate-700 ml-1">
                   Email or Phone Number
@@ -159,6 +360,23 @@ function UserLoginContent() {
                 />
               </div>
 
+              {mode === "password" ? (
+                <div className="space-y-2">
+                  <label className="text-sm font-semibold text-slate-700 ml-1">
+                    Password
+                  </label>
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Enter your password"
+                    className="w-full rounded-2xl border border-slate-200 bg-slate-50/50 px-5 py-4 text-slate-900 transition-all focus:border-orange-500 focus:bg-white focus:ring-4 focus:ring-orange-500/5 placeholder:text-slate-400"
+                  />
+                </div>
+              ) : null}
+                </>
+              )}
+
               {error ? (
                 <div className="rounded-2xl border border-red-100 bg-red-50 p-4 text-sm text-red-700">
                   <div className="flex items-start gap-3">
@@ -171,6 +389,11 @@ function UserLoginContent() {
                     </svg>
                     <div className="space-y-2">
                       <p>{error}</p>
+                      {mode === "otp" && otpRetryAfter > 0 ? (
+                        <p className="text-xs font-semibold text-red-600/90">
+                          OTP resend is temporarily paused. Please wait for the cooldown to finish.
+                        </p>
+                      ) : null}
                       <p className="text-xs text-red-600/90">
                         If you are a new user, create a personal account. If you are onboarding a
                         workspace, use admin registration.
@@ -195,7 +418,7 @@ function UserLoginContent() {
 
               <button
                 type="submit"
-                disabled={loading}
+                disabled={loading || Boolean(twoFactorChallenge)}
                 className="group relative w-full overflow-hidden rounded-2xl bg-[#0B1B3D] px-8 py-4 font-bold text-white transition-all hover:bg-[#152952] active:scale-[0.99] disabled:opacity-70 disabled:cursor-not-allowed shadow-xl shadow-blue-900/10"
               >
                 <div className="relative z-10 flex items-center justify-center gap-2">
@@ -203,7 +426,7 @@ function UserLoginContent() {
                     <div className="h-5 w-5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
                   ) : (
                     <>
-                      <span>Continue to Verification</span>
+                      <span>{mode === "otp" ? "Continue to Verification" : "Login with Password"}</span>
                       <svg
                         className="h-4 w-4 transition-transform group-hover:translate-x-1"
                         fill="none"
@@ -224,6 +447,14 @@ function UserLoginContent() {
             </form>
 
             <div className="space-y-4 border-t border-slate-100 pt-6 text-center">
+              <p className="text-sm text-slate-500">
+                <Link
+                  href="/forgot-password"
+                  className="font-semibold text-orange-600 hover:text-orange-700 transition-colors"
+                >
+                  Forgot password?
+                </Link>
+              </p>
               <p className="text-sm text-slate-500">
                 New user?{" "}
                 <Link

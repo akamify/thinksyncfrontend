@@ -1,20 +1,10 @@
 'use client';
 
-import React, { useMemo, useRef, useEffect, useState, useCallback } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import { motion } from 'framer-motion';
-import {
-  Plus,
-  Users,
-  Globe,
-  Zap,
-  Shield,
-  ArrowRight,
-  ChevronRight,
-  ChevronLeft,
-  ImageOff,
-} from 'lucide-react';
-import { useSpaceStore } from '../../../store/useSpaceStore';
+import { Eye, ImageOff, Users, X } from 'lucide-react';
+import { useWorkingDraftStore } from '../../../store/useWorkingDraftStore';
 
 const RESOURCE_FOCUS_EVENT = 'space:focus-resource';
 
@@ -24,7 +14,7 @@ function ImageSkeleton() {
       <div className="absolute inset-0 animate-pulse bg-gradient-to-r from-slate-200 via-slate-100 to-slate-200" />
       <div className="absolute inset-0 flex items-center justify-center">
         <div className="flex flex-col items-center gap-2 text-slate-400">
-          <ImageOff className="h-7 w-7 opacity-70" />
+          <ImageOff className="h-6 w-6 opacity-70" />
           <span className="text-[10px] font-bold uppercase tracking-widest">Loading</span>
         </div>
       </div>
@@ -36,30 +26,272 @@ function ImageErrorState() {
   return (
     <div className="absolute inset-0 flex items-center justify-center bg-slate-100">
       <div className="flex flex-col items-center gap-2 text-slate-400">
-        <ImageOff className="h-7 w-7 opacity-70" />
-        <span className="text-[10px] font-bold uppercase tracking-widest">Image unavailable</span>
+        <ImageOff className="h-6 w-6 opacity-70" />
+        <span className="text-[10px] font-bold uppercase tracking-widest">Unavailable</span>
       </div>
     </div>
   );
 }
 
-export default function Resources() {
-  const space = useSpaceStore((s) => s.selectedSpace);
-  const addToCart = useSpaceStore((s) => s.addToCart);
-  const setBaseItem = useSpaceStore((s) => s.setBaseItem);
-  const clearBaseItem = useSpaceStore((s) => s.clearBaseItem);
-  const clearCart = useSpaceStore((s) => s.clearCart);
-  const clearSelectedBooking = useSpaceStore((s) => s.clearSelectedBooking);
-  const setSelectedResourceId = useSpaceStore((s) => s.setSelectedResourceId);
-  const setBookingTarget = useSpaceStore((s) => s.setBookingTarget);
+function normalizeTextLabel(value) {
+  return String(value || '')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\b\w/g, (char) => char.toUpperCase());
+}
 
-  const scrollContainerRef = useRef(null);
+function getResourceColumnCount() {
+  if (typeof window === 'undefined') return 1;
+  if (window.innerWidth >= 1536) return 4;
+  if (window.innerWidth >= 1280) return 3;
+  if (window.innerWidth >= 640) return 2;
+  return 1;
+}
+
+function ResourceDetailsModal({
+  resource,
+  open,
+  onClose,
+  onBookNow,
+  onAddToBundle,
+  isAddedToBundle,
+  formatCurrency,
+  getPricing,
+}) {
+  const [activeImageIndex, setActiveImageIndex] = useState(0);
+
+  useEffect(() => {
+    if (!open) return undefined;
+
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') onClose();
+    };
+
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', onKeyDown);
+
+    return () => {
+      document.body.style.overflow = originalOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [onClose, open]);
+
+  useEffect(() => {
+    if (!open) return;
+    setActiveImageIndex(0);
+  }, [open, resource?._id]);
+
+  if (!open || !resource) return null;
+
+  const galleryImages = Array.isArray(resource?.images)
+    ? resource.images.map((image) => image?.url).filter(Boolean)
+    : [];
+  const imageUrl = galleryImages[activeImageIndex] || galleryImages[0] || '';
+  const pricing = getPricing(resource);
+  const pricingLines = [
+    ['Hourly', pricing.hourly],
+    ['Daily', pricing.daily],
+    ['Weekly', pricing.weekly],
+    ['Monthly', pricing.monthly],
+  ].filter(([, value]) => Number(value || 0) > 0);
+  const capacityValue = resource?.capacity?.max ?? resource?.capacity ?? null;
+  const amenities = [
+    ...(Array.isArray(resource?.amenities) ? resource.amenities : []),
+    ...(Array.isArray(resource?.features) ? resource.features : []),
+    ...(Array.isArray(resource?.tags) ? resource.tags : []),
+  ]
+    .map((item) => {
+      if (typeof item === 'string') return normalizeTextLabel(item);
+      return normalizeTextLabel(item?.title || item?.name || item?.label || '');
+    })
+    .filter(Boolean)
+    .filter((value, index, array) => array.indexOf(value) === index)
+    .slice(0, 8);
+
+  return (
+    <div className="fixed inset-0 z-[120]">
+      <button
+        type="button"
+        aria-label="Close resource details"
+        className="absolute inset-0 bg-slate-950/45 backdrop-blur-[2px]"
+        onClick={onClose}
+      />
+
+      <div className="absolute inset-x-0 bottom-0 top-[88px] overflow-y-auto px-3 pb-3 sm:top-[104px] sm:px-6 sm:pb-6">
+        <div className="flex min-h-full items-start justify-center sm:items-center">
+          <div className="relative flex w-full max-w-[1080px] flex-col overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-[0_24px_80px_rgba(15,23,42,0.18)] sm:max-h-[calc(100vh-136px)]">
+            <div className="flex items-center justify-between gap-4 border-b border-slate-200 px-4 py-4 sm:px-5">
+              <div className="min-w-0">
+                <h3 className="truncate text-lg font-semibold text-slate-900">{resource.name}</h3>
+                <p className="text-sm text-slate-500">
+                  Starting at {formatCurrency(resource.__startingPrice || 0)}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={onClose}
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+                aria-label="Close details"
+                autoFocus
+              >
+                <X className="h-4.5 w-4.5" />
+              </button>
+            </div>
+
+            <div className="overflow-y-auto p-4 sm:p-5">
+              <div className="grid gap-5 lg:grid-cols-[minmax(0,1.65fr)_minmax(320px,1fr)]">
+                <div className="space-y-3">
+                  <div className="relative aspect-[16/10] overflow-hidden rounded-2xl bg-slate-100">
+                    {imageUrl ? (
+                      <Image
+                        src={imageUrl}
+                        alt={resource.name}
+                        fill
+                        sizes="(max-width: 1024px) 100vw, 60vw"
+                        className="object-cover"
+                      />
+                    ) : (
+                      <ImageErrorState />
+                    )}
+                  </div>
+
+                  {galleryImages.length > 1 ? (
+                    <div className="grid grid-cols-4 gap-2 sm:grid-cols-5">
+                      {galleryImages.slice(0, 5).map((url, index) => (
+                        <button
+                          key={`${resource._id}-thumb-${index}`}
+                          type="button"
+                          onClick={() => setActiveImageIndex(index)}
+                          className={`relative aspect-[4/3] overflow-hidden rounded-xl border transition ${
+                            index === activeImageIndex
+                              ? 'border-slate-900 ring-2 ring-slate-900/10'
+                              : 'border-slate-200 hover:border-slate-300'
+                          }`}
+                        >
+                          <Image
+                            src={url}
+                            alt={`${resource.name} ${index + 1}`}
+                            fill
+                            sizes="160px"
+                            className="object-cover"
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {capacityValue ? (
+                      <div className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm font-medium text-slate-700">
+                        <Users className="h-4 w-4 text-slate-400" />
+                        {capacityValue} seats
+                      </div>
+                    ) : null}
+
+                    {resource?.type ? (
+                      <div className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-600">
+                        {String(resource.type).replace(/[_-]+/g, ' ')}
+                      </div>
+                    ) : null}
+                  </div>
+
+                  {resource?.description ? (
+                    <div className="rounded-2xl border border-slate-200 bg-white p-4">
+                      <p className="text-sm leading-6 text-slate-600">{resource.description}</p>
+                    </div>
+                  ) : null}
+
+                  {amenities.length > 0 ? (
+                    <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                      <h4 className="text-sm font-semibold text-slate-900">Amenities</h4>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {amenities.map((amenity) => (
+                          <span
+                            key={amenity}
+                            className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600"
+                          >
+                            {amenity}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {pricingLines.length > 0 ? (
+                    <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                      <h4 className="text-sm font-semibold text-slate-900">Pricing</h4>
+                      <div className="mt-3 space-y-3">
+                        {pricingLines.map(([label, value]) => (
+                          <div
+                            key={label}
+                            className="flex items-center justify-between gap-3 text-sm"
+                          >
+                            <span className="font-medium text-slate-500">{label}</span>
+                            <span className="font-semibold text-slate-900">
+                              {formatCurrency(value)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+
+                  <div className="flex flex-col gap-2 border-t border-slate-200 pt-2 sm:flex-row">
+                    <button
+                      type="button"
+                      onClick={() => onBookNow?.(resource)}
+                      className="inline-flex h-11 flex-1 items-center justify-center whitespace-nowrap rounded-full bg-slate-900 px-4 text-sm font-semibold text-white transition hover:bg-slate-800"
+                    >
+                      Book Now
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => onAddToBundle?.(resource)}
+                      disabled={isAddedToBundle}
+                      className="inline-flex h-11 flex-1 items-center justify-center whitespace-nowrap rounded-full border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {isAddedToBundle ? 'Added to Bundle' : 'Add to Cart'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const formatLabel = (value) =>
+  String(value || '')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\b\w/g, (char) => char.toUpperCase());
+
+const formatCurrency = (value) => `Rs. ${Number(value || 0).toLocaleString('en-IN')}`;
+
+export default function Resources({ space: propSpace = null }) {
+  const workingDraftResource = useWorkingDraftStore((s) => s.resource);
+  const workingDraftAdditionalResources = useWorkingDraftStore((s) => s.additionalResources);
+  const selectResource = useWorkingDraftStore((s) => s.selectResource);
+  const addResourceToBundle = useWorkingDraftStore((s) => s.addResourceToBundle);
+  const space = propSpace || null;
+
   const cardRefs = useRef(new Map());
   const focusTimerRef = useRef(null);
 
   const [activeResourceId, setActiveResourceId] = useState(null);
+  const [activeTypeFilter, setActiveTypeFilter] = useState('all');
   const [loadedImages, setLoadedImages] = useState({});
   const [erroredImages, setErroredImages] = useState({});
+  const [detailResource, setDetailResource] = useState(null);
+  const [columnCount, setColumnCount] = useState(1);
+  const [visibleCount, setVisibleCount] = useState(0);
+  const loadMoreRef = useRef(null);
 
   const normalize = useCallback((value) => {
     return (value || '')
@@ -73,20 +305,61 @@ export default function Resources() {
   const resources = useMemo(() => {
     const list = Array.isArray(space?.resources) ? space.resources : [];
     return list
-      .filter((r) => r && (r.type || '').toLowerCase() !== 'food')
-      .filter((r) => r.isActive !== false);
+      .filter((resource) => resource && (resource.type || '').toLowerCase() !== 'food')
+      .filter((resource) => resource.isActive !== false);
   }, [space?.resources]);
 
   const resourcesSignature = useMemo(() => {
     return resources
-      .map((r) => `${r?._id || r?.id || r?.name}:${r?.images?.[0]?.url || ''}:${r?.updatedAt || ''}`)
+      .map(
+        (resource) =>
+          `${resource?._id || resource?.id || resource?.name}:${resource?.images?.[0]?.url || ''}:${resource?.updatedAt || ''}`
+      )
       .join('|');
   }, [resources]);
+
+  const resourceTypes = useMemo(() => {
+    const uniqueTypes = Array.from(
+      new Set(resources.map((resource) => String(resource?.type || '').trim()).filter(Boolean))
+    );
+
+    return ['all', ...uniqueTypes];
+  }, [resources]);
+
+  const filteredResources = useMemo(() => {
+    if (activeTypeFilter === 'all') return resources;
+    return resources.filter((resource) => String(resource?.type || '') === activeTypeFilter);
+  }, [activeTypeFilter, resources]);
+
+  const activeSelectionId = workingDraftResource?.id || null;
+  const additionalResourceIds = useMemo(
+    () => new Set((Array.isArray(workingDraftAdditionalResources) ? workingDraftAdditionalResources : []).map((item) => String(item?.id || ''))),
+    [workingDraftAdditionalResources]
+  );
 
   useEffect(() => {
     setLoadedImages({});
     setErroredImages({});
   }, [resourcesSignature]);
+
+  useEffect(() => {
+    if (!resourceTypes.includes(activeTypeFilter)) {
+      setActiveTypeFilter('all');
+    }
+  }, [activeTypeFilter, resourceTypes]);
+
+  useEffect(() => {
+    const updateColumnCount = () => {
+      setColumnCount(getResourceColumnCount());
+    };
+
+    updateColumnCount();
+    window.addEventListener('resize', updateColumnCount);
+
+    return () => {
+      window.removeEventListener('resize', updateColumnCount);
+    };
+  }, []);
 
   const findMatchingResource = useCallback(
     (query) => {
@@ -102,8 +375,8 @@ export default function Resources() {
 
       const aliases = aliasMap[normalizedQuery] || [normalizedQuery];
 
-      return resources.find((res) => {
-        const candidates = [res?._id, res?.name, res?.type].map(normalize);
+      return resources.find((resource) => {
+        const candidates = [resource?._id, resource?.name, resource?.type].map(normalize);
         return aliases.some((alias) => candidates.some((candidate) => candidate.includes(alias)));
       });
     },
@@ -111,10 +384,10 @@ export default function Resources() {
   );
 
   const focusResourceCard = useCallback((resourceId) => {
-    const el = cardRefs.current.get(resourceId);
-    if (!el) return;
+    const element = cardRefs.current.get(resourceId);
+    if (!element) return;
 
-    el.scrollIntoView({
+    element.scrollIntoView({
       behavior: 'smooth',
       block: 'nearest',
       inline: 'center',
@@ -147,282 +420,317 @@ export default function Resources() {
     };
   }, [findMatchingResource, focusResourceCard]);
 
-  if (!resources || resources.length === 0) return null;
-
-  const getPricing = (res) => ({
-    hourly: Number(res.prices?.hourly ?? res.meta?.prices?.hourly ?? 0),
-    daily: Number(res.prices?.daily ?? res.meta?.prices?.daily ?? 0),
-    weekly: Number(res.prices?.weekly ?? res.meta?.prices?.weekly ?? 0),
-    monthly: Number(res.prices?.monthly ?? res.meta?.prices?.monthly ?? 0),
-    currency: res.prices?.currency || res.meta?.prices?.currency || 'INR',
-    show: {
-      hourly: true,
-      daily: true,
-      weekly: true,
-      monthly: true,
-    },
-  });
-
-  const getResourceUnitPrice = (res, plan = 'daily') => {
-    const pricing = getPricing(res);
-    if (res.type === 'food') return Number(res.foodPrice || 0);
-
-    return Number(
-      pricing[plan] || pricing.daily || pricing.hourly || pricing.weekly || pricing.monthly || 0
-    );
-  };
-
-  const handleBookNow = (res) => {
-    clearBaseItem();
-    clearCart();
-    clearSelectedBooking?.();
-
-    const pricing = getPricing(res);
-    const unitPrice = getResourceUnitPrice(res, 'daily');
-
-    const item = {
-      id: res._id,
-      source: 'resource',
-      name: res.name,
-      type: res.type,
-      unitPrice,
-      pricing,
-      qty: 1,
-      meta: {
-        ...res,
-        pricing,
+  const getPricing = useCallback((resource) => {
+    return {
+      hourly: Number(resource.prices?.hourly ?? resource.meta?.prices?.hourly ?? 0),
+      daily: Number(resource.prices?.daily ?? resource.meta?.prices?.daily ?? 0),
+      weekly: Number(resource.prices?.weekly ?? resource.meta?.prices?.weekly ?? 0),
+      monthly: Number(resource.prices?.monthly ?? resource.meta?.prices?.monthly ?? 0),
+      currency: resource.prices?.currency || resource.meta?.prices?.currency || 'INR',
+      show: {
+        hourly: true,
+        daily: true,
+        weekly: true,
+        monthly: true,
       },
     };
+  }, []);
 
-    setBaseItem(item);
+  const getPrimaryPricingMeta = useCallback(
+    (resource) => {
+      const pricing = getPricing(resource);
+      const planKey =
+        ['hourly', 'daily', 'weekly', 'monthly'].find((key) => Number(pricing[key] || 0) > 0) ||
+        'daily';
 
-    setSelectedResourceId?.(res._id);
-    setBookingTarget?.({
-      mode: 'resource',
-      id: res._id,
-      name: res.name,
-      type: res.type,
-    });
-
-    window.dispatchEvent(
-      new CustomEvent('space:scroll-to-availability', {
-        detail: { resourceId: res._id },
-      })
-    );
-
-    window.dispatchEvent(
-      new CustomEvent('open-booking-drawer', {
-        detail: { source: 'resource', resourceId: res._id },
-      })
-    );
-  };
-
-  const handleAddOn = (res) => {
-    const pricing = getPricing(res);
-    const unitPrice = getResourceUnitPrice(res, 'daily');
-
-    addToCart({
-      id: res._id,
-      source: 'resource',
-      name: res.name,
-      type: res.type,
-      unitPrice,
-      pricing,
-      qty: 1,
-      meta: {
-        ...res,
+      return {
+        amount: Number(pricing[planKey] || 0),
+        planKey,
         pricing,
-      },
+      };
+    },
+    [getPricing]
+  );
+
+  const handleSelectResource = useCallback(
+    (resource) => {
+      selectResource({ space, resource });
+      window.dispatchEvent(
+        new CustomEvent('open-booking-drawer', {
+          detail: { source: 'resource', resourceId: resource?._id || resource?.id || null },
+        })
+      );
+    },
+    [selectResource, space]
+  );
+
+  const handleAddResourceToBundle = useCallback(
+    (resource) => {
+      addResourceToBundle({ space, resource });
+    },
+    [addResourceToBundle, space]
+  );
+
+  const decoratedResources = useMemo(() => {
+    return filteredResources.map((resource) => {
+      const { amount, planKey } = getPrimaryPricingMeta(resource);
+      return {
+        ...resource,
+        __startingPrice: amount,
+        __startingPlan: planKey,
+      };
     });
+  }, [filteredResources, getPrimaryPricingMeta]);
 
-    window.dispatchEvent(
-      new CustomEvent('open-booking-drawer', {
-        detail: { source: 'addon', resourceId: res._id },
-      })
+  useEffect(() => {
+    const initialCount = Math.max(columnCount * 2, columnCount);
+    setVisibleCount(Math.min(decoratedResources.length, initialCount));
+  }, [columnCount, decoratedResources.length, activeTypeFilter]);
+
+  useEffect(() => {
+    if (!decoratedResources.length) return undefined;
+
+    const sentinel = loadMoreRef.current;
+    if (!sentinel) return undefined;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const [entry] = entries;
+        if (!entry?.isIntersecting) return;
+
+        setVisibleCount((current) => {
+          if (current >= decoratedResources.length) return current;
+          return Math.min(decoratedResources.length, current + columnCount * 2);
+        });
+      },
+      {
+        root: null,
+        rootMargin: '240px 0px',
+        threshold: 0.01,
+      }
     );
-  };
 
-  const scroll = (direction) => {
-    if (scrollContainerRef.current) {
-      const scrollAmount = direction === 'left' ? -420 : 420;
-      scrollContainerRef.current.scrollBy({
-        left: scrollAmount,
-        behavior: 'smooth',
-      });
-    }
-  };
+    observer.observe(sentinel);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, [columnCount, decoratedResources.length]);
+
+  const visibleResources = useMemo(() => {
+    return decoratedResources.slice(0, visibleCount || columnCount * 2);
+  }, [columnCount, decoratedResources, visibleCount]);
+
+  if (!resources.length) return null;
 
   return (
-    <section className="py-8">
-      <div className="mb-8 flex flex-col justify-between gap-4 md:flex-row md:items-end">
-        <div className="space-y-2">
-          <h2 className="text-3xl font-extrabold tracking-tight text-slate-900 md:text-4xl">
-            Workspace <span className="font-serif italic text-[#d97706]">Essentials</span>
-          </h2>
-          <p className="max-w-md text-base text-slate-500">
-            High-performance tools and spaces designed for the modern professional.
-          </p>
-        </div>
+    <>
+      <section className="space-y-4">
+        {resourceTypes.length > 2 ? (
+          <div className="flex flex-wrap gap-2">
+            {resourceTypes.map((type) => {
+              const active = activeTypeFilter === type;
 
-        <div className="flex items-center gap-3">
-          <button
-            className="mr-4 flex items-center gap-1 text-sm font-semibold text-[#d97706] transition-colors hover:text-[#b45309]"
-            type="button"
-          >
-            View all amenities <ArrowRight className="h-4 w-4" />
-          </button>
-          <button
-            onClick={() => scroll('left')}
-            className="rounded-full border border-slate-200 bg-white p-2 text-slate-600 shadow-sm transition-all hover:bg-slate-50 hover:text-slate-900"
-            type="button"
-          >
-            <ChevronLeft className="h-5 w-5" />
-          </button>
-          <button
-            onClick={() => scroll('right')}
-            className="rounded-full border border-slate-200 bg-white p-2 text-slate-600 shadow-sm transition-all hover:bg-slate-50 hover:text-slate-900"
-            type="button"
-          >
-            <ChevronRight className="h-5 w-5" />
-          </button>
-        </div>
-      </div>
+              return (
+                <button
+                  key={type}
+                  type="button"
+                  onClick={() => setActiveTypeFilter(type)}
+                  className={`rounded-full border px-3 py-1.5 text-sm font-medium transition ${
+                    active
+                      ? 'border-slate-900 bg-slate-900 text-white shadow-sm'
+                      : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900'
+                  }`}
+                >
+                  {type === 'all' ? 'All' : formatLabel(type)}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
 
-      <div className="relative -mx-4 px-4 sm:mx-0 sm:px-0">
-        <div
-          ref={scrollContainerRef}
-          className="grid grid-flow-col gap-6 overflow-x-auto pb-8 scroll-smooth snap-x snap-mandatory [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden auto-cols-[85%] sm:auto-cols-[55%] md:auto-cols-[48%] lg:auto-cols-[42%] xl:auto-cols-[38%]"
-        >
-          {resources.map((res, index) => {
-            const imageUrl = res?.images?.[0]?.url || '';
-            const displayPrice =
-              (res.prices && (res.prices.hourly ?? res.prices.daily ?? res.prices.monthly)) ?? 0;
+        {decoratedResources.length === 0 ? (
+          <div className="rounded-[24px] border border-dashed border-slate-300 bg-white px-5 py-10 text-center">
+            <div className="text-lg font-semibold text-slate-900">No resources available</div>
+          </div>
+        ) : (
+          <>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+              {visibleResources.map((resource, index) => {
+                const imageUrl = resource?.images?.[0]?.url || '';
+                const isFocused = activeResourceId === resource._id;
+                const isSelected = activeSelectionId === resource._id;
+                const isAddedToBundle = additionalResourceIds.has(String(resource._id || resource.id || ''));
+                const isLoaded = !!loadedImages[resource._id];
+                const isErrored = !!erroredImages[resource._id];
+                const hasImage = Boolean(imageUrl);
+                const capacityValue = resource.capacity?.max ?? resource.capacity ?? null;
 
-            const isActive = activeResourceId === res._id;
-            const isLoaded = !!loadedImages[res._id];
-            const isErrored = !!erroredImages[res._id];
-            const hasImage = Boolean(imageUrl);
+                return (
+                  <motion.article
+                    key={resource._id}
+                    ref={(element) => {
+                      if (element) {
+                        cardRefs.current.set(resource._id, element);
+                      } else {
+                        cardRefs.current.delete(resource._id);
+                      }
+                    }}
+                    initial={{ opacity: 0, y: 18 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.28, delay: index * 0.03 }}
+                    className={`group flex h-full cursor-pointer flex-col overflow-hidden rounded-[24px] border bg-white shadow-sm transition duration-200 ${
+                      isSelected
+                        ? 'border-slate-900 ring-2 ring-slate-900/10'
+                        : isFocused
+                          ? 'border-slate-300 ring-2 ring-slate-200'
+                          : 'border-slate-200 hover:border-slate-300 hover:shadow-md'
+                    }`}
+                    onClick={() => setDetailResource(resource)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        setDetailResource(resource);
+                      }
+                    }}
+                    tabIndex={0}
+                    role="button"
+                    aria-label={`View details for ${resource.name}`}
+                  >
+                    <div className="relative aspect-[16/11] overflow-hidden bg-slate-100">
+                      {!hasImage ? (
+                        <ImageErrorState />
+                      ) : (
+                        <>
+                          {!isLoaded && !isErrored ? <ImageSkeleton /> : null}
 
-            return (
-              <motion.div
-                key={res._id}
-                ref={(el) => {
-                  if (el) {
-                    cardRefs.current.set(res._id, el);
-                  } else {
-                    cardRefs.current.delete(res._id);
-                  }
-                }}
-                initial={{ opacity: 0, x: 20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ duration: 0.4, delay: index * 0.05 }}
-                className={`group relative w-full min-w-0 snap-start rounded-[1.5rem] border bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md ${
-                  isActive
-                    ? 'border-[#d97706] ring-2 ring-[#d97706]/20 shadow-lg'
-                    : 'border-slate-100'
-                }`}
-              >
-                <div className="relative aspect-[4/3] w-full overflow-hidden rounded-t-[1.5rem] bg-slate-100">
-                  {!hasImage ? (
-                    <ImageErrorState />
-                  ) : (
-                    <>
-                      {!isLoaded && !isErrored && <ImageSkeleton />}
+                          <Image
+                            key={`${resource._id}-${imageUrl}`}
+                            src={imageUrl}
+                            alt={resource.name}
+                            fill
+                            sizes="(max-width: 768px) 50vw, (max-width: 1280px) 33vw, 25vw"
+                            className={`object-cover transition duration-500 ease-out ${
+                              isLoaded ? 'opacity-100' : 'opacity-0'
+                            } ${isSelected ? 'scale-[1.02]' : 'group-hover:scale-[1.02]'}`}
+                            priority={index < 4}
+                            onLoadingComplete={() => {
+                              setLoadedImages((previous) => ({
+                                ...previous,
+                                [resource._id]: true,
+                              }));
+                            }}
+                            onError={() => {
+                              setErroredImages((previous) => ({
+                                ...previous,
+                                [resource._id]: true,
+                              }));
+                            }}
+                          />
 
-                      <Image
-                        key={`${res._id}-${imageUrl}`}
-                        src={imageUrl}
-                        alt={res.name}
-                        fill
-                        sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-                        className={`object-cover transition-transform duration-700 ease-out group-hover:scale-105 ${
-                          isLoaded ? 'opacity-100' : 'opacity-0'
-                        }`}
-                        priority={index === 0}
-                        onLoadingComplete={() => {
-                          setLoadedImages((prev) => ({
-                            ...prev,
-                            [res._id]: true,
-                          }));
+                          {isErrored ? <ImageErrorState /> : null}
+                        </>
+                      )}
+
+                      {capacityValue ? (
+                        <div className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full bg-white/95 px-2 py-1 text-[11px] font-medium text-slate-700 shadow-sm">
+                          <Users className="h-3.5 w-3.5 text-slate-400" />
+                          {capacityValue}
+                        </div>
+                      ) : null}
+
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setDetailResource(resource);
                         }}
-                        onError={() => {
-                          setErroredImages((prev) => ({
-                            ...prev,
-                            [res._id]: true,
-                          }));
-                        }}
-                      />
-
-                      {isErrored && <ImageErrorState />}
-                    </>
-                  )}
-
-                  <div className="absolute right-4 top-4 min-w-[80px] rounded-xl border border-slate-100 bg-white px-3 py-1.5 shadow-lg">
-                    <span className="mb-0.5 block text-[9px] font-bold uppercase tracking-widest text-slate-500">
-                      Starts At
-                    </span>
-                    <span className="text-lg font-black leading-none text-slate-900">
-                      ₹{Number(displayPrice).toLocaleString('en-IN')}
-                    </span>
-                  </div>
-
-                  <div className="absolute bottom-4 left-4">
-                    <div className="flex items-center gap-1.5 rounded-full border border-white/10 bg-slate-900/80 px-3 py-1.5 text-xs font-semibold text-white shadow-sm backdrop-blur-md">
-                      <Shield className="h-3.5 w-3.5 text-emerald-400" />
-                      Fully Managed
+                        className="absolute left-2 top-2 inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/95 text-slate-700 shadow-sm transition hover:bg-white"
+                        aria-label={`View details for ${resource.name}`}
+                      >
+                        <Eye className="h-4 w-4" />
+                      </button>
                     </div>
-                  </div>
-                </div>
 
-                <div className="flex flex-col p-5">
-                  <div className="mb-2 flex items-start justify-between">
-                    <div>
-                      <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-widest text-[#d97706]">
-                        {res.type ? String(res.type).replace(/_/g, ' ') : 'Specialty'}
-                      </span>
-                      <h3 className="line-clamp-1 text-xl font-bold text-slate-900">{res.name}</h3>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-1">
-                      <Users className="h-3.5 w-3.5 text-slate-400" />
-                      <span className="text-xs font-bold text-slate-700">
-                        {res.capacity?.max ?? res.capacity ?? '1'}
-                      </span>
-                    </div>
-                  </div>
+                    <div className="flex flex-1 flex-col justify-between space-y-3 p-4">
+                      <div className="min-w-0 space-y-1">
+                        {resource?.type ? (
+                          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+                            {formatLabel(resource.type)}
+                          </p>
+                        ) : null}
 
-                  <div className="mt-2 mb-6 flex gap-4">
-                    <div className="flex items-center gap-1.5 text-slate-500">
-                      <Globe className="h-4 w-4 text-slate-400" />
-                      <span className="text-xs font-medium">Wi-Fi 6</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 text-slate-500">
-                      <Zap className="h-4 w-4 text-slate-400" />
-                      <span className="text-xs font-medium">Power</span>
-                    </div>
-                  </div>
+                        <h3 className="line-clamp-1 text-base font-semibold text-slate-900 sm:text-[17px]">
+                          {resource.name}
+                        </h3>
+                      </div>
 
-                  <div className="mt-auto flex gap-3">
-                    <button
-                      onClick={() => handleBookNow(res)}
-                      className="flex-1 flex items-center justify-center gap-2 rounded-xl bg-[#0f172a] py-3.5 font-semibold text-white shadow-md transition-all active:scale-[0.98] hover:bg-slate-800 hover:shadow-lg"
-                      type="button"
-                    >
-                      Book Now <Plus className="h-4 w-4" />
-                    </button>
-                    <button
-                      onClick={() => handleAddOn(res)}
-                      className="flex-1 flex items-center justify-center gap-2 rounded-xl border border-slate-300 py-3.5 font-semibold text-slate-700 transition-all active:scale-[0.98] hover:border-slate-400"
-                      type="button"
-                    >
-                      Add-ons
-                    </button>
-                  </div>
-                </div>
-              </motion.div>
-            );
-          })}
-        </div>
-      </div>
-    </section>
+                      <div className="text-[15px] text-slate-600">
+                        <span className="font-semibold text-slate-900">
+                          {formatCurrency(resource.__startingPrice)}
+                        </span>{' '}
+                        <span className="text-slate-500">starting</span>
+                      </div>
+                    </div>
+
+                    <div className="mt-auto border-t border-slate-100 px-4 py-3">
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            handleSelectResource(resource);
+                          }}
+                          className="inline-flex h-10 min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-full bg-slate-900 px-3 text-sm font-semibold text-white transition hover:bg-slate-800"
+                        >
+                          <span className="truncate">Book Now</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            handleAddResourceToBundle(resource);
+                          }}
+                          disabled={isSelected || isAddedToBundle}
+                          className="inline-flex h-10 min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-full border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          <span className="truncate">
+                            {isSelected || isAddedToBundle ? 'Added' : 'Add to Cart'}
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+                  </motion.article>
+                );
+              })}
+            </div>
+
+            {visibleCount < decoratedResources.length ? (
+              <div ref={loadMoreRef} className="h-4 w-full" aria-hidden="true" />
+            ) : null}
+          </>
+        )}
+      </section>
+
+      <ResourceDetailsModal
+        resource={detailResource}
+        open={Boolean(detailResource)}
+        onClose={() => setDetailResource(null)}
+        onBookNow={(resource) => {
+          handleSelectResource(resource);
+          setDetailResource(null);
+        }}
+        onAddToBundle={(resource) => {
+          handleAddResourceToBundle(resource);
+        }}
+        isAddedToBundle={
+          activeSelectionId === String(detailResource?._id || detailResource?.id || '') ||
+          additionalResourceIds.has(String(detailResource?._id || detailResource?.id || ''))
+        }
+        formatCurrency={formatCurrency}
+        getPricing={getPricing}
+      />
+    </>
   );
 }

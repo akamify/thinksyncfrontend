@@ -17,6 +17,502 @@ function getPricingObject(item) {
   return item?.pricing || item?.meta?.pricing || item?.meta?.prices || null;
 }
 
+function buildPricingSummaryFromLineItems(lineItems = []) {
+  const subtotal = Math.round(
+    lineItems.reduce(
+      (sum, item) => sum + Number(item.unit || 0) * Number(item.qty || 1),
+      0,
+    ),
+  );
+  const gstAmount = Math.round(subtotal * (GST_PERCENTAGE / 100));
+
+  return {
+    basePrice: subtotal,
+    gstPercentage: GST_PERCENTAGE,
+    gstAmount,
+    discount: 0,
+    totalAmount: Math.round(subtotal + gstAmount),
+    couponCode: "",
+    lineItems,
+    currency: "INR",
+  };
+}
+
+export function getPrimaryPlanForPricing(pricing = {}) {
+  return (
+    ["hourly", "daily", "weekly", "monthly"].find(
+      (key) => Number(pricing?.[key] || 0) > 0 && pricing?.show?.[key] !== false,
+    ) || "daily"
+  );
+}
+
+export function buildWorkingDraftFromCartBundle(draft, space) {
+  if (!draft || !space) return null;
+
+  const primaryResource = Array.isArray(draft?.resources) ? draft.resources[0] : null;
+  if (!primaryResource) return null;
+
+  const catalogResources = Array.isArray(space?.resources) ? space.resources : [];
+  const catalogAddons = Array.isArray(space?.addons) ? space.addons : [];
+
+  const catalogResource =
+    catalogResources.find(
+      (resource) =>
+        String(resource?._id || resource?.id || "") === String(primaryResource?.resourceId || ""),
+    ) || null;
+
+  const pricing = normalizePricing(
+    catalogResource?.prices || draft?.selection?.primaryItem?.pricing,
+    primaryResource?.unitPriceSnapshot || 0,
+  );
+
+  return {
+    spaceId: String(space?._id || draft?.space?.spaceId || ""),
+    spaceSlug: space?.slug || draft?.space?.slug || "",
+    spaceName: space?.name || draft?.space?.name || "",
+    spaceType: space?.spaceType || draft?.space?.spaceType || "",
+    sourceBundleId: String(draft?.id || draft?._id || ""),
+    resource: {
+      id: String(primaryResource?.resourceId || catalogResource?._id || ""),
+      name: catalogResource?.name || primaryResource?.name || "Resource",
+      type: catalogResource?.type || primaryResource?.type || "resource",
+      pricing,
+      selectedPlan: normalizePlan(
+        draft?.selection?.bookingType || draft?.selection?.primaryItem?.selectedPlan || getPrimaryPlanForPricing(pricing),
+      ),
+      meta: {
+        ...(catalogResource || {}),
+        spaceId: space?._id || draft?.space?.spaceId || null,
+        spaceSlug: space?.slug || draft?.space?.slug || "",
+        spaceType: space?.spaceType || draft?.space?.spaceType || "",
+      },
+    },
+    additionalResources: (Array.isArray(draft?.resources) ? draft.resources.slice(1) : []).map(
+      (bundleResource) => {
+        const catalogMatch =
+          catalogResources.find(
+            (resource) =>
+              String(resource?._id || resource?.id || "") ===
+              String(bundleResource?.resourceId || ""),
+          ) || null;
+        const additionalPricing = normalizePricing(
+          catalogMatch?.prices,
+          bundleResource?.unitPriceSnapshot || 0,
+        );
+
+        return {
+          id: String(bundleResource?.resourceId || catalogMatch?._id || ""),
+          name: catalogMatch?.name || bundleResource?.name || "Resource",
+          type: catalogMatch?.type || bundleResource?.type || "resource",
+          pricing: additionalPricing,
+          selectedPlan: normalizePlan(
+            draft?.selection?.bookingType ||
+              draft?.selection?.primaryItem?.selectedPlan ||
+              getPrimaryPlanForPricing(additionalPricing),
+          ),
+          meta: {
+            ...(catalogMatch || {}),
+            spaceId: space?._id || draft?.space?.spaceId || null,
+            spaceSlug: space?.slug || draft?.space?.slug || "",
+            spaceType: space?.spaceType || draft?.space?.spaceType || "",
+          },
+        };
+      },
+    ),
+    addons: (Array.isArray(draft?.addons) ? draft.addons : []).map((addon) => {
+      const catalogAddon =
+        catalogAddons.find(
+          (item) => String(item?._id || item?.id || "") === String(addon?.addonId || ""),
+        ) || null;
+
+      return {
+        id: String(addon?.addonId || catalogAddon?._id || ""),
+        title: catalogAddon?.title || addon?.name || "Add-on",
+        name: catalogAddon?.title || addon?.name || "Add-on",
+        type: catalogAddon?.type || addon?.type || "shop",
+        category: catalogAddon?.category || "",
+        price: Number(catalogAddon?.price || addon?.unitPriceSnapshot || 0),
+        unitPrice: Number(catalogAddon?.price || addon?.unitPriceSnapshot || 0),
+        qty: Math.max(1, Number(addon?.quantity || 1)),
+        stock:
+          catalogAddon?.stock === null || catalogAddon?.stock === undefined
+            ? null
+            : Math.max(0, Number(catalogAddon?.stock || 0)),
+        meta: catalogAddon || addon,
+      };
+    }),
+  };
+}
+
+export function buildCartBundleDraftPayload({
+  selectedSpace,
+  resource,
+  additionalResources = [],
+  addons = [],
+  specialRequests = "",
+} = {}) {
+  if (!selectedSpace?._id || !resource?.id) return null;
+
+  const selectedPlan = normalizePlan(resource?.selectedPlan || getPrimaryPlanForPricing(resource?.pricing));
+  const bundleResources = [resource, ...(Array.isArray(additionalResources) ? additionalResources : [])]
+    .filter((item) => item?.id)
+    .filter(
+      (item, index, array) =>
+        array.findIndex((entry) => String(entry?.id || "") === String(item?.id || "")) === index,
+    );
+  const primaryPricing = normalizePricing(resource?.pricing, 0);
+  const resourcePrice = Number(primaryPricing?.[selectedPlan] || 0);
+  const resourceLineItems = bundleResources.map((item) => {
+    const itemPricing = normalizePricing(item?.pricing, 0);
+    return {
+      id: `${item.id}-${selectedPlan}`,
+      refId: item.id,
+      source: "resource",
+      name: item.name || "Resource",
+      type: item.type || selectedPlan,
+      qty: 1,
+      unit: Number(itemPricing?.[selectedPlan] || 0),
+      detail: `${selectedPlan.charAt(0).toUpperCase()}${selectedPlan.slice(1)} rate`,
+    };
+  });
+  const addonLineItems = addons
+    .filter((addon) => String(addon?.type || "").toLowerCase() === "shop")
+    .map((addon) => ({
+      id: `${addon.id}-addon`,
+      refId: addon.id,
+      source: "addon",
+      name: addon.title || addon.name || "Add-on",
+      type: addon.type || "shop",
+      qty: Math.max(1, Number(addon.qty || addon.quantity || 1)),
+      unit: Number(addon.price || addon.unitPrice || 0),
+      detail: "One-time add-on",
+    }));
+  const lineItems = [...resourceLineItems, ...addonLineItems];
+
+  return {
+    draftStage: "cart",
+    sourceRoute: typeof window !== "undefined" ? `${window.location.pathname}${window.location.search}` : "",
+    space: {
+      spaceId: selectedSpace._id,
+      slug: selectedSpace.slug || "",
+      name: selectedSpace.name || selectedSpace.spaceType || "Workspace",
+      spaceType: selectedSpace.spaceType || resource?.meta?.spaceType || "workspace",
+    },
+    selection: {
+      mode: null,
+      bookingType: selectedPlan,
+      durationCount: 1,
+      timezone: "Asia/Kolkata",
+      startDateTime: null,
+      endDateTime: null,
+      selectedDateKeys: [],
+      selectedSlots: [],
+      bookingSegments: [],
+      chargeLines: [
+        {
+          planType: selectedPlan,
+          units: 1,
+          label: getPlanQuantityLabel(selectedPlan, 1),
+        },
+      ],
+      planId: null,
+      purchaseIntent: "BOOKING",
+      primaryItem: {
+        id: resource.id,
+        source: "resource",
+        name: resource.name || "Resource",
+        type: resource.type || selectedPlan,
+        qty: 1,
+        unitPrice: resourcePrice,
+        selectedPlan,
+        pricing: primaryPricing,
+      },
+    },
+    resources: bundleResources.map((item) => {
+      const itemPricing = normalizePricing(item?.pricing, 0);
+      return {
+        resourceId: item.id,
+        name: item.name || "Resource",
+        type: item.type || "",
+        quantity: 1,
+        unitPriceSnapshot: Number(itemPricing?.[selectedPlan] || 0),
+      };
+    }),
+    addons: addons
+      .filter((addon) => String(addon?.type || "").toLowerCase() === "shop")
+      .map((addon) => ({
+        addonId: addon.id,
+        name: addon.title || addon.name || "Add-on",
+        type: addon.type || "shop",
+        quantity: Math.max(1, Number(addon.qty || addon.quantity || 1)),
+        unitPriceSnapshot: Number(addon.price || addon.unitPrice || 0),
+      })),
+    pricingSummary: buildPricingSummaryFromLineItems(lineItems),
+    specialRequests,
+    checkout: {
+      paymentMethod: "upi",
+    },
+  };
+}
+
+export function buildCheckoutDraftPayloadFromCartBundle({
+  draft,
+  selectedSpace,
+  selection,
+} = {}) {
+  if (!draft || !selectedSpace || !selection?.canBook) return null;
+
+  const primaryResource = Array.isArray(draft?.resources) ? draft.resources[0] : null;
+  if (!primaryResource?.resourceId) return null;
+
+  const catalogResource =
+    (Array.isArray(selectedSpace?.resources) ? selectedSpace.resources : []).find(
+      (item) =>
+        String(item?._id || item?.id || "") === String(primaryResource?.resourceId || ""),
+    ) || null;
+
+  const resourcePricing = normalizePricing(catalogResource?.prices, primaryResource?.unitPriceSnapshot || 0);
+  const bookingType = normalizePlan(selection?.bookingType || draft?.selection?.bookingType || "daily");
+  const chargeLines =
+    Array.isArray(selection?.chargeLines) && selection.chargeLines.length > 0
+      ? selection.chargeLines.map((line) => ({
+          ...line,
+          planType: normalizePlan(line?.planType || bookingType),
+          units: Math.max(1, Number(line?.units || 1)),
+          label: line?.label || getPlanQuantityLabel(normalizePlan(line?.planType || bookingType), Number(line?.units || 1)),
+        }))
+      : [
+          {
+            planType: bookingType,
+            units: Math.max(1, Number(selection?.durationCount || 1)),
+            label: getPlanQuantityLabel(bookingType, Math.max(1, Number(selection?.durationCount || 1))),
+          },
+        ];
+
+  const resourceLines = chargeLines.map((line, index) => ({
+    id: `${primaryResource.resourceId}-${line.planType}-${index}`,
+    refId: primaryResource.resourceId,
+    source: "resource",
+    name: primaryResource.name || catalogResource?.name || "Resource",
+    type: line.planType,
+    qty: Math.max(1, Number(line.units || 1)),
+    unit: Number(resourcePricing?.[normalizePlan(line.planType)] || line?.unitPrice || primaryResource.unitPriceSnapshot || 0),
+    detail: line.label || getPlanQuantityLabel(line.planType, line.units),
+  }));
+
+  const addonLines = (Array.isArray(draft?.addons) ? draft.addons : []).map((addon) => ({
+    id: `${addon.addonId}-addon`,
+    refId: addon.addonId,
+    source: "addon",
+    name: addon.name || "Add-on",
+    type: addon.type || "shop",
+    qty: Math.max(1, Number(addon.quantity || 1)),
+    unit: Number(addon.unitPriceSnapshot || 0),
+    detail: "One-time add-on",
+  }));
+
+  const slotSegments = (selection?.selectedSlots || []).map((slot) => ({
+    id: slot.id,
+    label: slot.label,
+    start: slot.start ? new Date(slot.start).toISOString() : null,
+    end: slot.end ? new Date(slot.end).toISOString() : null,
+  }));
+
+  return {
+    draftStage: "checkout",
+    sourceRoute: typeof window !== "undefined" ? `${window.location.pathname}${window.location.search}` : "",
+    space: {
+      spaceId: selectedSpace._id,
+      slug: selectedSpace.slug || draft?.space?.slug || "",
+      name: selectedSpace.name || draft?.space?.name || "Workspace",
+      spaceType: selectedSpace.spaceType || draft?.space?.spaceType || "workspace",
+    },
+    selection: {
+      mode: selection?.mode || null,
+      bookingType,
+      durationCount:
+        Number(selection?.durationCount || 0) ||
+        chargeLines.reduce((sum, line) => sum + Number(line.units || 0), 0) ||
+        1,
+      timezone: "Asia/Kolkata",
+      startDateTime: selection?.startDateTime || null,
+      endDateTime: selection?.endDateTime || null,
+      selectedDateKeys: selection?.selectedDateKeys || [],
+      selectedSlots: slotSegments,
+      bookingSegments: selection?.bookingSegments || [],
+      chargeLines,
+      selectedTimeRangeLabel: selection?.selectedTimeRangeLabel || "",
+      selectedDateRangeLabel: selection?.selectedDateRangeLabel || "",
+      summaryLabel: selection?.summaryLabel || "",
+      planId: null,
+      purchaseIntent: "BOOKING",
+      primaryItem: {
+        id: String(primaryResource.resourceId),
+        source: "resource",
+        name: primaryResource.name || catalogResource?.name || "Resource",
+        type: primaryResource.type || catalogResource?.type || bookingType,
+        qty: 1,
+        unitPrice: Number(resourcePricing?.[bookingType] || primaryResource.unitPriceSnapshot || 0),
+      },
+    },
+    resources: draft?.resources || [],
+    addons: draft?.addons || [],
+    pricingSummary: buildPricingSummaryFromLineItems([...resourceLines, ...addonLines]),
+  };
+}
+
+export function buildLegacyCheckoutStateFromWorkingDraft({
+  selectedSpace,
+  resource,
+  additionalResources = [],
+  addons = [],
+  selection,
+} = {}) {
+  if (!selectedSpace || !resource?.id || !selection?.canBook) return null;
+
+  const firstChargeLinePlan = Array.isArray(selection?.chargeLines)
+    ? selection.chargeLines.find((line) => line?.planType)?.planType
+    : "";
+  const bookingType = normalizePlan(
+    selection?.bookingType === "mixed"
+      ? firstChargeLinePlan || resource?.selectedPlan || "daily"
+      : selection?.bookingType || resource?.selectedPlan || "daily",
+  );
+  const pricing = normalizePricing(resource?.pricing, 0);
+
+  const baseItem = {
+    _id: resource.id,
+    id: resource.id,
+    source: "resource",
+    name: resource.name || "Resource",
+    type: resource.type || "resource",
+    qty: 1,
+    unitPrice: Number(pricing?.[bookingType] || 0),
+    pricing,
+    meta: {
+      ...(resource?.meta || {}),
+      pricing,
+      prices: pricing,
+      selectedPlan: bookingType,
+      bookingType,
+      spaceId: selectedSpace?._id || resource?.meta?.spaceId || null,
+      space: selectedSpace?._id || resource?.meta?.spaceId || null,
+      spaceType: selectedSpace?.spaceType || resource?.meta?.spaceType || null,
+    },
+  };
+
+  const cart = (Array.isArray(addons) ? addons : [])
+    .filter((addon) => String(addon?.type || "").toLowerCase() === "shop")
+    .map((addon) => ({
+      _id: addon.id,
+      id: addon.id,
+      source: "addon",
+      name: addon.title || addon.name || "Add-on",
+      title: addon.title || addon.name || "Add-on",
+      type: addon.type || "addon",
+      qty: Math.max(1, Number(addon.qty || addon.quantity || 1)),
+      unitPrice: Number(addon.price || addon.unitPrice || 0),
+      meta: {
+        ...(addon?.meta || addon || {}),
+        price: Number(addon.price || addon.unitPrice || 0),
+        spaceId: selectedSpace?._id || resource?.meta?.spaceId || null,
+      },
+    }));
+
+  (Array.isArray(additionalResources) ? additionalResources : []).forEach((item) => {
+    const itemPricing = normalizePricing(item?.pricing, 0);
+    cart.unshift({
+      _id: item.id,
+      id: item.id,
+      source: "resource",
+      name: item.name || "Resource",
+      type: item.type || "resource",
+      qty: 1,
+      unitPrice: Number(itemPricing?.[bookingType] || 0),
+      pricing: itemPricing,
+      meta: {
+        ...(item?.meta || {}),
+        pricing: itemPricing,
+        prices: itemPricing,
+        selectedPlan: bookingType,
+        bookingType,
+        spaceId: selectedSpace?._id || item?.meta?.spaceId || null,
+        space: selectedSpace?._id || item?.meta?.spaceId || null,
+        spaceType: selectedSpace?.spaceType || item?.meta?.spaceType || null,
+      },
+    });
+  });
+
+  const normalizedSelectedSlots = (selection?.selectedSlots || []).map((slot) => ({
+    id: slot?.id || `${slot?.start || ""}-${slot?.end || ""}`,
+    label: slot?.label || "",
+    start: slot?.start ? new Date(slot.start).toISOString() : null,
+    end: slot?.end ? new Date(slot.end).toISOString() : null,
+  }));
+  const normalizedBookingSegments = (selection?.bookingSegments || []).map((segment) => ({
+    ...segment,
+    startDateTime: segment?.startDateTime
+      ? new Date(segment.startDateTime).toISOString()
+      : segment?.start
+        ? new Date(segment.start).toISOString()
+        : null,
+    endDateTime: segment?.endDateTime
+      ? new Date(segment.endDateTime).toISOString()
+      : segment?.end
+        ? new Date(segment.end).toISOString()
+        : null,
+  }));
+  const firstSelectedSlot = normalizedSelectedSlots[0] || null;
+  const lastSelectedSlot =
+    normalizedSelectedSlots[normalizedSelectedSlots.length - 1] || firstSelectedSlot;
+
+  const selectedBooking = {
+    mode: selection?.mode || null,
+    date: selection?.selectedDate
+      ? new Date(selection.selectedDate).toISOString().slice(0, 10)
+      : selection?.selectedDateKeys?.[0] || null,
+    startTime: selection?.startDateTime
+      ? new Date(selection.startDateTime).toTimeString().slice(0, 5)
+      : firstSelectedSlot?.start
+        ? new Date(firstSelectedSlot.start).toTimeString().slice(0, 5)
+        : null,
+    endTime: selection?.endDateTime
+      ? new Date(selection.endDateTime).toTimeString().slice(0, 5)
+      : lastSelectedSlot?.end
+        ? new Date(lastSelectedSlot.end).toTimeString().slice(0, 5)
+        : null,
+    bookingType,
+    durationCount: Number(selection?.durationCount || 1),
+    quantity: 1,
+    resourceId: resource.id,
+    spaceId: String(selectedSpace?._id || resource?.meta?.spaceId || ""),
+    startDateTime: selection?.startDateTime || null,
+    endDateTime: selection?.endDateTime || null,
+    displayStart: selection?.displayStart || null,
+    displayEnd: selection?.displayEnd || null,
+    summaryLabel: selection?.summaryLabel || null,
+    chargeLines: Array.isArray(selection?.chargeLines) ? selection.chargeLines : [],
+    bookingSegments: normalizedBookingSegments,
+    selectedDateKeys: Array.isArray(selection?.selectedDateKeys) ? selection.selectedDateKeys : [],
+    selectedSlots: normalizedSelectedSlots,
+    selectedTimeRangeLabel: selection?.selectedTimeRangeLabel || "",
+    selectedDateRangeLabel: selection?.selectedDateRangeLabel || "",
+  };
+
+  return {
+    baseItem,
+    cart,
+    selectedBooking,
+    selectedResourceId: resource.id,
+    bookingTarget: {
+      id: resource.id,
+      resourceId: resource.id,
+      mode: "resource",
+      spaceType: selectedSpace?.spaceType || resource?.meta?.spaceType || null,
+    },
+  };
+}
+
 export function getUnitPriceForDraftItem(item, bookingType = "daily") {
   if (!item) return 0;
 
@@ -115,12 +611,19 @@ export function buildBookingDraftPayloadFromSelection({
 
   if (!mainItem) return null;
 
-  const bookingType = normalizePlan(
+  const rawBookingType =
     selectedBooking?.bookingType ||
-      selectedBooking?.durationType ||
-      baseItem?.meta?.selectedPlan ||
-      baseItem?.meta?.type ||
-      "daily",
+    selectedBooking?.durationType ||
+    baseItem?.meta?.selectedPlan ||
+    baseItem?.meta?.type ||
+    "daily";
+  const firstChargeLinePlan = Array.isArray(selectedBooking?.chargeLines)
+    ? selectedBooking.chargeLines.find((line) => line?.planType)?.planType
+    : "";
+  const bookingType = normalizePlan(
+    normalizePlan(rawBookingType) === "mixed"
+      ? firstChargeLinePlan || baseItem?.meta?.selectedPlan || "daily"
+      : rawBookingType,
   );
 
   const chargeLines =
@@ -244,6 +747,7 @@ export function buildBookingDraftPayloadFromSelection({
     null;
 
   return {
+    draftStage: "checkout",
     sourceRoute,
     space: {
       spaceId,
@@ -336,6 +840,10 @@ function buildAddonDraftItem(addon, catalog = null) {
     type: catalog?.type || addon?.type || "addon",
     unitPrice: Number(catalog?.price || addon?.unitPriceSnapshot || 0),
     qty: Math.max(1, Number(addon?.quantity || 1)),
+    stock:
+      catalog?.stock === null || catalog?.stock === undefined
+        ? null
+        : Math.max(0, Number(catalog?.stock || 0)),
     meta: catalog || addon || {},
   };
 }

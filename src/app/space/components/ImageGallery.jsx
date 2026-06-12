@@ -1,20 +1,20 @@
-"use client";
+'use client';
 
-import { useEffect, useMemo, useState } from "react";
-import Image from "next/image";
+import { useEffect, useMemo, useState } from 'react';
+import Image from 'next/image';
 
-function InlineIcon({ name, size = 20, className = "" }) {
+function InlineIcon({ name, size = 20, className = '' }) {
   const common = {
     width: size,
     height: size,
-    viewBox: "0 0 24 24",
-    fill: "none",
+    viewBox: '0 0 24 24',
+    fill: 'none',
     className,
-    xmlns: "http://www.w3.org/2000/svg",
+    xmlns: 'http://www.w3.org/2000/svg',
   };
 
   switch (name) {
-    case "Photo":
+    case 'Photo':
       return (
         <svg {...common}>
           <path
@@ -22,10 +22,7 @@ function InlineIcon({ name, size = 20, className = "" }) {
             stroke="currentColor"
             strokeWidth="1.5"
           />
-          <path
-            d="M8 10.5A1.5 1.5 0 1 0 8 7.5a1.5 1.5 0 0 0 0 3Z"
-            fill="currentColor"
-          />
+          <path d="M8 10.5A1.5 1.5 0 1 0 8 7.5a1.5 1.5 0 0 0 0 3Z" fill="currentColor" />
           <path
             d="m4.8 16.2 4.4-4.4a1.5 1.5 0 0 1 2.1 0l1.1 1.1 3.9-3.9a1.5 1.5 0 0 1 2.1 0l1.7 1.7"
             stroke="currentColor"
@@ -35,7 +32,7 @@ function InlineIcon({ name, size = 20, className = "" }) {
           />
         </svg>
       );
-    case "Play":
+    case 'Play':
       return (
         <svg {...common}>
           <path
@@ -44,7 +41,7 @@ function InlineIcon({ name, size = 20, className = "" }) {
           />
         </svg>
       );
-    case "Expand":
+    case 'Expand':
       return (
         <svg {...common}>
           <path
@@ -73,7 +70,7 @@ function InlineIcon({ name, size = 20, className = "" }) {
           />
         </svg>
       );
-    case "Close":
+    case 'Close':
       return (
         <svg {...common}>
           <path
@@ -84,7 +81,7 @@ function InlineIcon({ name, size = 20, className = "" }) {
           />
         </svg>
       );
-    case "ChevronLeft":
+    case 'ChevronLeft':
       return (
         <svg {...common}>
           <path
@@ -96,7 +93,7 @@ function InlineIcon({ name, size = 20, className = "" }) {
           />
         </svg>
       );
-    case "ChevronRight":
+    case 'ChevronRight':
       return (
         <svg {...common}>
           <path
@@ -108,7 +105,7 @@ function InlineIcon({ name, size = 20, className = "" }) {
           />
         </svg>
       );
-    case "Star":
+    case 'Star':
       return (
         <svg {...common}>
           <path
@@ -142,7 +139,7 @@ const ImageErrorState = () => (
   </div>
 );
 
-const VideoPlaceholder = ({ label = "Video" }) => (
+const VideoPlaceholder = ({ label = 'Video' }) => (
   <div className="absolute inset-0 flex items-center justify-center bg-slate-950">
     <div className="flex flex-col items-center gap-3 text-white/90">
       <div className="rounded-full bg-white/15 p-4 backdrop-blur-md transition-transform hover:scale-105">
@@ -160,12 +157,12 @@ function buildMediaItems(space) {
 
   if (video?.url) {
     items.push({
-      id: `video-${video.s3Key || "main"}`,
-      type: "video",
+      id: `video-${video.s3Key || 'main'}`,
+      type: 'video',
       url: video.url,
-      mimeType: video.mimeType || "video/mp4",
-      poster: video.poster || "",
-      caption: video.caption || space?.name || "Space video",
+      mimeType: video.mimeType || 'video/mp4',
+      poster: video.poster || '',
+      caption: video.caption || space?.name || 'Space video',
     });
   }
 
@@ -173,7 +170,7 @@ function buildMediaItems(space) {
     if (!img?.url) return;
     items.push({
       id: `img-${img._id || idx}`,
-      type: "image",
+      type: 'image',
       url: img.url,
       alt: img.caption || img.altText || space?.name || `Image ${idx + 1}`,
     });
@@ -193,11 +190,11 @@ function useFullscreenLock(open, onClose, setSelectedIndex, mediaItemsLength) {
     if (!open) return;
 
     const handleKeyDown = (event) => {
-      if (event.key === "Escape") onClose();
-      if (event.key === "ArrowLeft" && mediaItemsLength > 1) {
+      if (event.key === 'Escape') onClose();
+      if (event.key === 'ArrowLeft' && mediaItemsLength > 1) {
         setSelectedIndex((prev) => clampIndex(prev - 1));
       }
-      if (event.key === "ArrowRight" && mediaItemsLength > 1) {
+      if (event.key === 'ArrowRight' && mediaItemsLength > 1) {
         setSelectedIndex((prev) => clampIndex(prev + 1));
       }
     };
@@ -205,14 +202,14 @@ function useFullscreenLock(open, onClose, setSelectedIndex, mediaItemsLength) {
     const originalBodyOverflow = document.body.style.overflow;
     const originalHtmlOverflow = document.documentElement.style.overflow;
 
-    document.body.style.overflow = "hidden";
-    document.documentElement.style.overflow = "hidden";
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
 
-    window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown);
     return () => {
       document.body.style.overflow = originalBodyOverflow;
       document.documentElement.style.overflow = originalHtmlOverflow;
-      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener('keydown', handleKeyDown);
     };
   }, [open, onClose, mediaItemsLength, setSelectedIndex]);
 }
@@ -224,26 +221,26 @@ function MediaRenderer({
   erroredMedia,
   onLoaded,
   onErrored,
-  mode = "main",
-  sizes = "100vw",
-  fit = "cover",
+  mode = 'main',
+  sizes = '100vw',
+  fit = 'cover',
 }) {
   const loaded = Boolean(loadedMedia[item.id]);
   const errored = Boolean(erroredMedia[item.id]);
-  const objectFit = fit === "contain" ? "object-contain" : "object-cover object-center";
+  const objectFit = fit === 'contain' ? 'object-contain' : 'object-cover object-center';
 
-  if (item.type === "image") {
+  if (item.type === 'image') {
     return (
       <>
         {!loaded && !errored && <ImageSkeleton />}
         <Image
           key={`${item.id}-${item.url}-${mode}`}
           src={item.url}
-          alt={item.alt || spaceName || "image"}
+          alt={item.alt || spaceName || 'image'}
           fill
           sizes={sizes}
-          className={`${objectFit} transition-all duration-500 ease-out ${loaded ? "opacity-100 scale-100" : "opacity-0 scale-105"}`}
-          priority={mode === "main"}
+          className={`${objectFit} transition-all duration-500 ease-out ${loaded ? 'opacity-100 scale-100' : 'opacity-0 scale-105'}`}
+          priority={mode === 'main'}
           onLoadingComplete={() => onLoaded(item.id)}
           onError={() => onErrored(item.id)}
         />
@@ -252,7 +249,7 @@ function MediaRenderer({
     );
   }
 
-  if (item.type === "video") {
+  if (item.type === 'video') {
     return (
       <div className="absolute inset-0 bg-black">
         <video
@@ -263,9 +260,9 @@ function MediaRenderer({
           className="absolute inset-0 h-full w-full object-contain"
           poster={item.poster || undefined}
         >
-          <source src={item.url} type={item.mimeType || "video/mp4"} />
+          <source src={item.url} type={item.mimeType || 'video/mp4'} />
         </video>
-        {!item.url ? <VideoPlaceholder label={item.caption || "Video"} /> : null}
+        {!item.url ? <VideoPlaceholder label={item.caption || 'Video'} /> : null}
       </div>
     );
   }
@@ -290,7 +287,11 @@ function PrevNextButtons({ onPrev, onNext }) {
         className="group absolute left-3 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/10 bg-white/90 text-slate-900 shadow-lg transition hover:scale-105 hover:bg-white sm:left-4 sm:h-12 sm:w-12"
         aria-label="Previous image"
       >
-        <InlineIcon name="ChevronLeft" size={22} className="transition-transform group-hover:-translate-x-0.5" />
+        <InlineIcon
+          name="ChevronLeft"
+          size={22}
+          className="transition-transform group-hover:-translate-x-0.5"
+        />
       </button>
       <button
         type="button"
@@ -298,7 +299,11 @@ function PrevNextButtons({ onPrev, onNext }) {
         className="group absolute right-3 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/10 bg-white/90 text-slate-900 shadow-lg transition hover:scale-105 hover:bg-white sm:right-4 sm:h-12 sm:w-12"
         aria-label="Next image"
       >
-        <InlineIcon name="ChevronRight" size={22} className="transition-transform group-hover:translate-x-0.5" />
+        <InlineIcon
+          name="ChevronRight"
+          size={22}
+          className="transition-transform group-hover:translate-x-0.5"
+        />
       </button>
     </>
   );
@@ -316,7 +321,7 @@ function MobileMainGallery({
   spaceName,
   onOpenFullscreen,
   sizes,
-  aspectClassName = "aspect-[16/10] sm:aspect-[16/9]",
+  aspectClassName = 'aspect-[16/10] sm:aspect-[16/9]',
 }) {
   const clampIndex = (index) => {
     if (index < 0) return total - 1;
@@ -372,7 +377,7 @@ function ThumbCard({
   setErroredMedia,
   spaceName,
   sizes,
-  aspectClassName = "aspect-[4/3]",
+  aspectClassName = 'aspect-[4/3]',
 }) {
   const isSelected = index === selectedIndex;
 
@@ -380,8 +385,9 @@ function ThumbCard({
     <button
       type="button"
       onClick={() => setSelectedIndex(index)}
-      className={`relative overflow-hidden rounded-[5px] ring-1 ring-black/5 transition duration-300 hover:-translate-y-0.5 hover:shadow-lg ${isSelected ? "ring-2 ring-slate-900 ring-offset-2" : "opacity-80 hover:opacity-100"
-        }`}
+      className={`relative overflow-hidden rounded-[5px] ring-1 ring-black/5 transition duration-300 hover:-translate-y-0.5 hover:shadow-lg ${
+        isSelected ? 'ring-2 ring-slate-900 ring-offset-2' : 'opacity-80 hover:opacity-100'
+      }`}
     >
       <div className={`relative w-full ${aspectClassName}`}>
         <MediaRenderer
@@ -446,8 +452,12 @@ function FullscreenViewer({
       <div className="flex h-[100dvh] flex-col">
         <div className="flex items-center justify-between border-b border-white/10 bg-slate-950/90 px-4 py-4 backdrop-blur-md sm:px-6">
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-white/55">Gallery</p>
-            <h3 className="truncate text-lg font-semibold text-white sm:text-xl">{space?.name || "Space"}</h3>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-white/55">
+              Gallery
+            </p>
+            <h3 className="truncate text-lg font-semibold text-white sm:text-xl">
+              {space?.name || 'Space'}
+            </h3>
           </div>
 
           <button
@@ -486,7 +496,11 @@ function FullscreenViewer({
                     className="group absolute left-3 top-1/2 flex h-14 w-14 -translate-y-1/2 items-center justify-center rounded-full border border-white/10 bg-white/10 text-white shadow-2xl backdrop-blur-md transition hover:scale-105 hover:bg-white/20 sm:left-6 sm:h-16 sm:w-16"
                     aria-label="Previous image"
                   >
-                    <InlineIcon name="ChevronLeft" size={28} className="transition-transform group-hover:-translate-x-0.5" />
+                    <InlineIcon
+                      name="ChevronLeft"
+                      size={28}
+                      className="transition-transform group-hover:-translate-x-0.5"
+                    />
                   </button>
 
                   <button
@@ -495,7 +509,11 @@ function FullscreenViewer({
                     className="group absolute right-3 top-1/2 flex h-14 w-14 -translate-y-1/2 items-center justify-center rounded-full border border-white/10 bg-white/10 text-white shadow-2xl backdrop-blur-md transition hover:scale-105 hover:bg-white/20 sm:right-6 sm:h-16 sm:w-16"
                     aria-label="Next image"
                   >
-                    <InlineIcon name="ChevronRight" size={28} className="transition-transform group-hover:translate-x-0.5" />
+                    <InlineIcon
+                      name="ChevronRight"
+                      size={28}
+                      className="transition-transform group-hover:translate-x-0.5"
+                    />
                   </button>
                 </>
               ) : null}
@@ -519,8 +537,8 @@ function PrivateOfficeImageGallery({ space }) {
   const [erroredMedia, setErroredMedia] = useState({});
 
   const mediaSignature = useMemo(
-    () => mediaItems.map((item) => `${item.id}:${item.url}:${item.poster || ""}`).join("|"),
-    [mediaItems],
+    () => mediaItems.map((item) => `${item.id}:${item.url}:${item.poster || ''}`).join('|'),
+    [mediaItems]
   );
 
   useEffect(() => {
@@ -532,7 +550,8 @@ function PrivateOfficeImageGallery({ space }) {
   if (!mediaItems.length) return null;
 
   const current = mediaItems[selectedIndex];
-  const badgeText = space?.badge || (space?.isPopular ? "Popular" : space?.featured ? "Featured" : "");
+  const badgeText =
+    space?.badge || (space?.isPopular ? 'Popular' : space?.featured ? 'Featured' : '');
   const rightRailItems = mediaItems.slice(1, 3);
   const hasCTA = mediaItems.length > 1;
 
@@ -599,7 +618,9 @@ function PrivateOfficeImageGallery({ space }) {
               );
             })}
 
-            {hasCTA ? <ViewAllTile count={mediaItems.length} onClick={() => setIsFullscreen(true)} /> : null}
+            {hasCTA ? (
+              <ViewAllTile count={mediaItems.length} onClick={() => setIsFullscreen(true)} />
+            ) : null}
           </div>
         </div>
       </section>
@@ -631,8 +652,8 @@ function CoworkingImageGallery({ space }) {
   const [erroredMedia, setErroredMedia] = useState({});
 
   const mediaSignature = useMemo(
-    () => mediaItems.map((item) => `${item.id}:${item.url}:${item.poster || ""}`).join("|"),
-    [mediaItems],
+    () => mediaItems.map((item) => `${item.id}:${item.url}:${item.poster || ''}`).join('|'),
+    [mediaItems]
   );
 
   useEffect(() => {
@@ -650,59 +671,145 @@ function CoworkingImageGallery({ space }) {
   };
 
   const current = mediaItems[selectedIndex];
+  const desktopHeroItems = mediaItems.slice(0, 5);
+  const primaryDesktopItem = desktopHeroItems[0];
+  const secondaryDesktopItems = desktopHeroItems.slice(1, 5);
+  const remainingCount = Math.max(mediaItems.length - 5, 0);
 
   return (
     <>
       <section className="space-y-4">
-        <div className="relative overflow-hidden rounded-[5px] bg-slate-100 shadow-sm ring-1 ring-black/5">
-          <div className="relative aspect-[16/10] w-full sm:aspect-[16/9]">
-            <MediaRenderer
-              item={current}
-              spaceName={space?.name}
-              loadedMedia={loadedMedia}
-              erroredMedia={erroredMedia}
-              onLoaded={(id) => setLoadedMedia((prev) => ({ ...prev, [id]: true }))}
-              onErrored={(id) => setErroredMedia((prev) => ({ ...prev, [id]: true }))}
-              mode="main"
-              sizes="(max-width: 768px) 100vw, 100vw"
-              fit="cover"
-            />
+        <div className="lg:hidden">
+          <div className="relative overflow-hidden rounded-[5px] bg-slate-100 shadow-sm ring-1 ring-black/5">
+            <div className="relative aspect-[16/10] w-full sm:aspect-[16/9]">
+              <MediaRenderer
+                item={current}
+                spaceName={space?.name}
+                loadedMedia={loadedMedia}
+                erroredMedia={erroredMedia}
+                onLoaded={(id) => setLoadedMedia((prev) => ({ ...prev, [id]: true }))}
+                onErrored={(id) => setErroredMedia((prev) => ({ ...prev, [id]: true }))}
+                mode="main"
+                sizes="(max-width: 768px) 100vw, 100vw"
+                fit="cover"
+              />
 
-            <PrevNextButtons
-              onPrev={() => setSelectedIndex((prev) => clampIndex(prev - 1))}
-              onNext={() => setSelectedIndex((prev) => clampIndex(prev + 1))}
-            />
+              <PrevNextButtons
+                onPrev={() => setSelectedIndex((prev) => clampIndex(prev - 1))}
+                onNext={() => setSelectedIndex((prev) => clampIndex(prev + 1))}
+              />
 
-            <button
-              type="button"
-              onClick={() => setIsFullscreen(true)}
-              className="absolute right-3 top-3 z-10 grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-white/90 text-slate-900 shadow-lg transition hover:scale-105 hover:bg-white sm:right-4 sm:top-4 sm:h-10 sm:w-10"
-              aria-label="Open fullscreen"
-            >
-              <InlineIcon name="Expand" size={16} />
-            </button>
+              <button
+                type="button"
+                onClick={() => setIsFullscreen(true)}
+                className="absolute right-3 top-3 z-10 grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-white/90 text-slate-900 shadow-lg transition hover:scale-105 hover:bg-white sm:right-4 sm:top-4 sm:h-10 sm:w-10"
+                aria-label="Open fullscreen"
+              >
+                <InlineIcon name="Expand" size={16} />
+              </button>
 
-            <GalleryCounter index={selectedIndex} total={mediaItems.length} />
+              <GalleryCounter index={selectedIndex} total={mediaItems.length} />
+            </div>
           </div>
         </div>
 
-        <div className="hidden sm:grid grid-cols-4 gap-2 sm:gap-3 md:grid-cols-6 lg:grid-cols-8">
-          {mediaItems.map((item, index) => (
-            <ThumbCard
-              key={item.id}
-              item={item}
-              index={index}
-              selectedIndex={selectedIndex}
-              setSelectedIndex={setSelectedIndex}
-              loadedMedia={loadedMedia}
-              erroredMedia={erroredMedia}
-              setLoadedMedia={setLoadedMedia}
-              setErroredMedia={setErroredMedia}
-              spaceName={space?.name}
-              sizes="(max-width: 768px) 25vw, 12vw"
-              aspectClassName="aspect-square"
-            />
-          ))}
+        <div className="hidden lg:block">
+          <div className="overflow-hidden rounded-[24px] bg-white ring-1 ring-black/5">
+            <div className="grid h-[440px] grid-cols-[2fr_1fr] gap-2 bg-white p-0 xl:h-[500px]">
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedIndex(0);
+                  setIsFullscreen(true);
+                }}
+                className="group relative h-full overflow-hidden rounded-l-[24px] bg-slate-100 text-left"
+                aria-label="Open gallery"
+              >
+                <div className="absolute inset-0 transition duration-500 group-hover:scale-[1.02]">
+                  <MediaRenderer
+                    item={primaryDesktopItem}
+                    spaceName={space?.name}
+                    loadedMedia={loadedMedia}
+                    erroredMedia={erroredMedia}
+                    onLoaded={(id) => setLoadedMedia((prev) => ({ ...prev, [id]: true }))}
+                    onErrored={(id) => setErroredMedia((prev) => ({ ...prev, [id]: true }))}
+                    mode="main"
+                    sizes="(max-width: 1280px) 66vw, 56vw"
+                    fit="cover"
+                  />
+                </div>
+              </button>
+
+              <div className="grid h-full grid-cols-2 grid-rows-2 gap-2">
+                {secondaryDesktopItems.map((item, index) => {
+                  const realIndex = mediaItems.indexOf(item);
+                  const isLastTile = index === secondaryDesktopItems.length - 1;
+                  const showOverlayAction = isLastTile && mediaItems.length > 4;
+
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedIndex(realIndex);
+                        setIsFullscreen(true);
+                      }}
+                      className={`group relative overflow-hidden bg-slate-100 text-left ${
+                        index === 1 ? 'rounded-tr-[24px]' : ''
+                      } ${index >= 2 ? 'rounded-br-[0px]' : ''} ${
+                        index === 3 || secondaryDesktopItems.length === 1 ? 'rounded-br-[24px]' : ''
+                      }`}
+                      aria-label={`Open photo ${realIndex + 1}`}
+                    >
+                      <div className="absolute inset-0 transition duration-500 group-hover:scale-[1.03]">
+                        <MediaRenderer
+                          item={item}
+                          spaceName={space?.name}
+                          loadedMedia={loadedMedia}
+                          erroredMedia={erroredMedia}
+                          onLoaded={(id) => setLoadedMedia((prev) => ({ ...prev, [id]: true }))}
+                          onErrored={(id) => setErroredMedia((prev) => ({ ...prev, [id]: true }))}
+                          mode="thumb"
+                          sizes="22vw"
+                          fit="cover"
+                        />
+                      </div>
+
+                      {showOverlayAction ? <div className="absolute inset-0 bg-black/15" /> : null}
+
+                      {showOverlayAction ? (
+                        <div className="absolute bottom-4 right-4">
+                          <span className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-900 shadow-lg transition group-hover:shadow-xl">
+                            <InlineIcon name="Photo" size={16} />
+                            Show all photos{remainingCount > 0 ? ` (${mediaItems.length})` : ''}
+                          </span>
+                        </div>
+                      ) : null}
+                    </button>
+                  );
+                })}
+
+                {secondaryDesktopItems.length < 4
+                  ? Array.from({ length: 4 - secondaryDesktopItems.length }).map(
+                      (_, fillerIndex) => (
+                        <div
+                          key={`gallery-filler-${fillerIndex}`}
+                          className={`relative overflow-hidden bg-slate-100 ${
+                            secondaryDesktopItems.length + fillerIndex === 1
+                              ? 'rounded-tr-[24px]'
+                              : ''
+                          } ${
+                            secondaryDesktopItems.length + fillerIndex === 3
+                              ? 'rounded-br-[24px]'
+                              : ''
+                          }`}
+                        />
+                      )
+                    )
+                  : null}
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -725,10 +832,10 @@ function CoworkingImageGallery({ space }) {
 
 export default function ImageGallery({ space, variant }) {
   const premiumGalleryVariants = [
-    "private_office",
-    "managed_office",
-    "coworking_long_term",
-    "virtual_office",
+    'private_office',
+    'managed_office',
+    'coworking_long_term',
+    'virtual_office',
   ];
 
   const isPremiumGallery = premiumGalleryVariants.includes(variant);

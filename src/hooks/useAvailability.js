@@ -664,13 +664,55 @@ export function useAvailability({
   const initialSelectionKeyRef = useRef('');
   const initialSlotsHydratedKeyRef = useRef('');
 
+  const resolvedBookingTarget = useMemo(
+    () =>
+      bookingTarget
+        ? {
+            id: bookingTarget?.id || null,
+            resourceId: bookingTarget?.resourceId || null,
+            mode: bookingTarget?.mode || null,
+            planId: bookingTarget?.planId || null,
+            planType: bookingTarget?.planType || null,
+            type: bookingTarget?.type || null,
+            spaceType: bookingTarget?.spaceType || null,
+          }
+        : null,
+    [
+      bookingTarget?.id,
+      bookingTarget?.mode,
+      bookingTarget?.planId,
+      bookingTarget?.planType,
+      bookingTarget?.resourceId,
+      bookingTarget?.spaceType,
+      bookingTarget?.type,
+    ]
+  );
+  const bookingTargetResetKey = useMemo(
+    () =>
+      JSON.stringify({
+        spaceId: spaceId || '',
+        mode: resolvedBookingTarget?.mode || '',
+        id: resolvedBookingTarget?.id || '',
+        planId: resolvedBookingTarget?.planId || '',
+        planType: resolvedBookingTarget?.planType || resolvedBookingTarget?.type || '',
+      }),
+    [
+      resolvedBookingTarget?.id,
+      resolvedBookingTarget?.mode,
+      resolvedBookingTarget?.planId,
+      resolvedBookingTarget?.planType,
+      resolvedBookingTarget?.type,
+      spaceId,
+    ]
+  );
+
   const today = useMemo(() => startOfDay(now), [now]);
   const maxBookableDate = useMemo(() => startOfDay(getMaxBookableDate(now)), [now]);
   const todayKey = useMemo(() => toDateKey(today), [today]);
-  const isPlanPurchaseMode = bookingTarget?.mode === 'plan';
+  const isPlanPurchaseMode = resolvedBookingTarget?.mode === 'plan';
   const planPurchaseType = useMemo(
-    () => normalizePlan(bookingTarget?.planType || bookingTarget?.type || 'daily'),
-    [bookingTarget?.planType, bookingTarget?.type]
+    () => normalizePlan(resolvedBookingTarget?.planType || resolvedBookingTarget?.type || 'daily'),
+    [resolvedBookingTarget?.planType, resolvedBookingTarget?.type]
   );
   const planMonthStart = useMemo(() => startOfMonth(today), [today]);
   const planMonthEnd = useMemo(() => endOfMonth(today), [today]);
@@ -731,21 +773,21 @@ export function useAvailability({
   }, [refreshBookings]);
 
   useEffect(() => {
-    setSelectedSlotIndexes([]);
+    setSelectedSlotIndexes((previous) => (previous.length > 0 ? [] : previous));
     setAnchorHourIndex(null);
-    setSelectedRangeKeys([]);
+    setSelectedRangeKeys((previous) => (previous.length > 0 ? [] : previous));
     initialSlotsHydratedKeyRef.current = '';
     setUserAdjustedSelection(false);
-    if (bookingTarget?.mode === 'plan') {
+    if (resolvedBookingTarget?.mode === 'plan') {
       setActiveTab('Date Range');
     }
-  }, [bookingTarget, spaceId]);
+  }, [bookingTargetResetKey, resolvedBookingTarget?.mode]);
 
   useEffect(() => {
     const selectionKey = JSON.stringify({
       spaceId,
-      targetMode: bookingTarget?.mode || '',
-      targetId: bookingTarget?.id || '',
+      targetMode: resolvedBookingTarget?.mode || '',
+      targetId: resolvedBookingTarget?.id || '',
       startDateTime: initialSelection?.startDateTime || '',
       endDateTime: initialSelection?.endDateTime || '',
       bookingType: initialSelection?.bookingType || '',
@@ -794,8 +836,8 @@ export function useAvailability({
       setAnchorHourIndex(null);
     }
   }, [
-    bookingTarget?.id,
-    bookingTarget?.mode,
+    resolvedBookingTarget?.id,
+    resolvedBookingTarget?.mode,
     initialSelection,
     spaceId,
   ]);
@@ -812,8 +854,8 @@ export function useAvailability({
   );
 
   const visibleBookings = useMemo(
-    () => getScopedBookings(activeBookings, bookingTarget),
-    [activeBookings, bookingTarget]
+    () => getScopedBookings(activeBookings, resolvedBookingTarget),
+    [activeBookings, resolvedBookingTarget]
   );
 
   const visibleBookingsByDate = useMemo(
@@ -1077,7 +1119,7 @@ export function useAvailability({
 
     const planInitKey = [
       spaceId || '',
-      bookingTarget?.planId || '',
+      resolvedBookingTarget?.planId || '',
       planPurchaseType,
       todayKey,
     ].join(':');
@@ -1095,7 +1137,7 @@ export function useAvailability({
     setSelectedDate(firstDate || today);
     setCurrentMonth(planMonthStart);
   }, [
-    bookingTarget?.planId,
+    resolvedBookingTarget?.planId,
     buildDefaultPlanRangeKeys,
     isPlanPurchaseMode,
     planMonthStart,
@@ -1135,11 +1177,11 @@ export function useAvailability({
 
   useEffect(() => {
     if (!DEBUG_AVAIL) return;
-    console.log('[AVAIL] bookingTarget:', bookingTarget);
+    console.log('[AVAIL] bookingTarget:', resolvedBookingTarget);
     console.log('[AVAIL] allBookings:', allBookings.length);
     console.log('[AVAIL] activeBookings:', activeBookings.length);
     console.log('[AVAIL] visibleBookings:', visibleBookings.length);
-  }, [activeBookings.length, allBookings.length, bookingTarget, visibleBookings.length]);
+  }, [activeBookings.length, allBookings.length, resolvedBookingTarget, visibleBookings.length]);
 
   const monthCells = useMemo(() => buildMonthGrid(currentMonth), [currentMonth]);
   const weekStart = useMemo(() => startOfWeek(selectedDate), [selectedDate]);
@@ -1179,13 +1221,22 @@ export function useAvailability({
   const hourlyAvailability = useMemo(() => selectedDayStatus.slots || [], [selectedDayStatus]);
 
   useEffect(() => {
-    setSelectedSlotIndexes((previous) =>
-      previous.filter((index) => {
+    setSelectedSlotIndexes((previous) => {
+      const nextIndexes = previous.filter((index) => {
         const slotMeta = hourlyAvailability?.[index];
         return Boolean(slotMeta?.available);
-      })
-    );
-  }, [hourlyAvailability, selectedDate, now, visibleBookingsByDate, isDayClosed]);
+      });
+
+      if (
+        nextIndexes.length === previous.length &&
+        nextIndexes.every((value, index) => value === previous[index])
+      ) {
+        return previous;
+      }
+
+      return nextIndexes;
+    });
+  }, [hourlyAvailability]);
 
   useEffect(() => {
     if (
@@ -1771,12 +1822,11 @@ export function useAvailability({
       validationIssues: restorationIssues,
       needsReview: blockingRestorationIssues.length > 0,
       spaceId,
-      bookingTarget: bookingTarget || null,
+      bookingTarget: resolvedBookingTarget,
       refreshBookings,
     });
   }, [
     activeTab,
-    bookingTarget,
     durationCount,
     isPlanPurchaseMode,
     onSelectionChange,
@@ -1791,6 +1841,7 @@ export function useAvailability({
     selectedSlot,
     selectedTimeRangeLabel,
     restorationIssues,
+    resolvedBookingTarget,
     selectionComputation,
     spaceId,
   ]);

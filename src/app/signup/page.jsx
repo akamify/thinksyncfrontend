@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useRouter } from "next/navigation";
-import { registerAdminOtp } from "../../lib/api";
+import { passwordSignup, registerAdminOtp } from "../../lib/api";
 import useUserRedirectIfLoggedIn from "../../hooks/useAdminRedirect";
 import {
   getUsernameError,
@@ -37,6 +37,8 @@ function UserRegistrationFormContent() {
 
   const [username, setUsername] = useState("");
   const [contact, setContact] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [termsChecked, setTermsChecked] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -73,7 +75,12 @@ function UserRegistrationFormContent() {
 
     setLoading(true);
     try {
-      await registerAdminOtp(name, id);
+      await passwordSignup({
+        username: name,
+        identifier: id,
+        password,
+        confirmPassword,
+      });
       setMessage("Verification code sent successfully.");
       router.push(
         `/user-verification?identifier=${encodeURIComponent(id)}&source=signup`,
@@ -202,6 +209,43 @@ function UserRegistrationFormContent() {
                   autoComplete="username"
                   spellCheck="false"
                   autoCapitalize="none"
+                  className="w-full rounded-2xl border border-slate-200 bg-slate-50/50 px-5 py-4 text-slate-900 transition-all placeholder:text-slate-400 focus:border-orange-500 focus:bg-white focus:ring-4 focus:ring-orange-500/5"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label htmlFor="password" className="ml-1 text-sm font-semibold text-slate-700">
+                  Password
+                </label>
+                <input
+                  id="password"
+                  name="password"
+                  type="password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Create a strong password"
+                  autoComplete="new-password"
+                  className="w-full rounded-2xl border border-slate-200 bg-slate-50/50 px-5 py-4 text-slate-900 transition-all placeholder:text-slate-400 focus:border-orange-500 focus:bg-white focus:ring-4 focus:ring-orange-500/5"
+                />
+                <p className="ml-1 text-xs leading-relaxed text-slate-500">
+                  Use at least 8 characters with a mix of uppercase, lowercase, number, or symbol.
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <label htmlFor="confirmPassword" className="ml-1 text-sm font-semibold text-slate-700">
+                  Confirm Password
+                </label>
+                <input
+                  id="confirmPassword"
+                  name="confirmPassword"
+                  type="password"
+                  required
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Repeat your password"
+                  autoComplete="new-password"
                   className="w-full rounded-2xl border border-slate-200 bg-slate-50/50 px-5 py-4 text-slate-900 transition-all placeholder:text-slate-400 focus:border-orange-500 focus:bg-white focus:ring-4 focus:ring-orange-500/5"
                 />
               </div>

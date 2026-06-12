@@ -1,1252 +1,713 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, Trash2 } from 'lucide-react';
-import { useSpaceStore } from '../../../store/useSpaceStore';
 import { useRouter } from 'next/navigation';
-import { createInternalWorkspaceBooking } from '../../../lib/api';
+import { CalendarDays, ChevronDown, Loader2, ShoppingCart, Trash2 } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { createBookingDraft, updateBookingDraft } from '../../../lib/api';
+import { CART_BUNDLES_QUERY_KEY } from '../../../hooks/useCartBundles';
+import { useSpaceStore } from '../../../store/useSpaceStore';
+import { useWorkingDraftStore } from '../../../store/useWorkingDraftStore';
+import {
+  buildLegacyCheckoutStateFromWorkingDraft,
+  buildCartBundleDraftPayload,
+  getPrimaryPlanForPricing,
+} from '../../../utils/bookingDraft';
 import {
   buildChargeBreakdown,
-  createBookingSignature,
-  getPlanIdForSpace,
-  getPlanPricingMap,
-  getPlanQuantityLabel,
   getPlanUnitLabel,
   normalizePlan,
   normalizePricing,
 } from '../../../utils/booking';
+import ShopAddonQuantityControl from './ShopAddonQuantityControl';
 
-const GST_RATE = 0.18;
+function formatMoney(value) {
+  return Number(Math.round(Number(value || 0))).toLocaleString('en-IN');
+}
 
-const humanizeLabel = (value) => {
-  if (value == null) return '';
-  const text = String(value)
-    .replace(/([a-z])([A-Z])/g, '$1 $2')
+function humanize(value) {
+  return String(value || '')
     .replace(/[_-]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-  if (!text) return '';
-  return text.charAt(0).toUpperCase() + text.slice(1);
-};
-
-const getItemKey = (item) =>
-  `${String(item?.source || 'resource')}:${String(item?.id || item?._id || item?.name || '')}`;
-
-const formatMoney = (value) => Number(Math.round(Number(value || 0))).toLocaleString('en-IN');
-
-const getPlanValidityWindow = (selection, planType, firstSlot = null, lastSlot = null) => {
-  const selectedDates = Array.isArray(selection?.selectedDates)
-    ? selection.selectedDates
-        .map((date) => new Date(date))
-        .filter((date) => !Number.isNaN(date.getTime()))
-        .sort((a, b) => a.getTime() - b.getTime())
-    : [];
-
-  const startSource =
-    selectedDates[0] ||
-    selection?.startDateTime ||
-    selection?.selectedDate ||
-    firstSlot?.start ||
-    null;
-
-  if (!startSource) return null;
-
-  const start = new Date(startSource);
-  if (Number.isNaN(start.getTime())) return null;
-  start.setHours(0, 0, 0, 0);
-
-  const end = new Date(start);
-  const type = normalizePlan(planType);
-
-  if ((type === 'weekly' || type === 'monthly') && selectedDates.length > 0) {
-    const lastSelectedDate = selectedDates[selectedDates.length - 1];
-    end.setFullYear(lastSelectedDate.getFullYear(), lastSelectedDate.getMonth(), lastSelectedDate.getDate());
-  } else if (type === 'weekly') {
-    end.setDate(end.getDate() + 6);
-  } else if (type === 'monthly') {
-    end.setMonth(end.getMonth() + 1);
-    end.setDate(end.getDate() - 1);
-  }
-
-  end.setHours(23, 59, 59, 999);
-
-  return {
-    start,
-    end,
-    startIso: start.toISOString(),
-    endIso: end.toISOString(),
-    displayStart: start.toLocaleString('en-IN'),
-    displayEnd: end.toLocaleString('en-IN'),
-  };
-};
-
-const getDisplayUnitLabel = (planType) => {
-  const key = normalizePlan(planType);
-  if (key === 'hourly') return 'hour';
-  if (key === 'weekly') return 'week';
-  if (key === 'monthly') return 'month';
-  return 'day';
-};
-
-const buildSelectionBreakdown = (chargeLines = [], pricing = {}) => {
-  const normalizedLines = (Array.isArray(chargeLines) ? chargeLines : [])
-    .map((line) => {
-      const units = Math.max(0, Number(line?.units || 0));
-      const key = normalizePlan(line?.planType);
-      const unitPrice = Number(pricing?.[key] ?? line?.unitPrice ?? 0);
-      const total = Math.round(unitPrice * units);
-
-      return {
-        ...line,
-        planType: key,
-        units,
-        unitPrice,
-        total,
-      };
-    })
-    .filter((line) => line.units > 0);
-
-  const subtotal = normalizedLines.reduce((sum, line) => sum + Number(line.total || 0), 0);
-  const gstAmount = Math.round(subtotal * GST_RATE);
-  const total = subtotal + gstAmount;
-
-  return {
-    lines: normalizedLines,
-    subtotal,
-    gstAmount,
-    total,
-  };
-};
+    .replace(/\b\w/g, (char) => char.toUpperCase());
+}
 
 export default function BookingCard({
   space: propSpace = null,
-  spaceName: propSpaceName,
-  basePrice: propBasePrice = 150,
-  selection = null,
-  submissionMode = 'checkout',
+  spaceName: propSpaceName = '',
   className = '',
 }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
+  const selectedSpace = useSpaceStore((state) => state.selectedSpace);
+  const setSelectedSpace = useSpaceStore((state) => state.setSelectedSpace);
+  const setBaseItem = useSpaceStore((state) => state.setBaseItem);
+  const clearBaseItem = useSpaceStore((state) => state.clearBaseItem);
+  const addToCart = useSpaceStore((state) => state.addToCart);
+  const clearCart = useSpaceStore((state) => state.clearCart);
+  const setSelectedBooking = useSpaceStore((state) => state.setSelectedBooking);
+  const clearSelectedBooking = useSpaceStore((state) => state.clearSelectedBooking);
+  const setSelectedResourceId = useSpaceStore((state) => state.setSelectedResourceId);
+  const setBookingTarget = useSpaceStore((state) => state.setBookingTarget);
 
-  const selectedSpace = useSpaceStore((s) => s.selectedSpace);
-  const cart = useSpaceStore((s) => s.cart);
-  const addToCart = useSpaceStore((s) => s.addToCart);
-  const removeFromCart = useSpaceStore((s) => s.removeFromCart);
-  const baseItem = useSpaceStore((s) => s.baseItem);
-  const setBaseItem = useSpaceStore((s) => s.setBaseItem);
-  const clearSelectedBooking = useSpaceStore((s) => s.clearSelectedBooking);
-  const setSelectedBooking = useSpaceStore((s) => s.setSelectedBooking);
-  const clearBaseItem = useSpaceStore((s) => s.clearBaseItem);
-  const clearCart = useSpaceStore((s) => s.clearCart);
+  const sourceBundleId = useWorkingDraftStore((state) => state.sourceBundleId);
+  const resource = useWorkingDraftStore((state) => state.resource);
+  const additionalResources = useWorkingDraftStore((state) => state.additionalResources);
+  const addons = useWorkingDraftStore((state) => state.addons);
+  const availabilitySelection = useWorkingDraftStore((state) => state.availabilitySelection);
+  const setSelectedPlan = useWorkingDraftStore((state) => state.setSelectedPlan);
+  const addShopAddon = useWorkingDraftStore((state) => state.addShopAddon);
+  const setShopAddonQuantity = useWorkingDraftStore((state) => state.setShopAddonQuantity);
+  const removeAddon = useWorkingDraftStore((state) => state.removeAddon);
+  const removeAdditionalResource = useWorkingDraftStore((state) => state.removeAdditionalResource);
+  const clearDraft = useWorkingDraftStore((state) => state.clearDraft);
 
-  const [selectedPlan, setSelectedPlan] = useState('daily');
-  const [localError, setLocalError] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [addonsOpen, setAddonsOpen] = useState(false);
-  const dropdownRef = useRef(null);
+  const [pendingAction, setPendingAction] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
+  const [bundleItemsOpen, setBundleItemsOpen] = useState(false);
 
-  useEffect(() => {
-    const onOutsideClick = (e) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
-        setAddonsOpen(false);
-      }
-    };
-
-    document.addEventListener('mousedown', onOutsideClick);
-    return () => document.removeEventListener('mousedown', onOutsideClick);
-  }, []);
+  const bundleButtonRef = useRef(null);
+  const bundlePopoverRef = useRef(null);
 
   const space = propSpace || selectedSpace || null;
+  const normalizedAddons = Array.isArray(addons) ? addons : [];
+  const normalizedAdditionalResources = Array.isArray(additionalResources) ? additionalResources : [];
 
-  const isHourlyMode = selection?.mode === 'Time Slots';
-  const isRangeMode = selection?.mode === 'Date Range';
+  const resourcePricing = useMemo(
+    () => normalizePricing(resource?.pricing, 0),
+    [resource?.pricing]
+  );
 
-  const isPlanBooking = baseItem?.source === 'plan';
-  const isResourceBooking = baseItem?.source === 'resource' && baseItem?.type !== 'food';
+  const selectedPlan = useMemo(() => {
+    if (!resource) return 'daily';
+    return normalizePlan(resource.selectedPlan || getPrimaryPlanForPricing(resourcePricing));
+  }, [resource, resourcePricing]);
 
-  const spacePricing = useMemo(() => {
-    return getPlanPricingMap(space, propBasePrice);
-  }, [space, propBasePrice]);
+  const effectivePlanKey = useMemo(() => {
+    const firstChargeLinePlan = Array.isArray(availabilitySelection?.chargeLines)
+      ? availabilitySelection.chargeLines.find((line) => line?.planType)?.planType
+      : '';
 
-  const resourcePricing = useMemo(() => {
-    return normalizePricing(
-      baseItem?.pricing || baseItem?.meta?.pricing || baseItem?.meta?.prices,
-      0
+    if (availabilitySelection?.bookingType === 'mixed') {
+      return normalizePlan(firstChargeLinePlan || selectedPlan || 'daily');
+    }
+
+    return normalizePlan(availabilitySelection?.bookingType || selectedPlan || 'daily');
+  }, [availabilitySelection?.bookingType, availabilitySelection?.chargeLines, selectedPlan]);
+
+  const availablePlanKeys = useMemo(() => {
+    if (!resource?.pricing) return [];
+    return ['hourly', 'daily', 'weekly', 'monthly'].filter(
+      (key) =>
+        Number(resource.pricing?.[key] || 0) > 0 && resource.pricing?.show?.[key] !== false
     );
-  }, [baseItem]);
+  }, [resource?.pricing]);
 
-  const activePrimaryPricing = isResourceBooking || isPlanBooking ? resourcePricing : spacePricing;
+  const appliedPlanKey = useMemo(() => {
+    const autoPlan = normalizePlan(availabilitySelection?.autoSwitchedPlan || '');
 
-  const getPlanId = (planType) => getPlanIdForSpace(space, planType);
+    if (
+      availabilitySelection?.canBook &&
+      autoPlan &&
+      autoPlan !== 'mixed' &&
+      availablePlanKeys.includes(autoPlan)
+    ) {
+      return autoPlan;
+    }
+
+    if (effectivePlanKey && effectivePlanKey !== 'mixed' && availablePlanKeys.includes(effectivePlanKey)) {
+      return effectivePlanKey;
+    }
+
+    return selectedPlan;
+  }, [
+    availabilitySelection?.autoSwitchedPlan,
+    availabilitySelection?.canBook,
+    availablePlanKeys,
+    effectivePlanKey,
+    selectedPlan,
+  ]);
+
+  const pricingModeLocked = useMemo(() => {
+    return Boolean(
+      resource &&
+        availabilitySelection?.canBook &&
+        availabilitySelection?.bookingType &&
+        normalizePlan(availabilitySelection.bookingType) !== 'mixed'
+    );
+  }, [availabilitySelection?.bookingType, availabilitySelection?.canBook, resource]);
+
+  const currentPlanPrice = useMemo(
+    () => Number(resourcePricing?.[effectivePlanKey] || resourcePricing?.[selectedPlan] || 0),
+    [effectivePlanKey, resourcePricing, selectedPlan]
+  );
 
   const getItemPricing = useCallback((item) => {
     return normalizePricing(item?.pricing || item?.meta?.pricing || item?.meta?.prices, 0);
   }, []);
 
-  const getItemPlanPrice = useCallback(
-    (item, planKey) => {
-      if (!item) return 0;
-
-      const source = String(item?.source || "").toLowerCase();
-      const itemType = String(item?.type || "").toLowerCase();
-
-      // addons + shop items direct pricing
-      if (
-        source === "addon" ||
-        itemType === "shop" ||
-        itemType === "food"
-      ) {
-        return Number(
-          item?.unitPrice ||
-          item?.price ||
-          item?.meta?.price ||
-          0
-        );
-      }
-
-      const p = getItemPricing(item);
-
-      if (planKey in p) {
-        return Number(p[planKey] || 0);
-      }
-
-      return Number(item?.unitPrice || 0);
-    },
-    [getItemPricing]
-  );
-
-  const currentPlanKey = useMemo(() => {
-    if (isPlanBooking) {
-      return normalizePlan(
-        baseItem?.meta?.selectedPlan ||
-        baseItem?.meta?.bookingType ||
-        baseItem?.type ||
-        selectedPlan
-      );
-    }
-
-    return normalizePlan(
-      selection?.bookingType ||
-      baseItem?.meta?.selectedPlan ||
-      baseItem?.meta?.type ||
-      baseItem?.type ||
-      selectedPlan
-    );
-  }, [
-    baseItem?.meta?.selectedPlan,
-    baseItem?.meta?.bookingType,
-    baseItem?.meta?.type,
-    baseItem?.type,
-    isPlanBooking,
-    selectedPlan,
-    selection?.bookingType,
-  ]);
-
-  const headerTitle = useMemo(() => {
-    if (isPlanBooking) {
-      return humanizeLabel(baseItem?.name || baseItem?.meta?.planName || 'Membership Plan');
-    }
-
-    if (isResourceBooking) {
-      return humanizeLabel(baseItem?.name || baseItem?.type || 'Resource');
-    }
-
-    return humanizeLabel(space?.spaceType || propSpaceName || 'Workspace');
-  }, [
-    isPlanBooking,
-    isResourceBooking,
-    baseItem,
-    propSpaceName,
-    space?.spaceType,
-  ]);
-
-  const headerSubtitle = useMemo(() => {
-    if (isResourceBooking) {
-      const raw = baseItem?.type || baseItem?.meta?.type || '';
-      const text = humanizeLabel(raw);
-      return text && text !== headerTitle ? text : '';
-    }
-    return '';
-  }, [isResourceBooking, baseItem, headerTitle]);
-
-  useEffect(() => {
-    if (baseItem?.meta?.selectedPlan) {
-      setSelectedPlan(normalizePlan(baseItem.meta.selectedPlan));
-    }
-  }, [baseItem?.meta?.selectedPlan]);
-
-  useEffect(() => {
-    if (!isPlanBooking && selection?.bookingType) {
-      setSelectedPlan(normalizePlan(selection.bookingType));
-    }
-  }, [isPlanBooking, selection?.bookingType]);
-
-  const primaryUnitPrice = useMemo(() => {
-    if (baseItem) {
-      return getItemPlanPrice(
-        {
-          ...baseItem,
-          pricing: baseItem?.pricing || activePrimaryPricing,
-        },
-        currentPlanKey
-      );
-    }
-
-    return Number(activePrimaryPricing[currentPlanKey] || 0);
-  }, [activePrimaryPricing, baseItem, currentPlanKey, getItemPlanPrice]);
-
-  const baseKey = baseItem ? getItemKey(baseItem) : null;
-
-  const addonItems = useMemo(() => {
-    if (isPlanBooking) return [];
-
-    return (Array.isArray(cart) ? cart : []).filter((c) => {
-      const source = String(c?.source || "").toLowerCase();
-
-      // allow resource addons + shop addons
-      const isAddon =
-        source === "resource" ||
-        source === "addon";
-
-      if (!isAddon) return false;
-
-      // prevent duplicate base item
-      if (baseKey && getItemKey(c) === baseKey) {
-        return false;
-      }
-
-      return true;
-    });
-  }, [cart, baseKey, isPlanBooking]);
-
-  const isAddonCheckoutFlow = useMemo(() => {
-    const baseSource = String(baseItem?.source || '').toLowerCase();
-    const baseType = String(baseItem?.type || '').toLowerCase();
-
-    if (
-      baseSource === 'addon' ||
-      baseType === 'shop' ||
-      baseType === 'food'
-    ) {
-      return true;
-    }
-
-    return addonItems.some((item) => {
-      const source = String(item?.source || '').toLowerCase();
-      const type = String(item?.type || '').toLowerCase();
-      return source === 'addon' || type === 'shop' || type === 'food';
-    });
-  }, [addonItems, baseItem]);
-
-  const isInternalReservation =
-    submissionMode === 'internal' && !isAddonCheckoutFlow;
-
-
-  const selectionChargeLines = useMemo(() => {
-    // nothing selected initially
-    if (!baseItem || !selection?.canBook) {
-      return [];
-    }
-
-    if (isPlanBooking) {
-      const planType = normalizePlan(baseItem?.meta?.selectedPlan || baseItem?.type || selectedPlan);
-      const unitPrice = Number(primaryUnitPrice || baseItem?.unitPrice || 0);
-
-      return [
-        {
-          planType,
-          units: 1,
-          unitPrice,
-          total: unitPrice,
-          label: `${humanizeLabel(planType)} membership`,
-        },
-      ];
-    }
-
-    // actual selected booking lines
-    if (
-      Array.isArray(selection?.chargeLines) &&
-      selection.chargeLines.length > 0
-    ) {
-      return selection.chargeLines;
-    }
-
-    return [];
-  }, [
-    baseItem,
-    isPlanBooking,
-    primaryUnitPrice,
-    selectedPlan,
-    selection?.canBook,
-    selection?.chargeLines,
-  ]);
-  const selectionBreakdown = useMemo(
-    () => buildSelectionBreakdown(selectionChargeLines, activePrimaryPricing),
-    [activePrimaryPricing, selectionChargeLines]
-  );
-
   const getChargeBreakdownForItem = useCallback(
     (item) => {
       if (!item) return { lines: [], subtotal: 0, gstAmount: 0, total: 0 };
 
-      const source = String(item?.source || "").toLowerCase();
-      const itemType = String(item?.type || "").toLowerCase();
+      const source = String(item?.source || '').toLowerCase();
+      const itemType = String(item?.type || '').toLowerCase();
 
-      if (
-        source === "addon" ||
-        itemType === "shop" ||
-        itemType === "food"
-      ) {
+      if (source === 'addon' || itemType === 'shop' || itemType === 'food') {
         const qty = Math.max(1, Number(item.qty || 1));
-        const itemPrice = Number(
-          item?.unitPrice ||
-          item?.price ||
-          item?.meta?.price ||
-          0
-        );
-
+        const itemPrice = Number(item?.unitPrice || item?.price || item?.meta?.price || 0);
         const subtotal = Math.round(itemPrice * qty);
-        const gstAmount = Math.round(subtotal * GST_RATE);
 
         return {
-          lines: [
-            {
-              planType: 'food',
-              units: qty,
-              unitPrice: Number(item.unitPrice || 0),
-              total: subtotal,
-              label: `${qty} item${qty === 1 ? '' : 's'}`,
-            },
-          ],
+          lines: [],
           subtotal,
-          gstAmount,
-          total: subtotal + gstAmount,
+          gstAmount: Math.round(subtotal * 0.18),
+          total: Math.round(subtotal * 1.18),
         };
       }
 
-      const qty = Math.max(1, Number(item.qty || 1));
+      const qty = Math.max(1, Number(item?.qty || 1));
+      const itemPricing = getItemPricing(item);
+      const chargeLines =
+        availabilitySelection?.canBook &&
+        Array.isArray(availabilitySelection?.chargeLines) &&
+        availabilitySelection.chargeLines.length > 0
+          ? availabilitySelection.chargeLines
+          : [
+              {
+                planType: selectedPlan,
+                units: 1,
+                label: `${humanize(selectedPlan)} rate`,
+              },
+            ];
+
       return buildChargeBreakdown(
-        getItemPricing(item),
-        selectionBreakdown.lines.map((line) => ({
+        itemPricing,
+        chargeLines.map((line) => ({
           ...line,
-          units: Number(line.units || 0) * qty,
+          planType: normalizePlan(line?.planType),
+          units: Number(line?.units || 0) * qty,
         }))
       );
     },
-    [getItemPricing, selectionBreakdown.lines]
+    [
+      availabilitySelection?.canBook,
+      availabilitySelection?.chargeLines,
+      getItemPricing,
+      selectedPlan,
+    ]
   );
 
-  const visibleItems = useMemo(() => {
+  const selectedItems = useMemo(() => {
     const items = [];
 
-    if (baseItem) {
+    if (resource) {
       items.push({
-        id: baseItem.id,
-        name: baseItem.name || headerTitle,
-        type: baseItem.type || baseItem.source || 'item',
-        breakdown: getChargeBreakdownForItem(baseItem),
+        id: resource.id,
+        source: 'resource',
+        breakdown: getChargeBreakdownForItem({
+          ...resource,
+          source: 'resource',
+          qty: 1,
+        }),
       });
     }
 
-    addonItems.forEach((item) => {
+    normalizedAdditionalResources.forEach((item) => {
       items.push({
         id: item.id,
-        name: item.name || 'Addon',
-        type: item.type || item.source || 'resource',
-        breakdown: getChargeBreakdownForItem(item),
+        source: 'resource',
+        breakdown: getChargeBreakdownForItem({
+          ...item,
+          source: 'resource',
+          qty: 1,
+        }),
+      });
+    });
+
+    normalizedAddons.forEach((item) => {
+      items.push({
+        id: item.id,
+        source: 'addon',
+        breakdown: getChargeBreakdownForItem({
+          ...item,
+          source: 'addon',
+          qty: Math.max(1, Number(item.qty || 1)),
+        }),
       });
     });
 
     return items;
-  }, [addonItems, baseItem, getChargeBreakdownForItem, headerTitle]);
+  }, [getChargeBreakdownForItem, normalizedAdditionalResources, normalizedAddons, resource]);
 
-  const { subtotal, gstAmount, total } = useMemo(() => {
-    const subtotalValue = visibleItems.reduce(
-      (sum, item) => sum + Number(item.breakdown?.subtotal || 0),
+  const pricingTotals = useMemo(() => {
+    const subtotal = selectedItems.reduce(
+      (sum, item) => sum + Number(item?.breakdown?.subtotal || 0),
       0
     );
-    const gstValue = Math.round(subtotalValue * GST_RATE);
+    const gstAmount = Math.round(subtotal * 0.18);
 
     return {
-      subtotal: Math.round(subtotalValue),
-      gstAmount: gstValue,
-      total: Math.round(subtotalValue + gstValue),
+      subtotal: Math.round(subtotal),
+      gstAmount,
+      total: Math.round(subtotal + gstAmount),
     };
-  }, [visibleItems]);
+  }, [selectedItems]);
 
-  const currentPlan = useMemo(() => {
-    return {
-      price: Number(primaryUnitPrice || 0),
-      unit: getPlanUnitLabel(currentPlanKey),
-    };
-  }, [primaryUnitPrice, currentPlanKey]);
-
-  const showPlanButtons = ['hourly', 'daily', 'weekly', 'monthly'].filter(
-    (planKey) => activePrimaryPricing.show[planKey] && Number(activePrimaryPricing[planKey] || 0) > 0
-  );
-
-  const selectedSlots = selection?.selectedSlots || [];
-  const firstSlot = selection?.selectedSlot || selectedSlots[0] || null;
-  const lastSlot = selectedSlots[selectedSlots.length - 1] || firstSlot;
-
-  const handleSelectDuration = (planKey) => {
-    if (isPlanBooking) return;
-
-    setLocalError('');
-
-    const normalized = normalizePlan(planKey);
-    if (!activePrimaryPricing.show[normalized]) return;
-
-    clearSelectedBooking?.();
-    setSelectedPlan(normalized);
-    if (!baseItem) return;
-
-    const planId = isResourceBooking ? null : getPlanId(normalized);
-
-    setBaseItem({
-      ...baseItem,
-      id: isPlanBooking && planId ? planId : baseItem.id,
-      unitPrice: getItemPlanPrice(
-        {
-          ...baseItem,
-          pricing: baseItem?.pricing || activePrimaryPricing,
-        },
-        normalized
-      ),
-      pricing: baseItem?.pricing || activePrimaryPricing,
-      meta: {
-        ...(baseItem.meta || {}),
-        type: normalized,
-        selectedPlan: normalized,
-        planId: planId || null,
-        spaceType: baseItem?.meta?.spaceType || space?.spaceType || null,
-      },
-    });
-  };
-
-  const buildCartPayload = () => {
-    if (!baseItem) return null;
-
-    const bookingType = normalizePlan(
-      isPlanBooking
-        ? baseItem?.meta?.selectedPlan || baseItem?.meta?.bookingType || baseItem?.type || selectedPlan
-        : selection?.bookingType || selectedPlan
-    );
-    const planId = isPlanBooking
-      ? baseItem?.meta?.planId || baseItem.id
-      : isResourceBooking
-        ? null
-        : getPlanId(bookingType);
-
-    const slotSegments = (selection?.selectedSlots || []).map((slot) => ({
-      id: slot.id,
-      label: slot.label,
-      start: slot.start ? new Date(slot.start).toISOString() : null,
-      end: slot.end ? new Date(slot.end).toISOString() : null,
-    }));
-
-    const bookingSegments =
-      selection?.bookingSegments?.length > 0
-        ? selection.bookingSegments
-        : slotSegments
-          .filter((slot) => slot.start && slot.end)
-          .map((slot) => ({
-            startDateTime: slot.start,
-            endDateTime: slot.end,
-            planType: 'hourly',
-          }));
-
-    const selectedDates = (selection?.selectedDates || []).map((date) => new Date(date).toISOString());
-    const planValidityWindow = isPlanBooking
-      ? getPlanValidityWindow(selection, bookingType, firstSlot, lastSlot)
-      : null;
-
-    const bookingSignature = createBookingSignature({
-      itemId: baseItem.id,
-      bookingType,
-      chargeLines: selectionChargeLines,
-      bookingSegments,
-    });
-
-    return {
-      id: isPlanBooking && planId ? planId : baseItem.id,
-      source: baseItem.source || 'plan',
-      name: baseItem.name || headerTitle,
-      type: baseItem.type || baseItem.source || 'resource',
-      unitPrice: Number(primaryUnitPrice || 0),
-      qty: Math.max(1, Number(baseItem.qty || 1)),
-      pricing: baseItem?.pricing || activePrimaryPricing,
-      meta: {
-        ...(baseItem.meta || {}),
-        bookingType,
-        bookingDate: selection?.selectedDate
-          ? new Date(selection.selectedDate).toISOString()
-          : selectedDates[0] || null,
-        bookingSlot: selection?.selectedTimeRangeLabel || firstSlot?.label || null,
-        startDateTime:
-          planValidityWindow?.startIso ||
-          selection?.startDateTime ||
-          (firstSlot?.start ? new Date(firstSlot.start).toISOString() : null),
-        endDateTime:
-          planValidityWindow?.endIso ||
-          selection?.endDateTime || (lastSlot?.end ? new Date(lastSlot.end).toISOString() : null),
-        displayStart: planValidityWindow?.displayStart || selection?.displayStart || null,
-        displayEnd: planValidityWindow?.displayEnd || selection?.displayEnd || null,
-        selectedSlots: slotSegments,
-        selectedDates,
-        bookingSegments,
-        chargeLines: selectionChargeLines,
-        bookingSignature,
-        durationCount:
-          Number(selection?.durationCount || 0) ||
-          selectionChargeLines.reduce((sum, line) => sum + Number(line.units || 0), 0) ||
-          1,
-        selectedSlotCount: Number(selection?.selectedSlotCount || selectedSlots.length || 0),
-        planId: planId || null,
-        purchaseIntent: isPlanBooking ? 'PLAN_MEMBERSHIP' : baseItem?.meta?.purchaseIntent || null,
-        membershipPlan: isPlanBooking || Boolean(baseItem?.meta?.membershipPlan),
-        selectedPlan: bookingType,
-        type: bookingType,
-        selectionSummary: isPlanBooking
-          ? `${humanizeLabel(bookingType)} membership validity`
-          : selection?.summaryLabel || getPlanQuantityLabel(bookingType, 1),
-      },
-    };
-  };
-
-  const handleAddToCart = () => {
-    if (!baseItem) {
-      setLocalError('Select a pricing plan or resource first.');
-      return;
-    }
-
-    if (!selection?.canBook) {
-      setLocalError(
-        isRangeMode
-          ? 'Please select one or more valid dates first.'
-          : 'Please select valid time slots first.'
-      );
-      return;
-    }
-
-    addToCart(buildCartPayload());
-    setLocalError('');
-  };
-
-  const handleBookNow = async () => {
-    if (!baseItem) {
-      setLocalError('Select a pricing plan or resource first.');
-      return;
-    }
-
-    if (!selection?.canBook) {
-      setLocalError(
-        isRangeMode
-          ? 'Please select one or more valid dates first.'
-          : 'Please select valid time slots first.'
-      );
-      return;
-    }
-
-    const payload = buildCartPayload();
-    if (!payload) return;
-
-    if (isInternalReservation) {
-      try {
-        setSubmitting(true);
-        setLocalError('');
-
-        const startDateTime =
-          payload?.meta?.startDateTime || selection?.startDateTime || null;
-        const endDateTime =
-          payload?.meta?.endDateTime || selection?.endDateTime || null;
-        const bookingType = normalizePlan(
-          selection?.bookingType || selectedPlan || 'daily',
-        );
-
-        const response = await createInternalWorkspaceBooking({
-          space: space?._id,
-          spaceType: space?.spaceType || null,
-          bookingType,
-          startDateTime,
-          endDateTime,
-          timezone: 'Asia/Kolkata',
-          resources: [
-            {
-              resourceId: baseItem.id,
-              name: baseItem.name,
-              type: baseItem.type,
-              quantity: Math.max(1, Number(baseItem.qty || 1)),
-              unitPrice: Number(primaryUnitPrice || baseItem.unitPrice || 0),
-            },
-          ],
-          bookingDuration: {
-            startDate: startDateTime,
-            endDate: endDateTime,
-            startTime: selection?.startTime || null,
-            endTime: selection?.endTime || null,
-            totalDays:
-              bookingType === 'daily' ||
-              bookingType === 'weekly' ||
-              bookingType === 'monthly'
-                ? Number(selection?.durationCount || 1)
-                : 0,
-            totalHours:
-              bookingType === 'hourly'
-                ? Number(selection?.durationCount || selectedSlots.length || 1)
-                : 0,
-          },
-          priceBreakdown: {
-            basePrice: subtotal,
-            gstPercentage: 18,
-            gstAmount,
-            totalAmount: total,
-          },
-          payment: {
-            method: 'internal',
-          },
-        });
-
-        if (!response?.success) {
-          throw new Error(response?.error || response?.message || 'Internal booking failed');
-        }
-
-        clearSelectedBooking?.();
-        clearBaseItem?.();
-        clearCart?.();
-        router.push('/dashboard/bookings');
-        return;
-      } catch (error) {
-        setLocalError(error?.message || 'Failed to reserve this workspace resource.');
-        return;
-      } finally {
-        setSubmitting(false);
-      }
-    }
-
-    addToCart(payload);
-    router.push('/checkout');
-  };
-
-  const handleRemoveAddon = (item) => {
-    const key = getItemKey(item);
-    removeFromCart?.(key);
-  };
+  const bundleItemCount = normalizedAdditionalResources.length + normalizedAddons.length;
+  const saving = pendingAction !== '';
 
   useEffect(() => {
-    if (!selection?.canBook) {
-      clearSelectedBooking?.();
+    if (!bundleItemsOpen) return undefined;
+
+    const handlePointerDown = (event) => {
+      const target = event.target;
+      if (
+        bundleButtonRef.current?.contains(target) ||
+        bundlePopoverRef.current?.contains(target)
+      ) {
+        return;
+      }
+      setBundleItemsOpen(false);
+    };
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setBundleItemsOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [bundleItemsOpen]);
+
+  const persistBundle = async (action = 'cart') => {
+    if (!space?._id || !resource?.id) {
+      setErrorMessage('');
+      setSuccessMessage('');
+      return null;
+    }
+
+    try {
+      setPendingAction(action);
+      setErrorMessage('');
+      setSuccessMessage('');
+
+      const payload = buildCartBundleDraftPayload({
+        selectedSpace: space,
+        resource: {
+          ...resource,
+          selectedPlan,
+        },
+        additionalResources: normalizedAdditionalResources.map((item) => ({
+          ...item,
+          selectedPlan,
+        })),
+        addons: normalizedAddons,
+      });
+
+      if (!payload) {
+        throw new Error('Unable to prepare this bundle.');
+      }
+
+      let nextDraftId = sourceBundleId;
+
+      if (sourceBundleId) {
+        const latest = await updateBookingDraft(sourceBundleId, payload);
+        if (!latest?.success) {
+          throw new Error(latest?.error || 'Failed to update cart bundle.');
+        }
+        nextDraftId = latest?.data?.draft?.id || sourceBundleId;
+      } else {
+        const created = await createBookingDraft(payload);
+        if (!created?.success) {
+          throw new Error(created?.error || 'Failed to save cart bundle.');
+        }
+        nextDraftId = created?.data?.draft?.id || created?.data?.draft?._id || '';
+      }
+
+      if (nextDraftId) {
+        useWorkingDraftStore.setState({ sourceBundleId: String(nextDraftId) });
+      }
+
+      await queryClient.invalidateQueries({ queryKey: CART_BUNDLES_QUERY_KEY });
+      return nextDraftId || null;
+    } catch (error) {
+      setErrorMessage(error?.message || 'Failed to save this bundle.');
+      return null;
+    } finally {
+      setPendingAction('');
+    }
+  };
+
+  const handleAddToCart = async () => {
+    const draftId = await persistBundle('cart');
+    if (!draftId) return;
+    setSuccessMessage('Bundle saved to cart.');
+  };
+
+  const handleReserveNow = async () => {
+    if (!space || !resource || !availabilitySelection?.canBook) {
+      setErrorMessage('Select date, duration, or time slot before continuing to checkout.');
+      setSuccessMessage('');
       return;
     }
 
-    const bookingType = normalizePlan(
-      isPlanBooking
-        ? baseItem?.meta?.selectedPlan || baseItem?.meta?.bookingType || baseItem?.type || selectedPlan
-        : selection?.bookingType || selectedPlan
-    );
-    const planValidityWindow = isPlanBooking
-      ? getPlanValidityWindow(selection, bookingType, firstSlot, lastSlot)
-      : null;
+    try {
+      setPendingAction('reserve');
+      setErrorMessage('');
+      setSuccessMessage('');
 
-    setSelectedBooking({
-      date: selection?.selectedDate
-        ? new Date(selection.selectedDate).toISOString().slice(0, 10)
-        : selection?.selectedDateKeys?.[0] || null,
-      startTime: selection?.startDateTime
-        ? new Date(selection.startDateTime).toTimeString().slice(0, 5)
-        : firstSlot?.start
-          ? new Date(firstSlot.start).toTimeString().slice(0, 5)
-          : null,
-      endTime: selection?.endDateTime
-        ? new Date(selection.endDateTime).toTimeString().slice(0, 5)
-        : lastSlot?.end
-          ? new Date(lastSlot.end).toTimeString().slice(0, 5)
-          : null,
-      bookingType,
-      durationCount: Number(selection.durationCount || 1),
-      quantity: 1,
-      resourceId: selection?.resourceId || null,
-      spaceId: selection?.spaceId || null,
-      startDateTime: planValidityWindow?.startIso || selection?.startDateTime || null,
-      endDateTime: planValidityWindow?.endIso || selection?.endDateTime || null,
-      displayStart: planValidityWindow?.displayStart || selection?.displayStart || null,
-      displayEnd: planValidityWindow?.displayEnd || selection?.displayEnd || null,
-      summaryLabel: isPlanBooking
-        ? `${humanizeLabel(bookingType)} membership validity`
-        : selection?.summaryLabel || null,
-      chargeLines: isPlanBooking ? selectionChargeLines : selection?.chargeLines || [],
-      bookingSegments: selection?.bookingSegments || [],
-      selectedDateKeys: selection?.selectedDateKeys || [],
-      selectedSlots: (selection?.selectedSlots || []).map((slot) => ({
-        id: slot.id,
-        label: slot.label,
-        start: slot.start ? new Date(slot.start).toISOString() : null,
-        end: slot.end ? new Date(slot.end).toISOString() : null,
-      })),
-    });
-  }, [
-    baseItem,
-    clearSelectedBooking,
-    firstSlot,
-    isPlanBooking,
-    lastSlot,
-    selectedPlan,
-    selection,
-    selectionChargeLines,
-    setSelectedBooking,
-  ]);
+      const restored = buildLegacyCheckoutStateFromWorkingDraft({
+        selectedSpace: space,
+        resource: {
+          ...resource,
+          selectedPlan,
+        },
+        additionalResources: normalizedAdditionalResources.map((item) => ({
+          ...item,
+          selectedPlan,
+        })),
+        addons: normalizedAddons,
+        selection: availabilitySelection,
+      });
 
-  const bookingDateLabel = selection?.selectedDate
-    ? new Intl.DateTimeFormat('en-IN', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    }).format(new Date(selection.selectedDate))
-    : selection?.selectedDateRangeLabel || 'No date selected';
-
-  const bookingSlotLabel =
-    selection?.selectedTimeRangeLabel ||
-    selection?.summaryLabel ||
-    selection?.selectedSlot?.label ||
-    'Not selected';
-
-  const bookingModeLabel = selection?.bookingType
-    ? `${humanizeLabel(selection.bookingType)} pricing`
-    : isHourlyMode
-      ? 'Hourly booking'
-      : isRangeMode
-        ? 'Date range booking'
-        : 'Booking';
-
-  const selectedCountLabel = useMemo(() => {
-    if (!selection?.canBook) return 'Not selected';
-
-    if (selection?.summaryLabel) {
-      return selection.summaryLabel;
-    }
-
-    if (selection?.mode === 'Time Slots') {
-      const count = Number(selection?.selectedSlotCount || selection?.durationCount || 0);
-      if (!count) return 'Not selected';
-      return `${count} hour${count === 1 ? '' : 's'} selected`;
-    }
-
-    const chargeLines = Array.isArray(selection?.chargeLines) ? selection.chargeLines : [];
-    const totalUnits = chargeLines.reduce((sum, line) => sum + Number(line?.units || 0), 0);
-
-    if (totalUnits > 0) {
-      if (selection?.bookingType === 'weekly') {
-        return `${totalUnits} week${totalUnits === 1 ? '' : 's'} selected`;
+      if (!restored?.baseItem || !restored?.selectedBooking) {
+        throw new Error('Checkout could not be prepared for this booking.');
       }
-      if (selection?.bookingType === 'monthly') {
-        return `${totalUnits} month${totalUnits === 1 ? '' : 's'} selected`;
-      }
-      return `${totalUnits} day${totalUnits === 1 ? '' : 's'} selected`;
+
+      clearBaseItem();
+      clearCart();
+      clearSelectedBooking();
+      setSelectedSpace(space);
+      setBaseItem(restored.baseItem);
+      restored.cart.forEach((item) => addToCart(item));
+      setSelectedBooking(restored.selectedBooking);
+      setSelectedResourceId(restored.selectedResourceId || null);
+      setBookingTarget(restored.bookingTarget || null);
+
+      router.push('/checkout');
+    } catch (error) {
+      setErrorMessage(error?.message || 'Unable to continue to checkout.');
+    } finally {
+      setPendingAction('');
+    }
+  };
+
+  const handleClearDraft = () => {
+    setErrorMessage('');
+    setSuccessMessage('');
+    clearDraft();
+  };
+
+  const handlePlanChange = (planKey) => {
+    if (pricingModeLocked && planKey !== appliedPlanKey) {
+      return;
     }
 
-    const count = Number(selection?.selectedDateCount || selection?.durationCount || 0);
-    if (!count) return 'Not selected';
-    return `${count} day${count === 1 ? '' : 's'} selected`;
-  }, [selection]);
+    setErrorMessage('');
+    setSuccessMessage('');
+    setSelectedPlan(planKey);
+  };
 
-  const blockingValidationIssues = useMemo(
-    () =>
-      Array.isArray(selection?.validationIssues)
-        ? selection.validationIssues.filter((issue) => issue?.blocking !== false)
-        : [],
-    [selection?.validationIssues],
-  );
+  const headerTitle =
+    resource?.name || (propSpaceName || space?.name ? 'Select a resource' : 'Booking');
+  const headerSubtitle = resource?.type ? humanize(resource.type) : '';
+  const bookingModeLabel = availabilitySelection?.bookingType
+    ? availabilitySelection.bookingType === 'mixed'
+      ? 'Mixed pricing'
+      : `${humanize(availabilitySelection.bookingType)} pricing`
+    : resource
+      ? `${humanize(selectedPlan)} pricing`
+      : 'Bundle builder';
 
   return (
     <div
-      className={`w-full rounded-3xl border border-white/60 bg-white/80 p-6 shadow-[0_8px_30px_rgb(0,0,0,0.06)] backdrop-blur-xl ${className}`}
+      className={`relative w-full overflow-visible rounded-[28px] border border-slate-200 bg-white p-5 shadow-[0_12px_40px_rgba(15,23,42,0.08)] ${className}`}
     >
-      <div className="mb-6 rounded-2xl border border-orange-100/80 bg-gradient-to-br from-orange-50 to-orange-100/50 p-5 shadow-inner">
+      <div className="rounded-[24px] border border-slate-200 bg-slate-50 p-4">
         <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 flex-1">
-            <h3 className="truncate text-xl font-bold text-slate-900" title={headerTitle}>
-              {headerTitle}
-            </h3>
-
+          <div className="min-w-0">
+            <h3 className="truncate text-lg font-semibold text-slate-900">{headerTitle}</h3>
             {headerSubtitle ? (
-              <p className="text-xs font-semibold uppercase tracking-wider text-orange-600">
+              <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-orange-600">
                 {headerSubtitle}
               </p>
             ) : null}
-
-            <p className="mt-1 text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">
+            <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
               {bookingModeLabel}
             </p>
           </div>
 
-          <div ref={dropdownRef} className="relative shrink-0">
+          {resource && bundleItemCount > 0 ? (
             <button
+              ref={bundleButtonRef}
               type="button"
-              disabled={isPlanBooking}
-              onClick={() => {
-                if (isPlanBooking) return;
-                setAddonsOpen((v) => !v);
-              }}
-              className="flex items-center gap-2 rounded-full border border-orange-200 bg-white/90 px-3 py-2 text-xs font-bold text-orange-700 transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
+              onClick={() => setBundleItemsOpen((value) => !value)}
+              className="inline-flex shrink-0 items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
             >
-              <span>Add-ons</span>
-              <span className="rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-black text-orange-700">
-                {addonItems.length}
+              Add-ons
+              <span className="rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-bold text-orange-700">
+                {bundleItemCount}
               </span>
               <ChevronDown
-                className={`h-4 w-4 transition-transform duration-200 ${addonsOpen ? 'rotate-180' : ''}`}
+                className={`h-4 w-4 transition-transform ${bundleItemsOpen ? 'rotate-180' : ''}`}
               />
             </button>
-
-            {addonsOpen && (
-              <div className="absolute right-0 z-30 mt-2 w-80 max-w-[92vw] rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl">
-                <div className="mb-3 flex items-center justify-between gap-2">
-                  <p className="text-sm font-bold text-slate-900">Selected add-ons</p>
-                  <button
-                    type="button"
-                    onClick={() => setAddonsOpen(false)}
-                    className="text-xs font-semibold text-slate-500 hover:text-slate-700"
-                  >
-                    Close
-                  </button>
-                </div>
-
-                <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
-                  {addonItems.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
-                      No add-ons added yet.
-                    </div>
-                  ) : (
-                    addonItems.map((item) => {
-                      const price = getItemPlanPrice(item, currentPlanKey);
-                      const qty = Math.max(1, Number(item.qty || 1));
-                      return (
-                        <div
-                          key={getItemKey(item)}
-                          className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2"
-                        >
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-semibold text-slate-900">
-                              {humanizeLabel(item.name || item.meta?.name || item.type || 'Addon')}
-                            </p>
-                            <p className="text-xs text-slate-500">
-                              ₹{formatMoney(price)}
-                              {qty > 1 ? ` × ${qty}` : ''}
-                            </p>
-                          </div>
-
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveAddon(item)}
-                            className="rounded-lg p-2 text-slate-400 transition hover:bg-red-50 hover:text-red-600"
-                            aria-label={`Remove ${item.name || 'addon'}`}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
+          ) : null}
         </div>
 
-        {baseItem ? (
-          <>
-            <div className="mt-3 flex items-baseline gap-1.5">
-              <span className="text-3xl font-extrabold tracking-tight text-slate-900">
-                ₹{formatMoney(primaryUnitPrice)}
-              </span>
-
-              <span className="text-base font-semibold text-slate-500">
-                / {currentPlan.unit}
-              </span>
-            </div>
-
-
-          </>
+        {!resource ? (
+          <div className="mt-4 rounded-[20px] border border-dashed border-slate-200 bg-white px-4 py-6" />
         ) : (
-          <div className="mt-5 rounded-2xl border border-dashed border-orange-200 bg-white px-5 py-8 text-center">
-            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-orange-50">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                className="h-7 w-7 text-orange-500"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth={2}
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M8 7V3m8 4V3m-9 8h10m-11 9h12a2 2 0 002-2V7a2 2 0 00-2-2H6a2 2 0 00-2 2v11a2 2 0 002 2z"
-                />
-              </svg>
+          <>
+            <div className="mt-4 flex items-end gap-2">
+              <span className="text-3xl font-bold tracking-tight text-slate-900">
+                Rs. {formatMoney(currentPlanPrice)}
+              </span>
+              <span className="pb-1 text-sm font-semibold text-slate-500">
+                / {getPlanUnitLabel(effectivePlanKey)}
+              </span>
             </div>
 
-            <h4 className="text-base font-bold text-slate-900">
-              Select a workspace to continue
-            </h4>
-
-            <p className="mt-2 text-sm leading-6 text-slate-500">
-              Choose a desk, cabin, or meeting room to
-              view pricing, availability, and booking options.
-            </p>
-
-            <div className="mt-5 inline-flex items-center rounded-full bg-orange-50 px-4 py-2 text-xs font-semibold text-orange-700">
-              Pick a resource from the list below
-            </div>
-          </div>
-
-
+            {availablePlanKeys.length > 1 ? (
+              <div className="mt-4 flex w-full rounded-2xl bg-white p-1 shadow-inner">
+                {availablePlanKeys.map((planKey) => {
+                  const active = planKey === appliedPlanKey;
+                  const disabled = pricingModeLocked && planKey !== appliedPlanKey;
+                  return (
+                    <button
+                      key={planKey}
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => handlePlanChange(planKey)}
+                      aria-pressed={active}
+                      className={`flex-1 rounded-xl px-3 py-2 text-sm font-semibold transition ${
+                        active
+                          ? 'bg-slate-900 text-white'
+                          : disabled
+                            ? 'cursor-not-allowed text-slate-300'
+                            : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                      }`}
+                      title={
+                        disabled
+                          ? `${humanize(appliedPlanKey)} pricing is active for the current availability selection.`
+                          : ''
+                      }
+                    >
+                      {humanize(planKey)}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
+          </>
         )}
-
-
       </div>
 
-      {baseItem && (
-        <div className="mb-6">
-          <label className="mb-3 block text-sm font-bold text-slate-800">Select Duration</label>
-
-          {!isPlanBooking && (
-            <div className="flex w-full rounded-xl bg-slate-100 p-1 shadow-inner">
-              {showPlanButtons.map((planKey) => {
-                if (!activePrimaryPricing.show[planKey]) return null;
-
-                const label = planKey.charAt(0).toUpperCase() + planKey.slice(1);
-                const active = currentPlanKey === planKey;
-
-                return (
-                  <button
-                    key={planKey}
-                    type="button"
-                    onClick={() => handleSelectDuration(planKey)}
-                    className={`flex-1 rounded-lg py-2 text-sm font-semibold transition-all duration-200 ease-in-out ${active
-                      ? 'bg-white text-orange-600 shadow-sm ring-1 ring-black/5'
-                      : 'text-slate-500 hover:bg-slate-200/50 hover:text-slate-700'
-                      }`}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
+      {resource && bundleItemsOpen ? (
+        <div
+          ref={bundlePopoverRef}
+          className="absolute right-5 top-[92px] z-30 w-[min(360px,calc(100%-2.5rem))] rounded-[24px] border border-slate-200 bg-white p-3 shadow-[0_24px_80px_rgba(15,23,42,0.18)]"
+        >
+          <div className="flex items-center justify-between gap-3 px-1 pb-2">
+            <div>
+              <p className="text-sm font-semibold text-slate-900">Bundle extras</p>
+              <p className="text-xs text-slate-500">
+                Manage selected add-ons without increasing card height.
+              </p>
             </div>
-          )}
-        </div>
-      )}
-
-      {baseItem && (
-        <div className="mb-6 rounded-2xl border border-slate-100 bg-slate-50 p-5">
-          <div className="space-y-3">
-            <div className="flex justify-between text-sm">
-              <span className="font-medium text-slate-500">Subtotal</span>
-              <span className="font-bold text-slate-700">₹{formatMoney(subtotal)}</span>
-            </div>
-
-            <div className="flex justify-between text-sm">
-              <span className="font-medium text-slate-500">GST (18%)</span>
-              <span className="font-bold text-slate-700">₹{formatMoney(gstAmount)}</span>
-            </div>
-          </div>
-
-          <div className="my-4 border-t border-dashed border-slate-300" />
-
-          <div className="flex items-center justify-between">
-            <span className="text-base font-extrabold text-slate-900">Total Payable</span>
-            <span className="text-xl font-extrabold text-orange-600">
-              ₹{formatMoney(total)}
-            </span>
-          </div>
-        </div>
-      )}
-
-      {localError && (
-        <div className="mb-5 flex items-center gap-2 rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm font-semibold text-red-600">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 20 20"
-            fill="currentColor"
-            className="h-5 w-5 flex-shrink-0"
-          >
-            <path
-              fillRule="evenodd"
-              d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-5a.75.75 0 01.75.75v4.5a.75.75 0 01-1.5 0v-4.5A.75.75 0 0110 5zm0 10a1 1 0 100-2 1 1 0 000 2z"
-              clipRule="evenodd"
-            />
-          </svg>
-          {localError}
-        </div>
-      )}
-
-      {blockingValidationIssues.length > 0 && (
-        <div className="mb-5 space-y-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-700">
-          {blockingValidationIssues.map((issue, index) => (
-            <div key={`${issue?.code || 'issue'}-${index}`}>
-              {issue?.message || 'Review your saved booking selection before continuing.'}
-            </div>
-          ))}
-        </div>
-      )}
-
-      {baseItem && (
-        <div className="mt-auto flex flex-col gap-3">
-          <button
-            onClick={handleBookNow}
-            disabled={submitting || blockingValidationIssues.length > 0}
-            className="w-full rounded-xl bg-gradient-to-r from-orange-500 to-orange-600 py-3.5 text-base font-bold text-white shadow-[0_4px_14px_0_rgba(249,115,22,0.39)] transition-all hover:from-orange-600 hover:to-orange-700 hover:shadow-[0_6px_20px_rgba(249,115,22,0.23)] active:scale-[0.98]"
-            type="button"
-          >
-            {submitting
-              ? 'Reserving...'
-              : isInternalReservation
-                ? 'Reserve Resource'
-                : 'Book Now'}
-          </button>
-
-          {!isInternalReservation ? (
             <button
-              onClick={handleAddToCart}
-              disabled={blockingValidationIssues.length > 0}
-              className="w-full rounded-xl border-2 border-slate-200 bg-transparent py-3 text-base font-bold text-slate-700 transition-all hover:border-slate-300 hover:bg-slate-50 active:scale-[0.98]"
               type="button"
+              onClick={() => setBundleItemsOpen(false)}
+              className="rounded-full p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+              aria-label="Close bundle extras"
             >
-              Add to Cart
+              <ChevronDown className="h-4 w-4 rotate-180" />
             </button>
-          ) : null}
-        </div>
-      )}
-
-      {baseItem && selection?.canBook && (
-        <div className="mt-6 space-y-3 rounded-2xl border border-slate-100 bg-white p-4">
-          <div className="flex items-center justify-between gap-3 text-sm">
-            <span className="font-medium text-slate-500">Date</span>
-            <span className="max-w-[180px] truncate text-right font-bold text-slate-900">
-              {bookingDateLabel}
-            </span>
           </div>
 
-          <div className="flex items-center justify-between gap-3 text-sm">
-            <span className="font-medium text-slate-500">Slot</span>
-            <span className="max-w-[180px] truncate text-right font-bold text-slate-900">
-              {bookingSlotLabel}
-            </span>
-          </div>
+          <div className="max-h-[360px] space-y-3 overflow-y-auto pr-1">
+            {normalizedAdditionalResources.length > 0 ? (
+              <div className="space-y-2">
+                <p className="px-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+                  Resources
+                </p>
+                {normalizedAdditionalResources.map((item) => (
+                  <div
+                    key={`resource-${item.id}`}
+                    className="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 px-3 py-2.5"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-slate-900">{item.name}</p>
+                      <p className="text-xs uppercase tracking-[0.12em] text-slate-500">
+                        Extra resource
+                      </p>
+                    </div>
 
-          <div className="flex items-center justify-between gap-3 text-sm">
-            <span className="font-medium text-slate-500">Selected</span>
-            <span className="max-w-[180px] truncate text-right font-bold text-slate-900">
-              {selectedCountLabel}
-            </span>
-          </div>
+                    <button
+                      type="button"
+                      onClick={() => removeAdditionalResource(item.id)}
+                      className="rounded-xl p-2 text-slate-400 transition hover:bg-red-50 hover:text-red-600"
+                      aria-label={`Remove ${item.name}`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : null}
 
-          {selection?.summaryLabel ? (
-            <div className="rounded-xl bg-slate-50 px-3 py-2 text-xs font-medium text-slate-600">
-              {selection.summaryLabel}
-            </div>
-          ) : null}
-
-          {selection?.bookingType === 'mixed' ? (
-            <div className="rounded-xl border border-orange-100 bg-orange-50 px-3 py-2 text-xs font-semibold text-orange-700">
-              Mixed pricing applied automatically.
-            </div>
-          ) : null}
-
-          <div className="pt-2">
-            <div className="mb-2 text-sm font-semibold text-slate-900">Price breakdown</div>
-
-            <div className="space-y-2">
-
-              {visibleItems.length > 0 ? (
-                visibleItems.map((item, itemIndex) => {
-                  const breakdownLines = item?.breakdown?.lines || [];
+            {normalizedAddons.length > 0 ? (
+              <div className="space-y-2">
+                <p className="px-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+                  Shop add-ons
+                </p>
+                {normalizedAddons.map((addon) => {
+                  const quantity = Math.max(1, Number(addon.qty || 1));
+                  const stock =
+                    addon.stock === null || addon.stock === undefined
+                      ? null
+                      : Math.max(0, Number(addon.stock || 0));
+                  const canIncrease = stock === null || quantity < stock;
 
                   return (
-                    <div
-                      key={`${item.id}-${itemIndex}`}
-                      className="rounded-2xl border border-slate-100 bg-slate-50 p-3"
-                    >
-                      <div className="mb-3 flex items-center justify-between gap-3">
-                        <div>
-                          <p className="text-sm font-bold text-slate-900">
-                            {item.name}
+                    <div key={`addon-${addon.id}`} className="rounded-2xl bg-slate-50 px-3 py-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-slate-900">
+                            {addon.title || addon.name}
                           </p>
-
-                          <p className="text-xs uppercase tracking-wide text-slate-500">
-                            {humanizeLabel(item.type)}
+                          <p className="mt-0.5 text-xs text-slate-500">
+                            Rs. {formatMoney(addon.price || addon.unitPrice || 0)} each
+                            {stock !== null ? ` · Stock ${stock}` : ''}
                           </p>
                         </div>
 
-                        <div className="text-sm font-bold text-orange-600">
-                          ₹{formatMoney(item.breakdown?.total || 0)}
-                        </div>
+                        <button
+                          type="button"
+                          onClick={() => removeAddon(addon.id)}
+                          className="rounded-xl p-2 text-slate-400 transition hover:bg-red-50 hover:text-red-600"
+                          aria-label={`Remove ${addon.title || addon.name}`}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
                       </div>
 
-                      <div className="space-y-2">
-                        {breakdownLines.map((line, lineIndex) => {
-                          const planKey = normalizePlan(line.planType);
-                          const unitLabel = getDisplayUnitLabel(planKey);
+                      <div className="mt-3 flex items-center justify-between gap-3">
+                        <p className="text-sm font-semibold text-slate-900">
+                          Rs. {formatMoney(Number(addon.price || addon.unitPrice || 0) * quantity)}
+                        </p>
 
-                          return (
-                            <div
-                              key={`${line.planType}-${lineIndex}`}
-                              className="flex items-start justify-between gap-3 rounded-xl bg-white px-3 py-2"
-                            >
-                              <div>
-                                <div className="text-sm font-semibold text-slate-800">
-                                  {line.label}
-                                </div>
-
-                                <div className="text-xs text-slate-500">
-                                  ₹{formatMoney(line.unitPrice)} × {line.units} {unitLabel}
-                                </div>
-                              </div>
-
-                              <div className="text-sm font-bold text-slate-900">
-                                ₹{formatMoney(line.total)}
-                              </div>
-                            </div>
-                          );
-                        })}
+                        <ShopAddonQuantityControl
+                          quantity={quantity}
+                          onDecrease={() => setShopAddonQuantity(addon.id, quantity - 1)}
+                          onIncrease={() => addShopAddon(addon)}
+                          disableIncrease={!canIncrease}
+                          compact
+                          className="border-slate-200 bg-white text-slate-800"
+                        />
                       </div>
                     </div>
                   );
-                })
-              ) : (
-
-                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-3 py-4 text-sm text-slate-500">
-                  No booking charges selected yet.
-                </div>
-              )}
-            </div>
+                })}
+              </div>
+            ) : null}
           </div>
+        </div>
+      ) : null}
 
-          <div className="border-t border-slate-200 pt-3">
-            <div className="flex items-center justify-between text-sm">
-              <span className="font-medium text-slate-500">Subtotal</span>
-              <span className="font-bold text-slate-900">
-                ₹{formatMoney(subtotal)}
-              </span>
+      {resource ? (
+        <div className="mt-4 rounded-[22px] border border-slate-200 bg-slate-50 p-4">
+          <div className="flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+                Bundle total
+              </p>
+              <p className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
+                Rs. {formatMoney(pricingTotals.total)}
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                Resource + selected shop add-ons
+              </p>
             </div>
 
-            <div className="mt-2 flex items-center justify-between text-sm">
-              <span className="font-medium text-slate-500">GST (18%)</span>
-              <span className="font-bold text-slate-900">
-                ₹{formatMoney(gstAmount)}
-              </span>
-            </div>
-
-            <div className="mt-3 flex items-center justify-between border-t border-dashed border-slate-200 pt-3">
-              <span className="text-base font-extrabold text-slate-900">Total</span>
-              <span className="text-xl font-extrabold text-orange-600">
-                ₹{formatMoney(total)}
-              </span>
+            <div className="min-w-[132px] rounded-[20px] bg-white px-4 py-3 text-right shadow-sm">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+                Subtotal
+              </p>
+              <p className="mt-2 text-lg font-bold text-slate-900">
+                Rs. {formatMoney(pricingTotals.subtotal)}
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                GST Rs. {formatMoney(pricingTotals.gstAmount)}
+              </p>
             </div>
           </div>
         </div>
-      )}
+      ) : null}
+
+      {errorMessage ? (
+        <div className="mt-4 rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
+          {errorMessage}
+        </div>
+      ) : null}
+
+      {successMessage ? (
+        <div className="mt-4 rounded-2xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">
+          {successMessage}
+        </div>
+      ) : null}
+
+      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <button
+          type="button"
+          onClick={handleReserveNow}
+          disabled={!resource || saving || !availabilitySelection?.canBook}
+          className="inline-flex h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-full bg-gradient-to-r from-orange-500 to-orange-600 px-4 text-sm font-semibold text-white shadow-[0_10px_25px_rgba(249,115,22,0.22)] transition hover:from-orange-600 hover:to-orange-700 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {pendingAction === 'reserve' ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <CalendarDays className="h-4 w-4" />
+          )}
+          {pendingAction === 'reserve' ? 'Opening reserve...' : 'Reserve Now'}
+        </button>
+
+        <button
+          type="button"
+          onClick={handleAddToCart}
+          disabled={!resource || saving}
+          className="inline-flex h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-full border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-800 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {pendingAction === 'cart' ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <ShoppingCart className="h-4 w-4" />
+          )}
+          {pendingAction === 'cart'
+            ? 'Saving bundle...'
+            : sourceBundleId
+              ? 'Update Cart'
+              : 'Add to Cart'}
+        </button>
+
+        <div className="flex items-center justify-end gap-2 sm:col-span-2">
+          <button
+            type="button"
+            onClick={handleClearDraft}
+            disabled={!resource}
+            className="inline-flex h-10 items-center justify-center rounded-full px-3 text-sm font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Clear Booking
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

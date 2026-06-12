@@ -15,6 +15,7 @@ import {
 import { useAuth } from '../../../context/AuthContext';
 import { redirectToLoginWithIntent } from '../../../lib/auth';
 import { useSpaceStore } from '../../../store/useSpaceStore';
+import { useWorkingDraftStore } from '../../../store/useWorkingDraftStore';
 
 function formatDateTime(value) {
   if (!value) return '';
@@ -52,6 +53,8 @@ export default function CheckoutDraftPage({ params }) {
   const clearBaseItem = useSpaceStore((state) => state.clearBaseItem);
   const clearSelectedBooking = useSpaceStore((state) => state.clearSelectedBooking);
   const clearSelectedSpace = useSpaceStore((state) => state.clearSelectedSpace);
+  const clearWorkingDraft = useWorkingDraftStore((state) => state.clearDraft);
+  const setCheckoutResumeState = useWorkingDraftStore((state) => state.setCheckoutResumeState);
 
   const [draft, setDraft] = useState(null);
   const [initializing, setInitializing] = useState(true);
@@ -65,25 +68,31 @@ export default function CheckoutDraftPage({ params }) {
   const draftRef = useRef(null);
   const saveTimerRef = useRef(null);
   const hydratedRef = useRef(false);
+  const razorpayDismissedRef = useRef(false);
 
   const clearSelectionState = useCallback(() => {
     clearCart?.();
     clearBaseItem?.();
     clearSelectedBooking?.();
     clearSelectedSpace?.();
-  }, [clearBaseItem, clearCart, clearSelectedBooking, clearSelectedSpace]);
+    clearWorkingDraft?.();
+  }, [clearBaseItem, clearCart, clearSelectedBooking, clearSelectedSpace, clearWorkingDraft]);
 
   const applyDraft = useCallback((nextDraft, { syncLocal = false } = {}) => {
     draftRef.current = nextDraft || null;
     setDraft(nextDraft || null);
 
     if (syncLocal && nextDraft) {
+      setCheckoutResumeState({
+        draftId: nextDraft.id || nextDraft._id || '',
+        bookingId: nextDraft.checkout?.bookingId || '',
+      });
       setSpecialRequests(nextDraft.specialRequests || '');
       setMethod(nextDraft.checkout?.paymentMethod || 'upi');
       setCouponCode(nextDraft.pricingSummary?.couponCode || '');
       hydratedRef.current = true;
     }
-  }, []);
+  }, [setCheckoutResumeState]);
 
   const loadDraft = useCallback(async () => {
     if (!draftId) {
@@ -224,9 +233,24 @@ export default function CheckoutDraftPage({ params }) {
           throw new Error('Razorpay checkout is still loading. Please try again.');
         }
 
+        razorpayDismissedRef.current = false;
+        const modalAmount =
+          Number(
+            payment?.amount ??
+              payment?.raw?.amount ??
+              Math.round(
+                Number(
+                  result?.data?.finalAmount ??
+                    persisted?.livePricingSummary?.totalAmount ??
+                    persisted?.pricingSummary?.totalAmount ??
+                    0
+                ) * 100
+              )
+          ) || 0;
+
         const options = {
           key: payment.key,
-          amount: payment.raw?.amount,
+          amount: modalAmount,
           currency: 'INR',
           order_id: payment.orderId,
           name: 'ThinkSync',
@@ -235,6 +259,12 @@ export default function CheckoutDraftPage({ params }) {
             name: user?.username || user?.displayName || '',
             email: user?.email || '',
             contact: user?.phoneNumber || '',
+          },
+          modal: {
+            ondismiss: () => {
+              razorpayDismissedRef.current = true;
+              setErrorMessage('Payment window closed. Your booking is still saved and you can retry anytime.');
+            },
           },
           handler: async (response) => {
             try {
@@ -261,6 +291,10 @@ export default function CheckoutDraftPage({ params }) {
 
         const rzp = new window.Razorpay(options);
         rzp.on('payment.failed', (response) => {
+          if (razorpayDismissedRef.current) {
+            razorpayDismissedRef.current = false;
+            return;
+          }
           setErrorMessage(
             response?.error?.description || 'Payment failed. You can retry from this draft.',
           );

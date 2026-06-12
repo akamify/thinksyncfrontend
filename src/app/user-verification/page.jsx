@@ -8,6 +8,7 @@ import {
   getAuthIntentDestination,
   getAuthUserFromResponse,
   getPostLoginDestination,
+  isSafeRelativePath,
   isValidOtp,
   normalizeIdentifier,
   normalizeOtp,
@@ -58,6 +59,7 @@ function UserVerifyOtpContent() {
   const [identifier, setIdentifier] = useState("");
   const [source, setSource] = useState("login");
   const [intentId, setIntentId] = useState("");
+  const [nextPath, setNextPath] = useState("");
   const [otp, setOtp] = useState("");
   const [loading, setLoading] = useState(false);
   const [resendLoading, setResendLoading] = useState(false);
@@ -69,6 +71,7 @@ function UserVerifyOtpContent() {
     const nextIdentifier = normalizeIdentifier(searchParams?.get("identifier"));
     const nextSource = searchParams?.get("source") || "login";
     const nextIntentId = searchParams?.get("intent") || "";
+    const nextPathValue = searchParams?.get("next") || "";
 
     if (!nextIdentifier) {
       router.replace(nextSource === "signup" ? "/signup" : "/login");
@@ -79,6 +82,7 @@ function UserVerifyOtpContent() {
     setIdentifier(nextIdentifier);
     setSource(nextSource);
     setIntentId(nextIntentId);
+    setNextPath(isSafeRelativePath(nextPathValue) ? nextPathValue : "");
   }, [router, searchParams]);
 
   useEffect(() => {
@@ -129,14 +133,18 @@ function UserVerifyOtpContent() {
         user: authUser.user,
       });
 
-      redirectTo(
-        getAuthIntentDestination(
-          intentId,
-          getPostLoginDestination({
+      const fallbackDestination = nextPath
+        ? nextPath
+        : getPostLoginDestination({
             role: authUser.role,
             status: authUser.status || "verified",
             customRoles: authUser.customRoles,
-          }),
+          });
+
+      redirectTo(
+        getAuthIntentDestination(
+          intentId,
+          fallbackDestination,
         ),
         router,
       );
@@ -170,10 +178,18 @@ function UserVerifyOtpContent() {
       setMessage(`A new OTP has been sent to your ${identifierMeta.deliveryLabel}.`);
       setResendCooldown(30);
     } catch (err) {
+      const bodySeconds = Number(err?.response?.data?.retryAfterSeconds || 0);
+      const headerSeconds = Number(err?.response?.headers?.["retry-after"] || 0);
+      const retryAfter = Math.max(bodySeconds, headerSeconds, 0);
+      if (retryAfter > 0) {
+        setResendCooldown(retryAfter);
+      }
       setError(
-        err?.response?.data?.message ||
-          err?.message ||
-          "Could not resend OTP. Please try again.",
+        retryAfter > 0
+          ? `${err?.response?.data?.message || err?.message || "Could not resend OTP."} Try again in ${retryAfter}s.`
+          : err?.response?.data?.message ||
+              err?.message ||
+              "Could not resend OTP. Please try again.",
       );
     } finally {
       setResendLoading(false);

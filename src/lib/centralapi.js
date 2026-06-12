@@ -31,6 +31,12 @@ const PUBLIC_ENDPOINTS = [
   "/send-otp",
   "/verify-otp",
   "/signup",
+  "/auth/password-signup",
+  "/auth/password-login",
+  "/auth/forgot-password/request",
+  "/auth/forgot-password/verify",
+  "/auth/forgot-password/reset",
+  "/auth/2fa/verify-login",
   "/enquiries",
   "/visit-requests",
 ];

@@ -241,6 +241,16 @@ export const sendOtp = async (payload) => {
   const res = await api.post('/send-otp', body);
   return res.data; // return data directly
 };
+
+export const passwordSignup = async (payload) => {
+  const res = await api.post('/auth/password-signup', payload);
+  return res.data;
+};
+
+export const passwordLogin = async (payload) => {
+  const res = await api.post('/auth/password-login', payload);
+  return res.data;
+};
  
 export const sendAdminOtp = async (identifier, intent = 'admin') => {
   const res = await api.post('/send-otp', {
@@ -268,15 +278,39 @@ export const verifyUserOtp = async (identifier, otp) => {
   return res.data;
 };
 
-export const sendProfileOtp = async (identifier) => {
-  const res = await api.post('/users/verify/send-otp', { identifier });
+export const verifyTwoFactorLogin = async (payload) => {
+  const res = await api.post('/auth/2fa/verify-login', payload);
   return res.data;
 };
 
-export const confirmProfileOtp = async (identifier, otp) => {
+export const requestPasswordReset = async (identifier) => {
+  const res = await api.post('/auth/forgot-password/request', { identifier });
+  return res.data;
+};
+
+export const verifyPasswordResetOtp = async (identifier, otp) => {
+  const res = await api.post('/auth/forgot-password/verify', {
+    identifier,
+    otp,
+  });
+  return res.data;
+};
+
+export const resetPasswordWithToken = async (payload) => {
+  const res = await api.post('/auth/forgot-password/reset', payload);
+  return res.data;
+};
+
+export const sendProfileOtp = async (identifier, contactType) => {
+  const res = await api.post('/users/verify/send-otp', { identifier, contactType });
+  return res.data;
+};
+
+export const confirmProfileOtp = async (identifier, otp, contactType) => {
   const res = await api.post('/users/verify/confirm-otp', {
     identifier,
     otp,
+    contactType,
   });
   return res.data;
 };
@@ -323,6 +357,48 @@ export const removeUserProfileImage = async () => {
 
 export const changePassword = async (currentPassword, newPassword) => {
   const res = await api.put('/users/profile/password', { currentPassword, newPassword });
+  return res.data;
+};
+
+export const getTwoFactorStatus = async () => {
+  const res = await api.get('/auth/2fa/status');
+  return res.data?.security || null;
+};
+
+export const startTwoFactorEnrollment = async () => {
+  const res = await api.post('/auth/2fa/enroll/start');
+  return res.data;
+};
+
+export const enableTwoFactorEnrollment = async (code) => {
+  const res = await api.post('/auth/2fa/enroll/verify', { code });
+  return res.data;
+};
+
+export const disableTwoFactorEnrollment = async (payload) => {
+  const res = await api.post('/auth/2fa/disable', payload);
+  return res.data;
+};
+
+export const regenerateTwoFactorBackupCodes = async (payload) => {
+  const res = await api.post('/auth/2fa/backup-codes/regenerate', payload);
+  return res.data;
+};
+
+export const getSecurityActivity = async (limit = 20) => {
+  const res = await api.get('/auth/security-activity', {
+    params: { limit },
+  });
+  return res.data?.events || [];
+};
+
+export const getTrustedDevices = async () => {
+  const res = await api.get('/auth/trusted-devices');
+  return res.data?.devices || [];
+};
+
+export const removeTrustedDevice = async (deviceId) => {
+  const res = await api.delete(`/auth/trusted-devices/${deviceId}`);
   return res.data;
 };
 

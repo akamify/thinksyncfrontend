@@ -9,28 +9,6 @@ import {
   toDateKey,
 } from '../../../../utils/calendar';
 
-function Badge({ status, children }) {
-  const styles =
-    status === 'full'
-      ? 'border-red-200 bg-red-50 text-red-700'
-      : status === 'partial'
-        ? 'border-amber-200 bg-amber-50 text-amber-700'
-        : status === 'closed' || status === 'locked'
-          ? 'border-slate-200 bg-slate-100 text-slate-600'
-          : 'border-emerald-200 bg-emerald-50 text-emerald-700';
-
-  return (
-    <span
-      className={cx(
-        'inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide',
-        styles
-      )}
-    >
-      {children}
-    </span>
-  );
-}
-
 function CalendarCellComponent({
   day,
   currentMonth,
@@ -56,19 +34,20 @@ function CalendarCellComponent({
   const isFullCell = meta.status === 'full';
   const isDisabled = readOnly || isPastCell || isClosedCell || isLockedCell || isFullCell;
 
-  const badge = readOnly && selected
-    ? 'Selected'
-    : isPastCell
-    ? 'Past'
-    : isClosedCell
-      ? 'Closed'
-      : isLockedCell
-        ? 'Window'
-        : meta.status === 'full'
-          ? 'Full'
-          : meta.status === 'partial'
-            ? `${meta.remaining} left`
-            : 'Open';
+  const badge =
+    readOnly && selected
+      ? 'Selected'
+      : isPastCell
+        ? 'Past'
+        : isClosedCell
+          ? 'Closed'
+          : isLockedCell
+            ? 'Window'
+            : meta.status === 'full'
+              ? 'Full'
+              : meta.status === 'partial'
+                ? `${meta.remaining} left`
+                : 'Open';
 
   return (
     <button
@@ -76,42 +55,40 @@ function CalendarCellComponent({
       disabled={isDisabled}
       onClick={onClick}
       className={cx(
-        'min-h-[96px] rounded-2xl border p-3 text-left transition sm:min-h-[108px]',
+        'min-h-[72px] rounded-xl border p-2.5 text-left transition sm:min-h-[80px] sm:p-3',
         isDisabled && !(readOnly && selected)
           ? 'cursor-not-allowed border-zinc-200 bg-zinc-100 opacity-45'
           : readOnly && selected
-            ? 'cursor-default border-teal-400 bg-white text-slate-900 shadow-sm ring-2 ring-teal-200'
-          : 'hover:scale-[0.99] hover:shadow-sm',
+            ? 'cursor-default border-slate-900 bg-slate-900 text-white shadow-sm ring-2 ring-slate-200'
+            : 'hover:scale-[0.99] hover:shadow-sm',
         selected || rangeStartCell || rangeEndCell
-          ? 'border-teal-400 bg-white text-slate-900 shadow-sm ring-2 ring-teal-200'
+          ? 'border-slate-900 bg-slate-900 text-white shadow-sm ring-2 ring-slate-200'
           : inRange
-            ? 'border-teal-200 bg-teal-50 text-slate-900'
+            ? 'border-slate-300 bg-slate-50 text-slate-900'
             : 'border-zinc-200 bg-white text-slate-900',
         !inMonth && 'opacity-40'
       )}
     >
       <div className="flex items-start justify-between gap-2">
-        <div className={cx('text-sm font-semibold', selected ? 'text-teal-600' : 'text-slate-900')}>
+        <div
+          className={cx(
+            'text-sm font-semibold',
+            selected || rangeStartCell || rangeEndCell ? 'text-white' : 'text-slate-900'
+          )}
+        >
           {day.getDate()}
         </div>
-
-        {!isDisabled ? (
-          meta.status !== 'available' ? (
-            <Badge status={meta.status}>{meta.status}</Badge>
-          ) : (
-            <span className="text-[11px] font-medium text-emerald-600">Open</span>
-          )
-        ) : (
-          <span className="text-[11px] font-medium text-zinc-500">{badge}</span>
-        )}
       </div>
 
-      <div className="mt-5 text-[11px] text-slate-500">{badge}</div>
-
       {rangeStartCell || rangeEndCell ? (
-        <div className="mt-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-teal-600">
-          {rangeStartCell && rangeEndCell ? 'Range selected' : rangeStartCell ? 'From' : 'To'}
-        </div>
+        <div
+          className={cx(
+            'mt-4 h-1.5 w-8 rounded-full',
+            selected || rangeStartCell || rangeEndCell ? 'bg-white/70' : 'bg-slate-300'
+          )}
+        />
+      ) : meta.status === 'partial' && !isDisabled ? (
+        <div className="mt-4 h-1.5 w-6 rounded-full bg-slate-300" />
       ) : null}
     </button>
   );

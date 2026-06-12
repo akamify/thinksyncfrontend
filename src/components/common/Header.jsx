@@ -9,6 +9,7 @@ import Icon from "@/components/ui/AppIcon";
 import MobileMenu from "./MobileMenu";
 import { useAuth } from "@/context/AuthContext";
 import { fetchSpaces, getCities } from "@/lib/api";
+import { useCartBundles } from "@/hooks/useCartBundles";
 import { buildSpaceDetailHref } from "@/utils/breadcrumbs";
 import {
   getDisplaySpaceTypeLabel,
@@ -230,6 +231,7 @@ function getCityFromPathname(pathname = "") {
     "admin",
     "blogs",
     "bookings",
+    "cart",
     "checkout",
     "compare",
     "consultants",
@@ -282,6 +284,7 @@ const Header = () => {
   const { role, logout, user, workspaceHome, isEmployee, company } = useAuth();
   const isLoggedIn = Boolean(role || user);
   const hasWorkspaceEntry = Boolean(isEmployee && workspaceHome);
+  const { bundleCount } = useCartBundles({ enabled: isLoggedIn });
 
   const navigationItems = [
     { label: "Home", href: "/", icon: "HomeIcon" },
@@ -715,6 +718,34 @@ const Header = () => {
                   renderAccountMenu()
                 )}
               </div>
+
+              <button
+                type="button"
+                onClick={() => router.push("/cart")}
+                className="relative hidden h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 md:inline-flex"
+                aria-label="Open cart"
+              >
+                <Icon name="ShoppingBagIcon" size={18} />
+                {bundleCount > 0 ? (
+                  <span className="absolute -right-1 -top-1 inline-flex min-h-[20px] min-w-[20px] items-center justify-center rounded-full bg-orange-500 px-1.5 text-[11px] font-bold text-white">
+                    {bundleCount > 99 ? "99+" : bundleCount}
+                  </span>
+                ) : null}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => router.push("/cart")}
+                className="relative md:hidden p-2.5 bg-white text-slate-700 rounded-xl border border-slate-200 hover:bg-slate-50 transition-colors"
+                aria-label="Open cart"
+              >
+                <Icon name="ShoppingBagIcon" size={22} />
+                {bundleCount > 0 ? (
+                  <span className="absolute -right-1 -top-1 inline-flex min-h-[18px] min-w-[18px] items-center justify-center rounded-full bg-orange-500 px-1 text-[10px] font-bold text-white">
+                    {bundleCount > 99 ? "99+" : bundleCount}
+                  </span>
+                ) : null}
+              </button>
 
               <button
                 onClick={() => setIsMobileMenuOpen(true)}

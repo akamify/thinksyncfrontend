@@ -26,6 +26,7 @@ import {
   getMySavedSpaces,
   removeSavedSpace,
 } from '@/lib/api';
+import { redirectToLoginWithIntent } from '@/lib/auth';
 import { useSpaceStore } from '@/store/useSpaceStore';
 import {
   canCompareTogether,
@@ -428,7 +429,7 @@ export default function ListingPage({ params }) {
     if (!listingId || savingId) return;
 
     if (!hasToken) {
-      router.push(`/login?next=${encodeURIComponent(window.location.pathname)}`);
+      redirectToLoginWithIntent(router, window.location.pathname);
       return;
     }
 
