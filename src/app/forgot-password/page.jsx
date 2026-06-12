@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   requestPasswordReset,
@@ -9,7 +9,7 @@ import {
   verifyPasswordResetOtp,
 } from "../../lib/api";
 
-export default function ForgotPasswordPage() {
+function ForgotPasswordContent() {
   const searchParams = useSearchParams();
   const [step, setStep] = useState(1);
   const [identifier, setIdentifier] = useState("");
@@ -203,5 +203,17 @@ export default function ForgotPasswordPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+function ForgotPasswordFallback() {
+  return <div className="min-h-screen bg-white" />;
+}
+
+export default function ForgotPasswordPage() {
+  return (
+    <Suspense fallback={<ForgotPasswordFallback />}>
+      <ForgotPasswordContent />
+    </Suspense>
   );
 }
