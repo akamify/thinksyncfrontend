@@ -33,7 +33,7 @@ const MARKETPLACE_ROUTES = {
 
 const ON_DEMAND_SOLUTIONS = [
   {
-    label: "Short-Term Leasing",
+    label: "Day Pass",
     description: "Flexi desks and day-use workspace access",
     icon: "ClockIcon",
     routeKey: "shortTerm",

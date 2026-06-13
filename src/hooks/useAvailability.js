@@ -1184,7 +1184,17 @@ export function useAvailability({
   }, [activeBookings.length, allBookings.length, resolvedBookingTarget, visibleBookings.length]);
 
   const monthCells = useMemo(() => buildMonthGrid(currentMonth), [currentMonth]);
-  const weekStart = useMemo(() => startOfWeek(selectedDate), [selectedDate]);
+  const latestTimeSlotWindowStart = useMemo(() => {
+    const candidate = startOfDay(addDays(maxBookableDate, -6));
+    return candidate.getTime() < today.getTime() ? today : candidate;
+  }, [maxBookableDate, today]);
+  const weekStart = useMemo(() => {
+    const naturalWeekStart = startOfWeek(selectedDate);
+    if (naturalWeekStart.getTime() > latestTimeSlotWindowStart.getTime()) {
+      return latestTimeSlotWindowStart;
+    }
+    return naturalWeekStart;
+  }, [latestTimeSlotWindowStart, selectedDate]);
   const weekDates = useMemo(
     () => Array.from({ length: 7 }, (_, index) => addDays(weekStart, index)),
     [weekStart]
@@ -1522,16 +1532,23 @@ export function useAvailability({
     if (activeTab === 'Date Range') {
       return currentMonth.getTime() > startOfMonth(today).getTime();
     }
-    return selectedDate.getTime() > today.getTime();
-  }, [activeTab, currentMonth, isPlanPurchaseMode, selectedDate, today]);
+    return weekStart.getTime() > today.getTime();
+  }, [activeTab, currentMonth, isPlanPurchaseMode, today, weekStart]);
 
   const canNext = useMemo(() => {
     if (isPlanPurchaseMode) return false;
     if (activeTab === 'Date Range') {
       return currentMonth.getTime() < startOfMonth(maxBookableDate).getTime();
     }
-    return selectedDate.getTime() < maxBookableDate.getTime();
-  }, [activeTab, currentMonth, isPlanPurchaseMode, maxBookableDate, selectedDate]);
+    return weekStart.getTime() < latestTimeSlotWindowStart.getTime();
+  }, [
+    activeTab,
+    currentMonth,
+    isPlanPurchaseMode,
+    latestTimeSlotWindowStart,
+    maxBookableDate,
+    weekStart,
+  ]);
 
   const handleToday = useCallback(() => {
     if (isPlanPurchaseMode) {
@@ -1565,14 +1582,20 @@ export function useAvailability({
       return;
     }
 
-    const candidate = addDays(selectedDate, -7);
-    const nextDate = candidate.getTime() < today.getTime() ? today : candidate;
+    const offsetFromWindowStart = Math.max(
+      0,
+      Math.round((selectedDate.getTime() - weekStart.getTime()) / (24 * 60 * 60 * 1000))
+    );
+    const previousWindowStartCandidate = startOfDay(addDays(weekStart, -7));
+    const nextWindowStart =
+      previousWindowStartCandidate.getTime() < today.getTime() ? today : previousWindowStartCandidate;
+    const nextDate = startOfDay(addDays(nextWindowStart, offsetFromWindowStart));
 
     setSelectedDate(nextDate);
     setCurrentMonth(startOfMonth(nextDate));
     setSelectedSlotIndexes([]);
     setAnchorHourIndex(null);
-  }, [activeTab, canPrev, selectedDate, today]);
+  }, [activeTab, canPrev, selectedDate, today, weekStart]);
 
   const handleNext = useCallback(() => {
     if (!canNext) return;
@@ -1586,14 +1609,30 @@ export function useAvailability({
       return;
     }
 
-    const candidate = addDays(selectedDate, 7);
+    const offsetFromWindowStart = Math.max(
+      0,
+      Math.round((selectedDate.getTime() - weekStart.getTime()) / (24 * 60 * 60 * 1000))
+    );
+    const nextWindowStartCandidate = startOfDay(addDays(weekStart, 7));
+    const nextWindowStart =
+      nextWindowStartCandidate.getTime() > latestTimeSlotWindowStart.getTime()
+        ? latestTimeSlotWindowStart
+        : nextWindowStartCandidate;
+    const candidate = startOfDay(addDays(nextWindowStart, offsetFromWindowStart));
     const nextDate = candidate.getTime() > maxBookableDate.getTime() ? maxBookableDate : candidate;
 
     setSelectedDate(nextDate);
     setCurrentMonth(startOfMonth(nextDate));
     setSelectedSlotIndexes([]);
     setAnchorHourIndex(null);
-  }, [activeTab, canNext, maxBookableDate, selectedDate]);
+  }, [
+    activeTab,
+    canNext,
+    latestTimeSlotWindowStart,
+    maxBookableDate,
+    selectedDate,
+    weekStart,
+  ]);
 
   const handleTimeDayClick = useCallback(
     (day) => {

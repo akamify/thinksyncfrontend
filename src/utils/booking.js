@@ -1,7 +1,17 @@
-import { addDays, addMonths, endOfDay, startOfDay, toDateKey } from './calendar';
+import { addDays, endOfDay, startOfDay, toDateKey } from './calendar';
 
 export const GST_RATE = 0.18;
-export const MAX_BOOKING_ADVANCE_MONTHS = 2;
+export const MAX_BOOKING_ADVANCE_MONTHS = 1;
+
+function addClampedCalendarMonths(date, amount = 1) {
+  const source = startOfDay(date);
+  const sourceDay = source.getDate();
+  const targetYear = source.getFullYear();
+  const targetMonth = source.getMonth() + Number(amount || 0);
+  const lastDayOfTargetMonth = new Date(targetYear, targetMonth + 1, 0).getDate();
+  const safeDay = Math.min(sourceDay, lastDayOfTargetMonth);
+  return new Date(targetYear, targetMonth, safeDay);
+}
 
 export function normalizePlan(value) {
   const plan = String(value || 'daily')
@@ -118,7 +128,7 @@ export function getPlanIdForSpace(space, wantedType) {
 
 export function getMaxBookableDate(baseDate = new Date()) {
   const start = startOfDay(baseDate);
-  return endOfDay(addMonths(start, MAX_BOOKING_ADVANCE_MONTHS));
+  return endOfDay(addClampedCalendarMonths(start, MAX_BOOKING_ADVANCE_MONTHS));
 }
 
 export function isWithinBookingWindow(date, baseDate = new Date()) {

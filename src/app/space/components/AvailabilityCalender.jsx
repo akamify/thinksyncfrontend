@@ -179,7 +179,7 @@ export default function AvailabilityCalendar({
         title: isClosed
           ? 'Closed for this day'
           : isLocked
-            ? 'Outside the 2-month booking window'
+            ? 'Outside the 1-month booking window'
             : '',
       };
     });
