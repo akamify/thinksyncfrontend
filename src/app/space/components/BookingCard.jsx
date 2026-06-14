@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation';
 import { CalendarDays, ChevronDown, Loader2, ShoppingCart, Trash2 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { createBookingDraft, updateBookingDraft } from '../../../lib/api';
+import { createBookingDraft } from '../../../lib/api';
 import { CART_BUNDLES_QUERY_KEY } from '../../../hooks/useCartBundles';
 import { useSpaceStore } from '../../../store/useSpaceStore';
 import { useWorkingDraftStore } from '../../../store/useWorkingDraftStore';
@@ -49,7 +49,6 @@ export default function BookingCard({
   const setSelectedResourceId = useSpaceStore((state) => state.setSelectedResourceId);
   const setBookingTarget = useSpaceStore((state) => state.setBookingTarget);
 
-  const sourceBundleId = useWorkingDraftStore((state) => state.sourceBundleId);
   const resource = useWorkingDraftStore((state) => state.resource);
   const additionalResources = useWorkingDraftStore((state) => state.additionalResources);
   const addons = useWorkingDraftStore((state) => state.addons);
@@ -286,9 +285,21 @@ export default function BookingCard({
     };
   }, [bundleItemsOpen]);
 
+  useEffect(() => {
+    setBundleItemsOpen(false);
+    setErrorMessage('');
+    setSuccessMessage('');
+  }, [resource?.id]);
+
   const persistBundle = async (action = 'cart') => {
     if (!space?._id || !resource?.id) {
       setErrorMessage('');
+      setSuccessMessage('');
+      return null;
+    }
+
+    if (action === 'cart' && !availabilitySelection?.canBook) {
+      setErrorMessage('Select date, duration, or time slot before adding this bundle to cart.');
       setSuccessMessage('');
       return null;
     }
@@ -309,31 +320,20 @@ export default function BookingCard({
           selectedPlan,
         })),
         addons: normalizedAddons,
+        selection: availabilitySelection,
       });
 
       if (!payload) {
         throw new Error('Unable to prepare this bundle.');
       }
 
-      let nextDraftId = sourceBundleId;
-
-      if (sourceBundleId) {
-        const latest = await updateBookingDraft(sourceBundleId, payload);
-        if (!latest?.success) {
-          throw new Error(latest?.error || 'Failed to update cart bundle.');
-        }
-        nextDraftId = latest?.data?.draft?.id || sourceBundleId;
-      } else {
-        const created = await createBookingDraft(payload);
-        if (!created?.success) {
-          throw new Error(created?.error || 'Failed to save cart bundle.');
-        }
-        nextDraftId = created?.data?.draft?.id || created?.data?.draft?._id || '';
+      const created = await createBookingDraft(payload);
+      if (!created?.success) {
+        throw new Error(created?.error || 'Failed to save cart bundle.');
       }
+      const nextDraftId = created?.data?.draft?.id || created?.data?.draft?._id || '';
 
-      if (nextDraftId) {
-        useWorkingDraftStore.setState({ sourceBundleId: String(nextDraftId) });
-      }
+      useWorkingDraftStore.setState({ sourceBundleId: '' });
 
       await queryClient.invalidateQueries({ queryKey: CART_BUNDLES_QUERY_KEY });
       return nextDraftId || null;
@@ -692,9 +692,7 @@ export default function BookingCard({
           )}
           {pendingAction === 'cart'
             ? 'Saving bundle...'
-            : sourceBundleId
-              ? 'Update Cart'
-              : 'Add to Cart'}
+            : 'Add to Cart'}
         </button>
 
         <div className="flex items-center justify-end gap-2 sm:col-span-2">

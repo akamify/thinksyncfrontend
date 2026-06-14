@@ -13,6 +13,7 @@ import { redirectToLoginWithIntent } from '../../lib/auth';
 import { useSpaceStore } from '../../store/useSpaceStore';
 import { useWorkingDraftStore } from '../../store/useWorkingDraftStore';
 import { buildBookingDraftPayloadFromSelection } from '../../utils/bookingDraft';
+import CartCheckoutReview from './components/CartCheckoutReview';
 
 function normalizeComparableId(value) {
   return String(value || '');
@@ -68,8 +69,20 @@ export default function CheckoutBridgePage() {
   const setCheckoutResumeState = useWorkingDraftStore((state) => state.setCheckoutResumeState);
 
   const [errorMessage, setErrorMessage] = useState('');
+  const [isCartReviewFlow, setIsCartReviewFlow] = useState(false);
+  const [checkoutModeResolved, setCheckoutModeResolved] = useState(false);
 
   useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    setIsCartReviewFlow(params.get('from') === 'cart');
+    setCheckoutModeResolved(true);
+  }, []);
+
+  useEffect(() => {
+    if (!checkoutModeResolved) {
+      return undefined;
+    }
     if (auth?.loading) {
       return undefined;
     }
@@ -183,12 +196,25 @@ export default function CheckoutBridgePage() {
     auth?.role,
     baseItem,
     cart,
+    checkoutModeResolved,
     checkoutDraftId,
     router,
     selectedBooking,
     selectedSpace,
     setCheckoutResumeState,
   ]);
+
+  if (!checkoutModeResolved) {
+    return (
+      <div className="min-h-screen bg-slate-50 px-6 py-16 text-center text-slate-600">
+        Preparing your checkout...
+      </div>
+    );
+  }
+
+  if (isCartReviewFlow) {
+    return <CartCheckoutReview />;
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 px-6 py-16 text-center text-slate-600">

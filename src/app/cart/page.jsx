@@ -1,89 +1,116 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useQueries } from '@tanstack/react-query';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ShoppingBag } from 'lucide-react';
-import CartAvailabilityPanel from './components/CartAvailabilityPanel';
+import { ArrowLeft, CalendarDays, Loader2, ShoppingBag } from 'lucide-react';
 import CartBundleCard from './components/CartBundleCard';
 import CartPaginationControls from './components/CartPaginationControls';
 import {
-  buildLegacyCheckoutStateFromCartBundle,
-  getOperatingHoursForDate,
-  isDayClosed,
-} from './utils/cartCheckout';
-import {
   getBundleAddonSummary,
+  getBundleBookingSummary,
   getBundleResourceCount,
+  getBundleResourceLine,
   resolvePrimaryResource,
 } from './utils/cartBundlePresentation';
 import { useAuth } from '../../context/AuthContext';
 import { redirectToLoginWithIntent } from '../../lib/auth';
-import { cancelBookingDraft, fetchSpaceDetails } from '../../lib/api';
+import { cancelBookingDraft, fetchSpaceDetails, listBookingDrafts } from '../../lib/api';
 import { useCartBundles } from '../../hooks/useCartBundles';
-import { useSpaceStore } from '../../store/useSpaceStore';
 
 const CART_PAGE_SIZE = 6;
+const CART_SUMMARY_FETCH_LIMIT = 50;
 
 function getBundleId(bundle) {
   return String(bundle?.id || bundle?._id || '');
+}
+
+function formatMoney(value) {
+  return Number(Math.round(Number(value || 0))).toLocaleString('en-IN');
+}
+
+async function fetchAllCartBundles() {
+  const drafts = [];
+  let page = 1;
+  let totalPages = 1;
+
+  while (page <= totalPages) {
+    const response = await listBookingDrafts({
+      status: 'active',
+      draftStage: 'cart',
+      page,
+      limit: CART_SUMMARY_FETCH_LIMIT,
+    });
+
+    const pageDrafts = Array.isArray(response?.data?.drafts) ? response.data.drafts : [];
+    drafts.push(...pageDrafts);
+
+    const nextTotalPages = Math.max(1, Number(response?.data?.pagination?.totalPages || 1));
+    totalPages = nextTotalPages;
+    page += 1;
+  }
+
+  return drafts;
+}
+
+function buildCombinedTotals(bundles = []) {
+  return bundles.reduce(
+    (accumulator, bundle) => {
+      accumulator.subtotal += Number(bundle?.pricingSummary?.basePrice || 0);
+      accumulator.gst += Number(bundle?.pricingSummary?.gstAmount || 0);
+      accumulator.discount += Number(bundle?.pricingSummary?.discount || 0);
+      accumulator.total += Number(bundle?.pricingSummary?.totalAmount || 0);
+      return accumulator;
+    },
+    {
+      subtotal: 0,
+      gst: 0,
+      discount: 0,
+      total: 0,
+    }
+  );
 }
 
 export default function CartPage() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
 
-  const setSelectedSpace = useSpaceStore((state) => state.setSelectedSpace);
-  const setBaseItem = useSpaceStore((state) => state.setBaseItem);
-  const clearBaseItem = useSpaceStore((state) => state.clearBaseItem);
-  const addToCart = useSpaceStore((state) => state.addToCart);
-  const clearCart = useSpaceStore((state) => state.clearCart);
-  const setSelectedBooking = useSpaceStore((state) => state.setSelectedBooking);
-  const clearSelectedBooking = useSpaceStore((state) => state.clearSelectedBooking);
-  const setSelectedResourceId = useSpaceStore((state) => state.setSelectedResourceId);
-  const setBookingTarget = useSpaceStore((state) => state.setBookingTarget);
-
   const [currentPage, setCurrentPage] = useState(1);
-  const [activeBundleId, setActiveBundleId] = useState('');
-  const [availabilitySelection, setAvailabilitySelection] = useState(null);
-  const [activeError, setActiveError] = useState('');
   const [removingBundleId, setRemovingBundleId] = useState('');
-  const [reservingBundleId, setReservingBundleId] = useState('');
-  const autoReserveHandledRef = useRef(false);
-  const [requestedFlow, setRequestedFlow] = useState({
-    bundleId: '',
-    reserve: false,
-  });
+  const [checkoutError, setCheckoutError] = useState('');
+  const [proceeding, setProceeding] = useState(false);
 
   const { bundles, bundleCount, isLoading, error, refetch, pagination } = useCartBundles({
     enabled: !authLoading && Boolean(user?._id),
     limit: CART_PAGE_SIZE,
     page: currentPage,
-    focusId: requestedFlow.bundleId,
+  });
+
+  const cartSummaryQuery = useQuery({
+    queryKey: ['cart-bundles-summary'],
+    queryFn: fetchAllCartBundles,
+    staleTime: 15000,
+    enabled: !authLoading && Boolean(user?._id),
   });
 
   useEffect(() => {
     if (authLoading) return;
     if (!user?._id) {
-      redirectToLoginWithIntent(router);
+      redirectToLoginWithIntent(router, '/cart');
     }
   }, [authLoading, router, user?._id]);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-
-    const params = new URLSearchParams(window.location.search);
-    setRequestedFlow({
-      bundleId: params.get('bundle') || '',
-      reserve: params.get('reserve') === '1',
-    });
-  }, []);
 
   useEffect(() => {
     if (pagination?.page && pagination.page !== currentPage) {
       setCurrentPage(pagination.page);
     }
   }, [currentPage, pagination?.page]);
+
+  const summaryBundles = useMemo(() => {
+    return Array.isArray(cartSummaryQuery.data) ? cartSummaryQuery.data : bundles;
+  }, [bundles, cartSummaryQuery.data]);
+
+  const combinedTotals = useMemo(() => buildCombinedTotals(summaryBundles), [summaryBundles]);
 
   const visibleSlugs = useMemo(
     () =>
@@ -117,177 +144,47 @@ export default function CartPage() {
     return map;
   }, [spacePreviewQueries, visibleSlugs]);
 
-  const spacePreviewErrorsBySlug = useMemo(() => {
-    const map = new Map();
-    visibleSlugs.forEach((slug, index) => {
-      const result = spacePreviewQueries[index];
-      if (result?.error) {
-        map.set(slug, result.error);
-      }
-    });
-    return map;
-  }, [spacePreviewQueries, visibleSlugs]);
-
-  const activeBundle = useMemo(
-    () => bundles.find((bundle) => getBundleId(bundle) === activeBundleId) || null,
-    [activeBundleId, bundles]
-  );
-
-  useEffect(() => {
-    if (autoReserveHandledRef.current) return;
-    if (!requestedFlow.reserve || !requestedFlow.bundleId || bundles.length === 0) return;
-    const bundleExists = bundles.some((bundle) => getBundleId(bundle) === requestedFlow.bundleId);
-    if (!bundleExists) return;
-
-    autoReserveHandledRef.current = true;
-    setActiveError('');
-    setAvailabilitySelection(null);
-    setActiveBundleId(requestedFlow.bundleId);
-  }, [bundles, requestedFlow]);
-
-  useEffect(() => {
-    if (!activeBundleId) return;
-    if (activeBundle) return;
-
-    setActiveBundleId('');
-    setAvailabilitySelection(null);
-    setActiveError('');
-  }, [activeBundle, activeBundleId]);
-
-  const activeBundleSpaceSlug = activeBundle?.space?.slug || '';
-  const activeBundleSpace = activeBundleSpaceSlug
-    ? spacePreviewBySlug.get(activeBundleSpaceSlug) || null
-    : null;
-  const activeBundleSpaceError = activeBundleSpaceSlug
-    ? spacePreviewErrorsBySlug.get(activeBundleSpaceSlug) || null
-    : null;
-  const activeBundleSpaceLoading =
-    activeBundleSpaceSlug && !activeBundleSpace
-      ? spacePreviewQueries.some(
-          (queryResult, index) =>
-            visibleSlugs[index] === activeBundleSpaceSlug && queryResult.isFetching
-        )
-      : false;
-
-  const activeCalendarBookingTarget = useMemo(() => {
-    if (!activeBundle || !activeBundleSpace) return null;
-
-    const resourceId =
-      activeBundle?.resources?.[0]?.resourceId || activeBundle?.selection?.primaryItem?.id || null;
-
-    return {
-      id: resourceId,
-      resourceId,
-      mode: 'resource',
-      spaceType: activeBundleSpace.spaceType || null,
-    };
-  }, [activeBundle, activeBundleSpace]);
-
-  const handleOperatingHoursForDate = useCallback(
-    (date) => getOperatingHoursForDate(activeBundleSpace, date),
-    [activeBundleSpace]
-  );
-
-  const handleIsDayClosed = useCallback(
-    (date) => isDayClosed(activeBundleSpace, date),
-    [activeBundleSpace]
-  );
-
   const handleRemoveBundle = useCallback(
     async (bundleId) => {
       if (!bundleId) return;
 
       try {
+        setCheckoutError('');
         setRemovingBundleId(bundleId);
         await cancelBookingDraft(bundleId, { reason: 'removed_from_cart' });
-
-        if (activeBundleId === bundleId) {
-          setActiveBundleId('');
-          setAvailabilitySelection(null);
-          setActiveError('');
-        }
-
-        await refetch();
+        await Promise.all([refetch(), cartSummaryQuery.refetch()]);
       } finally {
         setRemovingBundleId('');
       }
     },
-    [activeBundleId, refetch]
+    [cartSummaryQuery, refetch]
   );
 
-  const handleReserveToggle = useCallback((bundleId) => {
-    setActiveError('');
-    setAvailabilitySelection(null);
-    setActiveBundleId((current) => (current === bundleId ? '' : bundleId));
-  }, []);
-
-  const handleContinueToCheckout = useCallback(async () => {
-    if (!activeBundle || !activeBundleSpace || !availabilitySelection?.canBook) {
-      setActiveError('Select an available date or slot before continuing.');
+  const handleProceedToCheckout = useCallback(async () => {
+    if (summaryBundles.length === 0) {
+      setCheckoutError('No saved booking bundle is ready for checkout.');
       return;
     }
 
     try {
-      setReservingBundleId(getBundleId(activeBundle));
-      setActiveError('');
-
-      const restored = buildLegacyCheckoutStateFromCartBundle(
-        activeBundle,
-        activeBundleSpace,
-        availabilitySelection
-      );
-
-      if (!restored?.baseItem || !restored?.selectedBooking) {
-        throw new Error('Checkout could not be prepared for this bundle.');
-      }
-
-      clearBaseItem();
-      clearCart();
-      clearSelectedBooking();
-      setSelectedSpace(activeBundleSpace);
-      setBaseItem(restored.baseItem);
-      restored.cart.forEach((item) => addToCart(item));
-      setSelectedBooking(restored.selectedBooking);
-      setSelectedResourceId(restored.selectedResourceId || null);
-      setBookingTarget(restored.bookingTarget || null);
-
-      router.push('/checkout');
-    } catch (checkoutError) {
-      setActiveError(
-        checkoutError?.response?.data?.error ||
-          checkoutError?.response?.data?.message ||
-          checkoutError?.message ||
-          'Unable to continue to checkout.'
-      );
+      setProceeding(true);
+      setCheckoutError('');
+      router.push('/checkout?from=cart');
     } finally {
-      setReservingBundleId('');
+      setProceeding(false);
     }
-  }, [
-    activeBundle,
-    activeBundleSpace,
-    addToCart,
-    availabilitySelection,
-    clearBaseItem,
-    clearCart,
-    clearSelectedBooking,
-    router,
-    setBaseItem,
-    setBookingTarget,
-    setSelectedBooking,
-    setSelectedResourceId,
-    setSelectedSpace,
-  ]);
+  }, [router, summaryBundles.length]);
 
-  const handlePageChange = useCallback((nextPage) => {
-    const boundedPage = Math.max(1, Math.min(Number(nextPage || 1), pagination?.totalPages || 1));
-    setCurrentPage(boundedPage);
-    setActiveBundleId('');
-    setAvailabilitySelection(null);
-    setActiveError('');
-    if (typeof window !== 'undefined') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-  }, [pagination?.totalPages]);
+  const handlePageChange = useCallback(
+    (nextPage) => {
+      const boundedPage = Math.max(1, Math.min(Number(nextPage || 1), pagination?.totalPages || 1));
+      setCurrentPage(boundedPage);
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    },
+    [pagination?.totalPages]
+  );
 
   if (authLoading || (!user?._id && !error)) {
     return (
@@ -335,6 +232,12 @@ export default function CartPage() {
           </div>
         ) : null}
 
+        {checkoutError ? (
+          <div className="mt-6 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+            {checkoutError}
+          </div>
+        ) : null}
+
         {isLoading ? (
           <div className="mt-8 space-y-4">
             {[0, 1, 2].map((item) => (
@@ -348,18 +251,12 @@ export default function CartPage() {
                     <div className="h-4 w-28 rounded-full bg-slate-200" />
                     <div className="h-7 w-64 rounded-full bg-slate-200" />
                     <div className="h-4 w-40 rounded-full bg-slate-200" />
-                    <div className="grid gap-2 sm:grid-cols-3">
-                      <div className="h-10 rounded-2xl bg-slate-200" />
-                      <div className="h-10 rounded-2xl bg-slate-200" />
-                      <div className="h-10 rounded-2xl bg-slate-200" />
-                    </div>
+                    <div className="h-28 rounded-[22px] bg-slate-200" />
+                    <div className="h-28 rounded-[22px] bg-slate-200" />
                   </div>
                   <div className="space-y-3">
                     <div className="h-24 rounded-[22px] bg-slate-200" />
-                    <div className="grid grid-cols-2 gap-2">
-                      <div className="h-11 rounded-full bg-slate-200" />
-                      <div className="h-11 rounded-full bg-slate-200" />
-                    </div>
+                    <div className="h-11 rounded-full bg-slate-200" />
                   </div>
                 </div>
               </div>
@@ -376,8 +273,8 @@ export default function CartPage() {
               Your cart is empty
             </h2>
             <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-slate-500">
-              Save a resource bundle from a listing page to review it here and continue into
-              availability selection when you are ready.
+              Select a resource, choose its availability on the details page, and then save the
+              bundle to cart for later checkout.
             </p>
             <button
               type="button"
@@ -391,46 +288,93 @@ export default function CartPage() {
 
         {!isLoading && bundles.length > 0 ? (
           <>
-            <div className="mt-8 space-y-5">
-              {bundles.map((bundle) => {
-                const bundleId = getBundleId(bundle);
-                const active = bundleId === activeBundleId;
-                const bundleSpace = spacePreviewBySlug.get(bundle?.space?.slug || '') || null;
-                const primaryResource = resolvePrimaryResource(bundle, bundleSpace);
-                const addonSummary = getBundleAddonSummary(bundle);
+          <div className="mt-8 grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start">
+              <div className="grid min-w-0 gap-4">
+                {bundles.map((bundle) => {
+                  const bundleId = getBundleId(bundle);
+                  const bundleSpace = spacePreviewBySlug.get(bundle?.space?.slug || '') || null;
+                  const primaryResource = resolvePrimaryResource(bundle, bundleSpace);
 
-                return (
-                  <CartBundleCard
-                    key={bundleId}
-                    bundle={bundle}
-                    active={active}
-                    removing={removingBundleId === bundleId}
-                    reserving={reservingBundleId === bundleId}
-                    onRemove={() => handleRemoveBundle(bundleId)}
-                    onReserve={() => handleReserveToggle(bundleId)}
-                    resourcePreview={{
-                      ...primaryResource,
-                      addons: addonSummary,
-                      resourceCount: getBundleResourceCount(bundle),
-                    }}
-                  >
-                    <CartAvailabilityPanel
-                      availabilitySelection={availabilitySelection}
-                      bookingTarget={active ? activeCalendarBookingTarget : null}
-                      errorMessage={activeError}
-                      loading={activeBundleSpaceLoading}
-                      reserving={reservingBundleId === bundleId}
-                      space={active ? activeBundleSpace : null}
-                      spaceError={activeBundleSpaceError}
-                      onClose={() => handleReserveToggle(bundleId)}
-                      onReserve={handleContinueToCheckout}
-                      onSelectionChange={setAvailabilitySelection}
-                      getOperatingHoursForDate={handleOperatingHoursForDate}
-                      isDayClosed={handleIsDayClosed}
+                  return (
+                    <CartBundleCard
+                      key={bundleId}
+                      bundle={bundle}
+                      removing={removingBundleId === bundleId}
+                      onRemove={() => handleRemoveBundle(bundleId)}
+                      resourcePreview={{
+                        ...primaryResource,
+                        addons: getBundleAddonSummary(bundle),
+                        resourceCount: getBundleResourceCount(bundle),
+                        bookingSummary: getBundleBookingSummary(bundle),
+                        resourceLine: getBundleResourceLine(bundle),
+                      }}
                     />
-                  </CartBundleCard>
-                );
-              })}
+                  );
+                })}
+              </div>
+
+              <aside className="space-y-4 xl:sticky xl:top-6">
+                <section className="rounded-[24px] border border-slate-200 bg-white p-4 shadow-[0_14px_38px_rgba(15,23,42,0.05)]">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+                    Cart summary
+                  </p>
+                  <h2 className="mt-2 text-lg font-semibold tracking-tight text-slate-900">
+                    Ready for checkout
+                  </h2>
+                  <p className="mt-2 text-sm leading-6 text-slate-500">
+                    Review saved bundles, confirm totals, and continue with the next checkout step.
+                  </p>
+
+                  <div className="mt-4 space-y-3 rounded-[20px] border border-slate-200 bg-slate-50 p-4">
+                    <div className="flex items-center justify-between gap-3 text-sm">
+                      <span className="text-slate-600">Bundles</span>
+                      <span className="font-semibold text-slate-900">{summaryBundles.length}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-3 text-sm">
+                      <span className="text-slate-600">Subtotal</span>
+                      <span className="font-semibold text-slate-900">
+                        Rs. {formatMoney(combinedTotals.subtotal)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-3 text-sm">
+                      <span className="text-slate-600">GST</span>
+                      <span className="font-semibold text-slate-900">
+                        Rs. {formatMoney(combinedTotals.gst)}
+                      </span>
+                    </div>
+                    {Number(combinedTotals.discount || 0) > 0 ? (
+                      <div className="flex items-center justify-between gap-3 text-sm">
+                        <span className="text-emerald-600">Discount</span>
+                        <span className="font-semibold text-emerald-600">
+                          -Rs. {formatMoney(combinedTotals.discount)}
+                        </span>
+                      </div>
+                    ) : null}
+                    <div className="border-t border-slate-200 pt-3">
+                      <div className="flex items-end justify-between gap-3">
+                        <span className="font-semibold text-slate-900">Grand total</span>
+                        <span className="text-2xl font-bold tracking-tight text-slate-900">
+                          Rs. {formatMoney(combinedTotals.total)}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleProceedToCheckout}
+                    disabled={proceeding || summaryBundles.length === 0}
+                    className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-slate-900 px-5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {proceeding ? (
+                      <Loader2 className="h-4.5 w-4.5 animate-spin" />
+                    ) : (
+                      <CalendarDays className="h-4.5 w-4.5" />
+                    )}
+                    Proceed to Checkout
+                  </button>
+                </section>
+              </aside>
             </div>
 
             <CartPaginationControls

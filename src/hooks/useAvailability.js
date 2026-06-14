@@ -16,14 +16,10 @@ import {
   overlaps,
   startOfDay,
   startOfMonth,
-  startOfWeek,
   toDateKey,
 } from '../utils/calendar';
 import {
   areDatesContinuous,
-  coversFullMonth,
-  getMaxBookableDate,
-  isWithinBookingWindow,
   normalizePlan,
 } from '../utils/booking';
 
@@ -241,6 +237,26 @@ function buildDateKeysBetween(startDate, endDate) {
   return result;
 }
 
+function getMonthKey(date) {
+  if (!date) return '';
+  const normalized = startOfDay(date);
+  return `${normalized.getFullYear()}-${String(normalized.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function getDatesForMonth(monthStart) {
+  const start = startOfMonth(monthStart);
+  const end = endOfMonth(start);
+  const dates = [];
+
+  let cursor = new Date(start);
+  while (cursor.getTime() <= end.getTime()) {
+    dates.push(new Date(cursor));
+    cursor = addDays(cursor, 1);
+  }
+
+  return dates;
+}
+
 function parseDateKey(value) {
   if (!value) return null;
   const [year, month, day] = String(value).split('-').map(Number);
@@ -337,7 +353,26 @@ function getReadableLineLabel(line) {
   return `${line.units} day${line.units === 1 ? '' : 's'}`;
 }
 
-function buildRangePricing({ selectedRangeDates = [], getDayMeta }) {
+function isCompleteAllowedMonthSelection(dates = [], today = new Date()) {
+  const sorted = uniqueSortedDates(dates);
+  if (!sorted.length) return false;
+
+  const currentMonthStart = startOfMonth(today);
+  const nextMonthStart = addMonths(currentMonthStart, 1);
+  const allowedMonths = [currentMonthStart, nextMonthStart];
+
+  return allowedMonths.some((monthStart) => {
+    const monthEnd = endOfMonth(monthStart);
+
+    if (sorted.length !== monthEnd.getDate()) return false;
+    if (!isSameDay(sorted[0], monthStart)) return false;
+    if (!isSameDay(sorted[sorted.length - 1], monthEnd)) return false;
+
+    return sorted.every((date, index) => isSameDay(date, addDays(monthStart, index)));
+  });
+}
+
+function buildRangePricing({ selectedRangeDates = [], getDayMeta, today = new Date() }) {
   const empty = {
     bookingType: null,
     chargeLines: [],
@@ -378,15 +413,14 @@ function buildRangePricing({ selectedRangeDates = [], getDayMeta }) {
     hasPartialDays = hasPartialDays || blockHasPartial;
 
     const isMonthlySelection =
-      !blockHasPartial && !blockHasClosed && dates.length >= 28 && coversFullMonth(dates);
+      !blockHasPartial && !blockHasClosed && isCompleteAllowedMonthSelection(dates, today);
 
     if (isMonthlySelection) {
-      const monthCount = Math.max(1, Math.round(dates.length / 30) || 1);
       chargeLines.push({
         planType: 'monthly',
-        units: monthCount,
+        units: 1,
         dateKeys: dates.map((date) => toDateKey(date)),
-        label: `${monthCount} month${monthCount === 1 ? '' : 's'} • ${formatLongDate(
+        label: `1 month • ${formatLongDate(
           dates[0]
         )} - ${formatLongDate(dates[dates.length - 1])}`,
       });
@@ -673,6 +707,7 @@ export function useAvailability({
             mode: bookingTarget?.mode || null,
             planId: bookingTarget?.planId || null,
             planType: bookingTarget?.planType || null,
+            name: bookingTarget?.name || bookingTarget?.title || bookingTarget?.label || null,
             type: bookingTarget?.type || null,
             spaceType: bookingTarget?.spaceType || null,
           }
@@ -680,10 +715,12 @@ export function useAvailability({
     [
       bookingTarget?.id,
       bookingTarget?.mode,
+      bookingTarget?.name,
       bookingTarget?.planId,
       bookingTarget?.planType,
       bookingTarget?.resourceId,
       bookingTarget?.spaceType,
+      bookingTarget?.title,
       bookingTarget?.type,
     ]
   );
@@ -707,7 +744,8 @@ export function useAvailability({
   );
 
   const today = useMemo(() => startOfDay(now), [now]);
-  const maxBookableDate = useMemo(() => startOfDay(getMaxBookableDate(now)), [now]);
+  const hourlyWindowStart = today;
+  const hourlyWindowEnd = useMemo(() => startOfDay(addDays(today, 1)), [today]);
   const todayKey = useMemo(() => toDateKey(today), [today]);
   const isPlanPurchaseMode = resolvedBookingTarget?.mode === 'plan';
   const planPurchaseType = useMemo(
@@ -716,6 +754,8 @@ export function useAvailability({
   );
   const planMonthStart = useMemo(() => startOfMonth(today), [today]);
   const planMonthEnd = useMemo(() => endOfMonth(today), [today]);
+  const nextMonthStart = useMemo(() => addMonths(planMonthStart, 1), [planMonthStart]);
+  const nextMonthEnd = useMemo(() => endOfMonth(nextMonthStart), [nextMonthStart]);
   const planInputMinDate = useMemo(
     () => (planPurchaseType === 'monthly' ? planMonthStart : today),
     [planMonthStart, planPurchaseType, today]
@@ -776,11 +816,14 @@ export function useAvailability({
     setSelectedSlotIndexes((previous) => (previous.length > 0 ? [] : previous));
     setAnchorHourIndex(null);
     setSelectedRangeKeys((previous) => (previous.length > 0 ? [] : previous));
+    const resetDate = startOfDay(new Date());
+    setSelectedDate(resetDate);
+    setCurrentMonth(startOfMonth(resetDate));
     initialSlotsHydratedKeyRef.current = '';
+    initialSelectionKeyRef.current = '';
     setUserAdjustedSelection(false);
-    if (resolvedBookingTarget?.mode === 'plan') {
-      setActiveTab('Date Range');
-    }
+    setError('');
+    setActiveTab(resolvedBookingTarget?.mode === 'plan' ? 'Date Range' : 'Time Slots');
   }, [bookingTargetResetKey, resolvedBookingTarget?.mode]);
 
   useEffect(() => {
@@ -843,10 +886,41 @@ export function useAvailability({
   ]);
 
   useEffect(() => {
-    if (selectedDate && !isSameMonth(selectedDate, currentMonth)) {
-      setCurrentMonth(startOfMonth(selectedDate));
+    if (!selectedDate || isSameMonth(selectedDate, currentMonth)) return;
+
+    const targetMonth = startOfMonth(selectedDate);
+    if (!isPlanPurchaseMode && activeTab === 'Date Range') {
+      if (selectedRangeKeys.length === 0) return;
+      if (targetMonth.getTime() < planMonthStart.getTime()) {
+        setCurrentMonth(planMonthStart);
+        return;
+      }
+      if (targetMonth.getTime() > nextMonthStart.getTime()) {
+        setCurrentMonth(nextMonthStart);
+        return;
+      }
     }
-  }, [selectedDate, currentMonth]);
+
+    setCurrentMonth(targetMonth);
+  }, [
+    activeTab,
+    currentMonth,
+    isPlanPurchaseMode,
+    nextMonthStart,
+    planMonthStart,
+    selectedDate,
+    selectedRangeKeys.length,
+  ]);
+
+  useEffect(() => {
+    if (isPlanPurchaseMode || activeTab !== 'Date Range') return;
+
+    setCurrentMonth((previous) => {
+      if (previous.getTime() < planMonthStart.getTime()) return planMonthStart;
+      if (previous.getTime() > nextMonthStart.getTime()) return nextMonthStart;
+      return previous;
+    });
+  }, [activeTab, isPlanPurchaseMode, nextMonthStart, planMonthStart]);
 
   const activeBookings = useMemo(
     () => allBookings.filter((booking) => isBookingActive(booking, now)),
@@ -894,58 +968,13 @@ export function useAvailability({
     [closingHour, getOperatingHoursForDate, openingHour]
   );
 
-  const getDayMeta = useCallback(
+  const getDayInventoryMeta = useCallback(
     (day) => {
       const normalizedDay = startOfDay(day);
       const dateKey = toDateKey(normalizedDay);
 
-      const cached = dayMetaCacheRef.current.get(dateKey);
-      if (cached) return cached;
-
-      if (isPlanPurchaseMode && !isSameMonth(normalizedDay, planMonthStart)) {
-        const meta = {
-          date: normalizedDay,
-          dateKey,
-          status: 'locked',
-          remaining: 0,
-          totalSlots: 0,
-          futureSlotsCount: 0,
-          availableSlots: [],
-          slots: [],
-          isSelectable: false,
-          isFullDayBookable: false,
-          hasAnyBookableSlot: false,
-          openingHour: null,
-          closingHour: null,
-        };
-
-        dayMetaCacheRef.current.set(dateKey, meta);
-        return meta;
-      }
-
-      if (!isWithinBookingWindow(normalizedDay, today)) {
-        const meta = {
-          date: normalizedDay,
-          dateKey,
-          status: normalizedDay.getTime() < today.getTime() ? 'past' : 'locked',
-          remaining: 0,
-          totalSlots: 0,
-          futureSlotsCount: 0,
-          availableSlots: [],
-          slots: [],
-          isSelectable: false,
-          isFullDayBookable: false,
-          hasAnyBookableSlot: false,
-          openingHour: null,
-          closingHour: null,
-        };
-
-        dayMetaCacheRef.current.set(dateKey, meta);
-        return meta;
-      }
-
       if (typeof isDayClosed === 'function' && isDayClosed(normalizedDay)) {
-        const meta = {
+        return {
           date: normalizedDay,
           dateKey,
           status: 'closed',
@@ -960,9 +989,6 @@ export function useAvailability({
           openingHour: null,
           closingHour: null,
         };
-
-        dayMetaCacheRef.current.set(dateKey, meta);
-        return meta;
       }
 
       const { openingHour: startHour, closingHour: endHour } = resolveOperatingHours(normalizedDay);
@@ -1011,18 +1037,104 @@ export function useAvailability({
         closingHour: endHour,
       };
 
+      return meta;
+    },
+    [isDayClosed, now, resolveOperatingHours, visibleBookingsByDate]
+  );
+
+  const dateRangeWindowStart = useMemo(() => {
+    let cursor = startOfDay(today);
+    const searchEnd = startOfDay(nextMonthEnd);
+
+    while (cursor.getTime() <= searchEnd.getTime()) {
+      const meta = getDayInventoryMeta(cursor);
+      if (meta.isFullDayBookable) return cursor;
+      cursor = addDays(cursor, 1);
+    }
+
+    return startOfDay(today);
+  }, [getDayInventoryMeta, nextMonthEnd, today]);
+
+  const dateRangeWindowEnd = nextMonthEnd;
+  const availabilityWindowEnd = nextMonthEnd;
+  const maxBookableDate = dateRangeWindowEnd;
+
+  const getDayMeta = useCallback(
+    (day) => {
+      const normalizedDay = startOfDay(day);
+      const dateKey = toDateKey(normalizedDay);
+
+      const cached = dayMetaCacheRef.current.get(dateKey);
+      if (cached) return cached;
+
+      if (isPlanPurchaseMode && !isSameMonth(normalizedDay, planMonthStart)) {
+        const meta = {
+          date: normalizedDay,
+          dateKey,
+          status: 'locked',
+          remaining: 0,
+          totalSlots: 0,
+          futureSlotsCount: 0,
+          availableSlots: [],
+          slots: [],
+          isSelectable: false,
+          isFullDayBookable: false,
+          hasAnyBookableSlot: false,
+          openingHour: null,
+          closingHour: null,
+        };
+
+        dayMetaCacheRef.current.set(dateKey, meta);
+        return meta;
+      }
+
+      if (
+        normalizedDay.getTime() < today.getTime() ||
+        normalizedDay.getTime() > availabilityWindowEnd.getTime()
+      ) {
+        const meta = {
+          date: normalizedDay,
+          dateKey,
+          status: normalizedDay.getTime() < today.getTime() ? 'past' : 'locked',
+          remaining: 0,
+          totalSlots: 0,
+          futureSlotsCount: 0,
+          availableSlots: [],
+          slots: [],
+          isSelectable: false,
+          isFullDayBookable: false,
+          hasAnyBookableSlot: false,
+          openingHour: null,
+          closingHour: null,
+        };
+
+        dayMetaCacheRef.current.set(dateKey, meta);
+        return meta;
+      }
+
+      const meta = getDayInventoryMeta(normalizedDay);
       dayMetaCacheRef.current.set(dateKey, meta);
       return meta;
     },
     [
-      isDayClosed,
+      availabilityWindowEnd,
+      getDayInventoryMeta,
       isPlanPurchaseMode,
-      now,
       planMonthStart,
-      resolveOperatingHours,
       today,
-      visibleBookingsByDate,
     ]
+  );
+
+  const isDateInHourlyWindow = useCallback(
+    (date) => {
+      if (!date) return false;
+      const normalized = startOfDay(date).getTime();
+      return (
+        normalized >= hourlyWindowStart.getTime() &&
+        normalized <= hourlyWindowEnd.getTime()
+      );
+    },
+    [hourlyWindowEnd, hourlyWindowStart]
   );
 
   const isPlanSelectableDate = useCallback(
@@ -1100,7 +1212,7 @@ export function useAvailability({
         cursor = new Date(today);
       }
 
-      while (cursor.getTime() <= maxBookableDate.getTime()) {
+      while (cursor.getTime() <= hourlyWindowEnd.getTime()) {
         const meta = getDayMeta(cursor);
         if (meta.hasAnyBookableSlot) return cursor;
         cursor = addDays(cursor, 1);
@@ -1108,7 +1220,7 @@ export function useAvailability({
 
       return null;
     },
-    [getDayMeta, maxBookableDate, today]
+    [getDayMeta, hourlyWindowEnd, today]
   );
 
   useEffect(() => {
@@ -1151,10 +1263,12 @@ export function useAvailability({
     if (activeTab !== 'Time Slots') return;
 
     const currentMeta = getDayMeta(selectedDate);
-    if (currentMeta.hasAnyBookableSlot) return;
+    if (isDateInHourlyWindow(selectedDate) && currentMeta.hasAnyBookableSlot) return;
 
     const next = findNextBookableDate(
-      selectedDate.getTime() <= today.getTime() ? today : selectedDate
+      !isDateInHourlyWindow(selectedDate) || selectedDate.getTime() <= today.getTime()
+        ? today
+        : selectedDate
     );
     if (!next || isSameDay(next, selectedDate)) return;
 
@@ -1162,7 +1276,7 @@ export function useAvailability({
     setCurrentMonth(startOfMonth(next));
     setSelectedSlotIndexes([]);
     setAnchorHourIndex(null);
-  }, [activeTab, findNextBookableDate, getDayMeta, selectedDate, today]);
+  }, [activeTab, findNextBookableDate, getDayMeta, isDateInHourlyWindow, selectedDate, today]);
 
   useEffect(() => {
     setSelectedRangeKeys((previous) => {
@@ -1184,20 +1298,49 @@ export function useAvailability({
   }, [activeBookings.length, allBookings.length, resolvedBookingTarget, visibleBookings.length]);
 
   const monthCells = useMemo(() => buildMonthGrid(currentMonth), [currentMonth]);
-  const latestTimeSlotWindowStart = useMemo(() => {
-    const candidate = startOfDay(addDays(maxBookableDate, -6));
-    return candidate.getTime() < today.getTime() ? today : candidate;
-  }, [maxBookableDate, today]);
-  const weekStart = useMemo(() => {
-    const naturalWeekStart = startOfWeek(selectedDate);
-    if (naturalWeekStart.getTime() > latestTimeSlotWindowStart.getTime()) {
-      return latestTimeSlotWindowStart;
+  const datePickerMonths = useMemo(() => {
+    const pickerStart = isPlanPurchaseMode ? planInputMinDate : planMonthStart;
+    const pickerEnd = isPlanPurchaseMode ? planInputMaxDate : nextMonthEnd;
+
+    if (!pickerStart || !pickerEnd) return [];
+
+    const months = [];
+    let cursor = startOfMonth(pickerStart);
+    const endMonth = startOfMonth(pickerEnd);
+
+    while (cursor.getTime() <= endMonth.getTime()) {
+      const monthStart = new Date(cursor);
+
+      months.push({
+        key: toDateKey(monthStart),
+        month: monthStart,
+        cells: buildMonthGrid(monthStart).map((day) => {
+          const normalizedDay = startOfDay(day);
+
+          return {
+            key: toDateKey(normalizedDay),
+            day: normalizedDay,
+            isCurrentMonth: isSameMonth(normalizedDay, monthStart),
+            meta: getDayMeta(normalizedDay),
+          };
+        }),
+      });
+
+      cursor = addMonths(cursor, 1);
     }
-    return naturalWeekStart;
-  }, [latestTimeSlotWindowStart, selectedDate]);
+
+    return months;
+  }, [
+    getDayMeta,
+    isPlanPurchaseMode,
+    nextMonthEnd,
+    planInputMaxDate,
+    planInputMinDate,
+    planMonthStart,
+  ]);
   const weekDates = useMemo(
-    () => Array.from({ length: 7 }, (_, index) => addDays(weekStart, index)),
-    [weekStart]
+    () => [hourlyWindowStart, hourlyWindowEnd],
+    [hourlyWindowEnd, hourlyWindowStart]
   );
 
   const selectedRangeDates = useMemo(() => {
@@ -1206,6 +1349,11 @@ export function useAvailability({
       .filter(Boolean)
       .sort((a, b) => a.getTime() - b.getTime());
   }, [selectedRangeKeys]);
+
+  const rangeSelectionMonthKey = useMemo(
+    () => (selectedRangeDates[0] ? getMonthKey(selectedRangeDates[0]) : ''),
+    [selectedRangeDates]
+  );
 
   const trackedDateKeys = useMemo(() => {
     const map = new Map();
@@ -1382,7 +1530,7 @@ export function useAvailability({
         const date = parseDateKey(key);
         if (!date) return false;
         const meta = getDayMeta(date);
-        return ['closed', 'locked', 'past', 'full'].includes(meta.status);
+        return ['closed', 'locked', 'past', 'full', 'partial'].includes(meta.status);
       });
 
       if (unavailableDates.length > 0) {
@@ -1408,10 +1556,28 @@ export function useAvailability({
       if (isPlanPurchaseMode) {
         return isPlanSelectableDate(date) || planPurchaseType === 'monthly';
       }
+      const normalized = startOfDay(date);
+      if (
+        normalized.getTime() < dateRangeWindowStart.getTime() ||
+        normalized.getTime() > dateRangeWindowEnd.getTime()
+      ) {
+        return false;
+      }
+      if (rangeSelectionMonthKey && getMonthKey(normalized) !== rangeSelectionMonthKey) {
+        return false;
+      }
       const meta = getDayMeta(date);
-      return !['locked', 'past', 'full'].includes(meta.status);
+      return !['locked', 'past', 'full', 'partial'].includes(meta.status);
     },
-    [getDayMeta, isPlanPurchaseMode, isPlanSelectableDate, planPurchaseType]
+    [
+      dateRangeWindowEnd,
+      dateRangeWindowStart,
+      getDayMeta,
+      isPlanPurchaseMode,
+      isPlanSelectableDate,
+      planPurchaseType,
+      rangeSelectionMonthKey,
+    ]
   );
 
   const isSelectableRangeBetween = useCallback(
@@ -1456,35 +1622,21 @@ export function useAvailability({
     if (activeTab === 'Time Slots') {
       if (selectedHourlyBlocks.length === 0) return emptySelection;
 
-      const fullOperationalDay =
-        selectedDayStatus.isFullDayBookable &&
-        selectedHourlyBlocks.length === selectedDayStatus.totalSlots;
-
-      const bookingType = fullOperationalDay ? 'daily' : 'hourly';
+      const bookingType = 'hourly';
       const chargeLines = [
         {
           planType: bookingType,
-          units: fullOperationalDay ? 1 : selectedHourlyBlocks.length,
+          units: selectedHourlyBlocks.length,
           dateKeys: [toDateKey(selectedDate)],
-          label: fullOperationalDay
-            ? `1 full day • ${formatLongDate(selectedDate)}`
-            : `${selectedHourlyBlocks.length} slot${
-                selectedHourlyBlocks.length === 1 ? '' : 's'
-              } • ${formatLongDate(selectedDate)}`,
+          label: `${selectedHourlyBlocks.length} slot${
+            selectedHourlyBlocks.length === 1 ? '' : 's'
+          } • ${formatLongDate(selectedDate)}`,
         },
       ];
 
-      const bookingSegments = fullOperationalDay
-        ? [
-            createSegment(
-              selectedHourlyBlocks[0].start,
-              selectedHourlyBlocks[selectedHourlyBlocks.length - 1].end,
-              'daily'
-            ),
-          ]
-        : mergeContiguousSlots(selectedHourlyBlocks).map((segment) =>
-            createSegment(segment.start, segment.end, 'hourly')
-          );
+      const bookingSegments = mergeContiguousSlots(selectedHourlyBlocks).map((segment) =>
+        createSegment(segment.start, segment.end, 'hourly')
+      );
 
       return {
         bookingType,
@@ -1495,20 +1647,30 @@ export function useAvailability({
         displayStart: formatDateTime(bookingSegments[0]?.startDateTime),
         displayEnd: formatDateTime(bookingSegments[bookingSegments.length - 1]?.endDateTime),
         canBook: bookingSegments.length > 0,
-        summaryLabel: fullOperationalDay
-          ? `Daily pricing applied for ${formatLongDate(selectedDate)}`
-          : `${selectedHourlyBlocks.length} hourly slot${
-              selectedHourlyBlocks.length === 1 ? '' : 's'
-            } selected`,
+        summaryLabel: `${selectedHourlyBlocks.length} hourly slot${
+          selectedHourlyBlocks.length === 1 ? '' : 's'
+        } selected`,
         hasGaps: false,
         hasPartialDays: false,
         selectedDateCount: 1,
       };
     }
 
+    const hasPartialRangeDates = selectedRangeDates.some(
+      (date) => getDayMeta(date).status === 'partial'
+    );
+    if (hasPartialRangeDates) {
+      return {
+        ...emptySelection,
+        summaryLabel: 'Partial-day bookings are only available through Time Slot booking.',
+        hasPartialDays: true,
+      };
+    }
+
     return buildRangePricing({
       selectedRangeDates,
       getDayMeta,
+      today,
     });
   }, [
     activeTab,
@@ -1518,8 +1680,7 @@ export function useAvailability({
     selectedDate,
     selectedHourlyBlocks,
     selectedRangeDates,
-    selectedDayStatus.isFullDayBookable,
-    selectedDayStatus.totalSlots,
+    today,
   ]);
 
   const durationCount =
@@ -1530,24 +1691,100 @@ export function useAvailability({
   const canPrev = useMemo(() => {
     if (isPlanPurchaseMode) return false;
     if (activeTab === 'Date Range') {
-      return currentMonth.getTime() > startOfMonth(today).getTime();
+      if (rangeSelectionMonthKey) return false;
+      return currentMonth.getTime() > planMonthStart.getTime();
     }
-    return weekStart.getTime() > today.getTime();
-  }, [activeTab, currentMonth, isPlanPurchaseMode, today, weekStart]);
+    return selectedDate.getTime() > hourlyWindowStart.getTime();
+  }, [
+    activeTab,
+    currentMonth,
+    hourlyWindowStart,
+    isPlanPurchaseMode,
+    planMonthStart,
+    rangeSelectionMonthKey,
+    selectedDate,
+  ]);
 
   const canNext = useMemo(() => {
     if (isPlanPurchaseMode) return false;
     if (activeTab === 'Date Range') {
-      return currentMonth.getTime() < startOfMonth(maxBookableDate).getTime();
+      if (rangeSelectionMonthKey) return false;
+      return currentMonth.getTime() < nextMonthStart.getTime();
     }
-    return weekStart.getTime() < latestTimeSlotWindowStart.getTime();
+    return selectedDate.getTime() < hourlyWindowEnd.getTime();
   }, [
     activeTab,
     currentMonth,
+    hourlyWindowEnd,
     isPlanPurchaseMode,
-    latestTimeSlotWindowStart,
-    maxBookableDate,
-    weekStart,
+    nextMonthStart,
+    rangeSelectionMonthKey,
+    selectedDate,
+  ]);
+
+  const isCompleteMonthBookable = useCallback(
+    (monthStart) => {
+      return getDatesForMonth(monthStart).every((date) => {
+        const meta = getDayMeta(date);
+        return meta.isFullDayBookable && !['closed', 'locked', 'past', 'full', 'partial'].includes(meta.status);
+      });
+    },
+    [getDayMeta]
+  );
+
+  const selectCompleteMonthOrShowError = useCallback(
+    (monthStart) => {
+      if (!monthStart) return false;
+
+      const resourceName = resolvedBookingTarget?.name || 'Selected resource';
+      const monthLabel = new Intl.DateTimeFormat('en-IN', {
+        month: 'long',
+        year: 'numeric',
+      }).format(monthStart);
+
+      if (!isCompleteMonthBookable(monthStart)) {
+        setError(
+          `${resourceName} monthly booking is unavailable for ${monthLabel}. Please choose current-month daily/weekly booking or another resource.`
+        );
+        return false;
+      }
+
+      const monthDates = getDatesForMonth(monthStart);
+      setSelectedRangeKeys(monthDates.map((date) => toDateKey(date)));
+      setSelectedDate(monthDates[0]);
+      setCurrentMonth(startOfMonth(monthStart));
+      setSelectedSlotIndexes([]);
+      setAnchorHourIndex(null);
+      setUserAdjustedSelection(true);
+      setError('');
+      setActiveTab('Date Range');
+      return true;
+    },
+    [isCompleteMonthBookable, resolvedBookingTarget?.name]
+  );
+
+  const handleBookForMonth = useCallback(() => {
+    if (isPlanPurchaseMode) return;
+
+    const resourceName = resolvedBookingTarget?.name || 'Selected resource';
+    const candidates = [planMonthStart, nextMonthStart];
+    const monthToBook = candidates.find((monthStart) => isCompleteMonthBookable(monthStart));
+
+    if (!monthToBook) {
+      setError(
+        `${resourceName} monthly booking is not available. Please select another resource or continue with daily/weekly booking.`
+      );
+      return;
+    }
+
+    selectCompleteMonthOrShowError(monthToBook);
+  }, [
+    isCompleteMonthBookable,
+    isPlanPurchaseMode,
+    nextMonthStart,
+    planMonthStart,
+    resolvedBookingTarget?.name,
+    selectCompleteMonthOrShowError,
   ]);
 
   const handleToday = useCallback(() => {
@@ -1563,12 +1800,28 @@ export function useAvailability({
       return;
     }
 
+    if (activeTab === 'Date Range') {
+      setSelectedDate(dateRangeWindowStart);
+      setCurrentMonth(planMonthStart);
+      setSelectedSlotIndexes([]);
+      setAnchorHourIndex(null);
+      return;
+    }
+
     const next = findNextBookableDate(today) || today;
     setSelectedDate(next);
     setCurrentMonth(startOfMonth(next));
     setSelectedSlotIndexes([]);
     setAnchorHourIndex(null);
-  }, [buildDefaultPlanRangeKeys, findNextBookableDate, isPlanPurchaseMode, planMonthStart, today]);
+  }, [
+    activeTab,
+    buildDefaultPlanRangeKeys,
+    dateRangeWindowStart,
+    findNextBookableDate,
+    isPlanPurchaseMode,
+    planMonthStart,
+    today,
+  ]);
 
   const handlePrev = useCallback(() => {
     if (!canPrev) return;
@@ -1576,26 +1829,17 @@ export function useAvailability({
     if (activeTab === 'Date Range') {
       setCurrentMonth((previous) => {
         const candidate = addMonths(previous, -1);
-        const minimum = startOfMonth(today);
+        const minimum = planMonthStart;
         return candidate.getTime() < minimum.getTime() ? minimum : candidate;
       });
       return;
     }
 
-    const offsetFromWindowStart = Math.max(
-      0,
-      Math.round((selectedDate.getTime() - weekStart.getTime()) / (24 * 60 * 60 * 1000))
-    );
-    const previousWindowStartCandidate = startOfDay(addDays(weekStart, -7));
-    const nextWindowStart =
-      previousWindowStartCandidate.getTime() < today.getTime() ? today : previousWindowStartCandidate;
-    const nextDate = startOfDay(addDays(nextWindowStart, offsetFromWindowStart));
-
-    setSelectedDate(nextDate);
-    setCurrentMonth(startOfMonth(nextDate));
+    setSelectedDate(hourlyWindowStart);
+    setCurrentMonth(startOfMonth(hourlyWindowStart));
     setSelectedSlotIndexes([]);
     setAnchorHourIndex(null);
-  }, [activeTab, canPrev, selectedDate, today, weekStart]);
+  }, [activeTab, canPrev, hourlyWindowStart, planMonthStart]);
 
   const handleNext = useCallback(() => {
     if (!canNext) return;
@@ -1603,58 +1847,48 @@ export function useAvailability({
     if (activeTab === 'Date Range') {
       setCurrentMonth((previous) => {
         const candidate = addMonths(previous, 1);
-        const maximum = startOfMonth(maxBookableDate);
+        const maximum = nextMonthStart;
         return candidate.getTime() > maximum.getTime() ? maximum : candidate;
       });
       return;
     }
 
-    const offsetFromWindowStart = Math.max(
-      0,
-      Math.round((selectedDate.getTime() - weekStart.getTime()) / (24 * 60 * 60 * 1000))
-    );
-    const nextWindowStartCandidate = startOfDay(addDays(weekStart, 7));
-    const nextWindowStart =
-      nextWindowStartCandidate.getTime() > latestTimeSlotWindowStart.getTime()
-        ? latestTimeSlotWindowStart
-        : nextWindowStartCandidate;
-    const candidate = startOfDay(addDays(nextWindowStart, offsetFromWindowStart));
-    const nextDate = candidate.getTime() > maxBookableDate.getTime() ? maxBookableDate : candidate;
-
-    setSelectedDate(nextDate);
-    setCurrentMonth(startOfMonth(nextDate));
+    setSelectedDate(hourlyWindowEnd);
+    setCurrentMonth(startOfMonth(hourlyWindowEnd));
     setSelectedSlotIndexes([]);
     setAnchorHourIndex(null);
   }, [
     activeTab,
     canNext,
-    latestTimeSlotWindowStart,
-    maxBookableDate,
-    selectedDate,
-    weekStart,
+    hourlyWindowEnd,
+    nextMonthStart,
   ]);
 
   const handleTimeDayClick = useCallback(
     (day) => {
       if (isPlanPurchaseMode) return;
+      if (!isDateInHourlyWindow(day)) return;
       const meta = getDayMeta(day);
       if (!meta.hasAnyBookableSlot) return;
 
+      setError('');
       setSelectedDate(startOfDay(day));
       setCurrentMonth(startOfMonth(day));
       setSelectedSlotIndexes([]);
       setAnchorHourIndex(null);
       setUserAdjustedSelection(true);
     },
-    [getDayMeta, isPlanPurchaseMode]
+    [getDayMeta, isDateInHourlyWindow, isPlanPurchaseMode]
   );
 
   const handleHourClick = useCallback(
     (index) => {
       if (isPlanPurchaseMode) return;
+      if (!isDateInHourlyWindow(selectedDate)) return;
       const slot = hourlyAvailability[index];
       if (!slot || !slot.available || slot.isPast) return;
       setUserAdjustedSelection(true);
+      setError('');
 
       setSelectedSlotIndexes((previous) => {
         const alreadySelected = previous.includes(index);
@@ -1702,17 +1936,31 @@ export function useAvailability({
           .sort((a, b) => a - b);
       });
     },
-    [hourlyAvailability, isPlanPurchaseMode]
+    [hourlyAvailability, isDateInHourlyWindow, isPlanPurchaseMode, selectedDate]
   );
 
   const handleRangeDayClick = useCallback(
     (day) => {
       const meta = getDayMeta(day);
+      if (meta.status === 'partial') {
+        setError('Partial-day bookings are only available through Time Slot booking.');
+        return;
+      }
       if (['closed', 'locked', 'past', 'full'].includes(meta.status)) return;
 
       const clickedDate = startOfDay(day);
       const key = meta.dateKey;
+      if (!isPlanPurchaseMode && !isRangeDateSelectable(clickedDate) && !selectedRangeKeys.includes(key)) {
+        setError('Choose dates within one calendar month for this booking.');
+        return;
+      }
       setUserAdjustedSelection(true);
+      setError('');
+
+      if (!isPlanPurchaseMode && isSameMonth(clickedDate, nextMonthStart)) {
+        selectCompleteMonthOrShowError(nextMonthStart);
+        return;
+      }
 
       if (isPlanPurchaseMode) {
         if (planPurchaseType === 'monthly') return;
@@ -1746,7 +1994,17 @@ export function useAvailability({
       setSelectedDate(clickedDate);
       setCurrentMonth(startOfMonth(clickedDate));
     },
-    [buildPlanWeekKeys, getDayMeta, isPlanPurchaseMode, planMonthStart, planPurchaseType]
+    [
+      buildPlanWeekKeys,
+      getDayMeta,
+      isPlanPurchaseMode,
+      isRangeDateSelectable,
+      planMonthStart,
+      planPurchaseType,
+      nextMonthStart,
+      selectCompleteMonthOrShowError,
+      selectedRangeKeys,
+    ]
   );
 
   const handleRangeStartInput = useCallback(
@@ -1756,7 +2014,12 @@ export function useAvailability({
       setUserAdjustedSelection(true);
 
       const meta = getDayMeta(date);
+      if (meta.status === 'partial') {
+        setError('Partial-day bookings are only available through Time Slot booking.');
+        return;
+      }
       if (['closed', 'locked', 'past', 'full'].includes(meta.status)) return;
+      setError('');
 
       if (isPlanPurchaseMode) {
         if (planPurchaseType === 'monthly') return;
@@ -1774,6 +2037,16 @@ export function useAvailability({
         return;
       }
 
+      if (!isRangeDateSelectable(date) && !selectedRangeKeys.includes(meta.dateKey)) {
+        setError('Choose dates within one calendar month for this booking.');
+        return;
+      }
+
+      if (isSameMonth(date, nextMonthStart)) {
+        selectCompleteMonthOrShowError(nextMonthStart);
+        return;
+      }
+
       if (rangeEnd && rangeEnd.getTime() >= date.getTime()) {
         if (!isSelectableRangeBetween(date, rangeEnd)) return;
         setSelectedRangeKeys(buildDateKeysBetween(date, rangeEnd));
@@ -1788,10 +2061,14 @@ export function useAvailability({
       buildPlanWeekKeys,
       getDayMeta,
       isPlanPurchaseMode,
+      isRangeDateSelectable,
       isSelectableRangeBetween,
       planMonthStart,
       planPurchaseType,
       rangeEnd,
+      nextMonthStart,
+      selectCompleteMonthOrShowError,
+      selectedRangeKeys,
     ]
   );
 
@@ -1803,7 +2080,22 @@ export function useAvailability({
       setUserAdjustedSelection(true);
 
       const meta = getDayMeta(date);
+      if (meta.status === 'partial') {
+        setError('Partial-day bookings are only available through Time Slot booking.');
+        return;
+      }
       if (['closed', 'locked', 'past', 'full'].includes(meta.status)) return;
+      setError('');
+
+      if (!isRangeDateSelectable(date) && !selectedRangeKeys.includes(meta.dateKey)) {
+        setError('Choose dates within one calendar month for this booking.');
+        return;
+      }
+
+      if (isSameMonth(date, nextMonthStart)) {
+        selectCompleteMonthOrShowError(nextMonthStart);
+        return;
+      }
 
       if (rangeStart) {
         const start = rangeStart.getTime() <= date.getTime() ? rangeStart : date;
@@ -1821,7 +2113,16 @@ export function useAvailability({
       setSelectedDate(date);
       setCurrentMonth(startOfMonth(date));
     },
-    [getDayMeta, isPlanPurchaseMode, isSelectableRangeBetween, rangeStart]
+    [
+      getDayMeta,
+      isPlanPurchaseMode,
+      isRangeDateSelectable,
+      isSelectableRangeBetween,
+      nextMonthStart,
+      rangeStart,
+      selectCompleteMonthOrShowError,
+      selectedRangeKeys,
+    ]
   );
 
   useEffect(() => {
@@ -1908,6 +2209,7 @@ export function useAvailability({
     planInputMaxDate,
     currentMonth,
     selectedDate,
+    datePickerMonths,
     monthCells,
     weekDates,
     hourlyAvailability,
@@ -1923,6 +2225,9 @@ export function useAvailability({
     rangeStart,
     rangeEnd,
     selectedRangeDates,
+    rangeSelectionMonthKey,
+    dateRangeWindowStart,
+    dateRangeWindowEnd,
     maxBookableDate,
     canPrev,
     canNext,
@@ -1935,6 +2240,7 @@ export function useAvailability({
     handleRangeDayClick,
     handleRangeStartInput,
     handleRangeEndInput,
+    handleBookForMonth,
     setSelectedDate,
   };
 }

@@ -44,9 +44,18 @@ export default function DirectBookingCalendarSection({ space, resource }) {
       id: resource.id,
       resourceId: resource.id,
       mode: 'resource',
+      name: resource?.name || resource?.title || resource?.label || 'Selected resource',
       spaceType: space?.spaceType || resource?.meta?.spaceType || null,
     };
-  }, [resource?.id, resource?.meta?.spaceType, space?._id, space?.spaceType]);
+  }, [
+    resource?.id,
+    resource?.label,
+    resource?.meta?.spaceType,
+    resource?.name,
+    resource?.title,
+    space?._id,
+    space?.spaceType,
+  ]);
 
   const handleOperatingHoursForDate = useCallback(
     (date) => getOperatingHoursForDate(space, date),
@@ -55,14 +64,29 @@ export default function DirectBookingCalendarSection({ space, resource }) {
 
   const handleIsDayClosed = useCallback((date) => isDayClosed(space, date), [space]);
 
+  const scopedInitialSelection = useMemo(() => {
+    if (!availabilitySelection || !resource?.id) return null;
+    const selectionResourceId =
+      availabilitySelection?.bookingTarget?.resourceId || availabilitySelection?.bookingTarget?.id;
+
+    return String(selectionResourceId || '') === String(resource.id || '')
+      ? availabilitySelection
+      : null;
+  }, [availabilitySelection, resource?.id]);
+
+  const calendarKey = useMemo(() => {
+    return `${String(space?._id || '')}:${String(resource?.id || '')}`;
+  }, [resource?.id, space?._id]);
+
   if (!space?._id || !bookingTarget) return null;
 
   return (
     <AvailabilityCalendar
+      key={calendarKey}
       className="border-0 bg-transparent p-0 shadow-none"
       spaceId={space._id}
       bookingTarget={bookingTarget}
-      initialSelection={availabilitySelection}
+      initialSelection={scopedInitialSelection}
       getOperatingHoursForDate={handleOperatingHoursForDate}
       isDayClosed={handleIsDayClosed}
       onSelectionChange={setAvailabilitySelection}

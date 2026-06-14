@@ -18,6 +18,8 @@ function CalendarCellComponent({
   rangeEnd,
   onClick,
   meta,
+  title = '',
+  disablePartial = false,
   readOnly = false,
 }) {
   const key = toDateKey(day);
@@ -32,7 +34,14 @@ function CalendarCellComponent({
   const isClosedCell = meta.status === 'closed';
   const isLockedCell = meta.status === 'locked';
   const isFullCell = meta.status === 'full';
-  const isDisabled = readOnly || isPastCell || isClosedCell || isLockedCell || isFullCell;
+  const isPartialCell = meta.status === 'partial';
+  const isPartialBlocked = disablePartial && isPartialCell;
+  const isDisabled =
+    readOnly ||
+    isPastCell ||
+    isClosedCell ||
+    isLockedCell ||
+    isFullCell;
 
   const badge =
     readOnly && selected
@@ -54,9 +63,10 @@ function CalendarCellComponent({
       type="button"
       disabled={isDisabled}
       onClick={onClick}
+      title={title}
       className={cx(
         'min-h-[72px] rounded-xl border p-2.5 text-left transition sm:min-h-[80px] sm:p-3',
-        isDisabled && !(readOnly && selected)
+        (isDisabled || isPartialBlocked) && !(readOnly && selected)
           ? 'cursor-not-allowed border-zinc-200 bg-zinc-100 opacity-45'
           : readOnly && selected
             ? 'cursor-default border-slate-900 bg-slate-900 text-white shadow-sm ring-2 ring-slate-200'
@@ -104,6 +114,8 @@ export default React.memo(CalendarCellComponent, (prev, next) => {
     prev.rangeStart?.getTime?.() === next.rangeStart?.getTime?.() &&
     prev.rangeEnd?.getTime?.() === next.rangeEnd?.getTime?.() &&
     prev.selectedDateKeys === next.selectedDateKeys &&
+    prev.title === next.title &&
+    prev.disablePartial === next.disablePartial &&
     prev.meta.status === next.meta.status &&
     prev.meta.remaining === next.meta.remaining &&
     prev.meta.totalSlots === next.meta.totalSlots &&

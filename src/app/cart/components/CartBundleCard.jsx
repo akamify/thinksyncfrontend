@@ -1,7 +1,17 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import Image from 'next/image';
-import { CalendarDays, Layers3, Loader2, ShoppingBag, Trash2, Users } from 'lucide-react';
+import {
+  CalendarDays,
+  Eye,
+  Layers3,
+  Loader2,
+  ShoppingBag,
+  Trash2,
+  Users,
+  X,
+} from 'lucide-react';
 
 function formatMoney(value) {
   return Number(Math.round(Number(value || 0))).toLocaleString('en-IN');
@@ -21,176 +31,363 @@ function formatCategoryLabel(value) {
 
 function ImageFallback() {
   return (
-    <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-100 via-white to-slate-200">
-      <div className="flex flex-col items-center gap-2 text-slate-400">
-        <Layers3 className="h-6 w-6" />
-        <span className="text-[11px] font-semibold uppercase tracking-[0.2em]">Resource</span>
+    <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-100 via-white to-orange-50">
+      <div className="flex flex-col items-center gap-1.5 text-slate-400">
+        <Layers3 className="h-5 w-5" />
+        <span className="text-[9px] font-semibold uppercase tracking-[0.18em]">Resource</span>
       </div>
+    </div>
+  );
+}
+
+function DetailRow({ label, value, strong = false }) {
+  return (
+    <div className="flex items-start justify-between gap-4 text-sm">
+      <span className="text-slate-500">{label}</span>
+      <span
+        className={
+          strong
+            ? 'text-right font-semibold text-slate-950'
+            : 'text-right font-medium text-slate-800'
+        }
+      >
+        {value}
+      </span>
     </div>
   );
 }
 
 export default function CartBundleCard({
   bundle,
-  active,
   removing,
-  reserving,
   onRemove,
-  onReserve,
   resourcePreview,
-  children,
 }) {
+  const [detailsOpen, setDetailsOpen] = useState(false);
+
+  useEffect(() => {
+    if (!detailsOpen) return undefined;
+
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') setDetailsOpen(false);
+    };
+
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [detailsOpen]);
+
   const addons = Array.isArray(resourcePreview?.addons) ? resourcePreview.addons : [];
   const subtotal = Number(bundle?.pricingSummary?.basePrice || 0);
   const total = Number(bundle?.pricingSummary?.totalAmount || 0);
   const gstAmount = Number(bundle?.pricingSummary?.gstAmount || 0);
+  const discount = Number(bundle?.pricingSummary?.discount || 0);
   const resourceCount = Math.max(1, Number(resourcePreview?.resourceCount || 1));
   const imageUrl = resourcePreview?.image || '';
   const displayCapacity = Number(resourcePreview?.capacity || 0) > 0 ? resourcePreview.capacity : null;
+  const bookingSummary = resourcePreview?.bookingSummary || {};
+  const resourceLine = resourcePreview?.resourceLine || null;
+  const bookingTypeLabel = formatPlanLabel(bundle?.selection?.bookingType);
+  const categoryLabel = formatCategoryLabel(resourcePreview?.category);
+  const specialRequests =
+    bundle?.specialRequests ||
+    bundle?.selection?.specialRequests ||
+    bundle?.notes ||
+    bundle?.selection?.notes ||
+    '';
 
   return (
-    <article className="overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-[0_16px_46px_rgba(15,23,42,0.05)] transition hover:border-slate-300 hover:shadow-[0_18px_50px_rgba(15,23,42,0.08)]">
-      <div className="grid gap-0 xl:grid-cols-[220px_minmax(0,1fr)]">
-        <div className="relative aspect-[4/3] overflow-hidden bg-slate-100 xl:aspect-auto xl:min-h-full">
-          {imageUrl ? (
-            <Image
-              src={imageUrl}
-              alt={resourcePreview?.name || 'Cart resource'}
-              fill
-              sizes="(max-width: 1279px) 100vw, 220px"
-              className="object-cover object-center"
-            />
-          ) : (
-            <ImageFallback />
-          )}
-
-          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/80 via-slate-950/30 to-transparent px-4 pb-4 pt-14">
-            <div className="flex flex-wrap gap-2">
-              <span className="rounded-full border border-white/20 bg-white/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-white backdrop-blur">
-                {formatCategoryLabel(resourcePreview?.category)}
-              </span>
-              <span className="rounded-full border border-white/20 bg-white/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-white backdrop-blur">
-                {formatPlanLabel(bundle?.selection?.bookingType)}
-              </span>
-            </div>
+    <>
+      <article className="w-full overflow-hidden rounded-[24px] border border-slate-200 bg-white shadow-[0_12px_34px_rgba(15,23,42,0.055)] transition hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-[0_18px_46px_rgba(15,23,42,0.09)]">
+        <div className="relative grid min-h-[176px] grid-cols-1 sm:h-[176px] sm:grid-cols-[176px_minmax(0,1fr)]">
+          <div className="relative h-36 overflow-hidden bg-slate-100 sm:h-full">
+            {imageUrl ? (
+              <Image
+                src={imageUrl}
+                alt={resourcePreview?.name || 'Cart resource'}
+                fill
+                sizes="168px"
+                className="object-cover object-center"
+                loading="lazy"
+              />
+            ) : (
+              <ImageFallback />
+            )}
           </div>
-        </div>
 
-        <div className="p-4 sm:p-5">
-          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_248px] xl:items-start">
-            <div className="min-w-0 space-y-4">
+          <div className="min-w-0 px-4 py-3.5 pr-12">
+            <div className="flex min-w-0 items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-orange-600">
+                <p className="truncate text-[10px] font-semibold uppercase tracking-[0.18em] text-orange-600">
                   {bundle?.space?.name || 'Workspace'}
                 </p>
-                <h2 className="mt-1.5 text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">
+                <h2 className="mt-1 truncate text-lg font-semibold tracking-tight text-slate-950">
                   {resourcePreview?.name || 'Resource'}
                 </h2>
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700">
-                    {formatCategoryLabel(resourcePreview?.category)}
-                  </span>
-                  <span className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700">
-                    {resourceCount} resource{resourceCount === 1 ? '' : 's'}
-                  </span>
-                  {displayCapacity ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700">
-                      <Users className="h-3.5 w-3.5 text-slate-400" />
-                      {displayCapacity} seats
-                    </span>
-                    ) : null}
-                </div>
               </div>
 
-              <div className="rounded-[22px] border border-slate-200 bg-slate-50/70 p-4">
-                <div className="flex items-center justify-between gap-3">
-                  <p className="text-sm font-semibold text-slate-900">Selected shop add-ons</p>
-                  <div className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-200">
-                    <ShoppingBag className="h-3.5 w-3.5 text-orange-600" />
-                    {addons.length} item{addons.length === 1 ? '' : 's'}
-                  </div>
-                </div>
-
-                {addons.length > 0 ? (
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {addons.map((addon) => (
-                      <span
-                        key={`${bundle.id || bundle._id}-${addon.id}`}
-                        className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700"
-                      >
-                        {addon.name}
-                        {Number(addon.quantity || 1) > 1 ? ` x${Number(addon.quantity || 1)}` : ''}
-                      </span>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="mt-3 rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-3 text-sm text-slate-500">
-                    No add-ons saved in this bundle.
-                  </div>
-                )}
+              <div className="shrink-0 text-right">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">
+                  Total
+                </p>
+                <p className="mt-1 text-lg font-bold tracking-tight text-slate-950">
+                  Rs. {formatMoney(total)}
+                </p>
               </div>
-
-              {active ? children : null}
             </div>
 
-            <div className="space-y-3">
-              <div className="rounded-[22px] border border-slate-200 bg-gradient-to-br from-slate-50 via-white to-orange-50 p-4 shadow-sm">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
-                  Pricing summary
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700">
+                {categoryLabel}
+              </span>
+              {displayCapacity ? (
+                <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700">
+                  <Users className="h-3 w-3 text-slate-400" />
+                  {displayCapacity} seats
+                </span>
+              ) : null}
+              <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700">
+                {bookingTypeLabel}
+              </span>
+            </div>
+
+            <div className="mt-3 min-w-0 rounded-[18px] border border-slate-100 bg-slate-50/70 px-3 py-2">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
+                <CalendarDays className="h-3.5 w-3.5 shrink-0 text-orange-600" />
+                <span className="truncate">
+                  {bookingSummary?.summaryLabel || 'Booking window selected'}
+                </span>
+              </div>
+              <p className="mt-1 truncate text-xs text-slate-500">
+                {bookingSummary?.displayStart || 'Start pending'}
+                {bookingSummary?.displayEnd ? ` - ${bookingSummary.displayEnd}` : ''}
+              </p>
+            </div>
+
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-slate-500">
+                <span>Subtotal Rs. {formatMoney(subtotal)}</span>
+                <span className="h-1 w-1 rounded-full bg-slate-300" />
+                <span className="inline-flex items-center gap-1">
+                  <ShoppingBag className="h-3.5 w-3.5 text-orange-600" />
+                  {addons.length} add-on{addons.length === 1 ? '' : 's'}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={onRemove}
+                disabled={removing}
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-rose-100 bg-rose-50 px-3 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {removing ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Trash2 className="h-3.5 w-3.5" />
+                )}
+                Delete
+              </button>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setDetailsOpen(true)}
+            className="absolute right-3 top-3 inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:border-orange-200 hover:bg-orange-50 hover:text-orange-700"
+            aria-label="View cart item details"
+          >
+            <Eye className="h-4 w-4" />
+          </button>
+        </div>
+      </article>
+
+      {detailsOpen ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 px-4 py-6 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Cart item details"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setDetailsOpen(false);
+          }}
+        >
+          <div className="max-h-[88vh] w-full max-w-4xl overflow-hidden rounded-[30px] border border-white/60 bg-white shadow-[0_30px_90px_rgba(15,23,42,0.28)]">
+            <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4 sm:px-6">
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-orange-600">
+                  Saved cart details
                 </p>
-                <div className="mt-3 space-y-2.5 text-sm text-slate-600">
-                  <div className="flex items-center justify-between gap-3">
-                    <span>Subtotal</span>
-                    <span className="font-semibold text-slate-900">Rs. {formatMoney(subtotal)}</span>
+                <h2 className="mt-1 truncate text-2xl font-semibold tracking-tight text-slate-950">
+                  {resourcePreview?.name || 'Resource'}
+                </h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  {bundle?.space?.name || 'Workspace'} - {categoryLabel}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setDetailsOpen(false)}
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50"
+                aria-label="Close cart item details"
+              >
+                <X className="h-4.5 w-4.5" />
+              </button>
+            </div>
+
+            <div className="max-h-[calc(88vh-86px)] overflow-y-auto p-5 sm:p-6">
+              <div className="grid gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
+                <div className="space-y-4">
+                  <div className="relative aspect-[4/3] overflow-hidden rounded-[24px] bg-slate-100">
+                    {imageUrl ? (
+                      <Image
+                        src={imageUrl}
+                        alt={resourcePreview?.name || 'Cart resource'}
+                        fill
+                        sizes="280px"
+                        className="object-cover object-center"
+                      />
+                    ) : (
+                      <ImageFallback />
+                    )}
                   </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <span>GST</span>
-                    <span className="font-semibold text-slate-900">Rs. {formatMoney(gstAmount)}</span>
-                  </div>
-                  <div className="border-t border-slate-200 pt-3">
-                    <div className="flex items-end justify-between gap-3">
-                      <span className="font-semibold text-slate-900">Bundle total</span>
-                      <span className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
-                        Rs. {formatMoney(total)}
+
+                  <div className="rounded-[22px] border border-slate-200 bg-slate-50 p-4">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+                      Quick summary
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <span className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700">
+                        {categoryLabel}
                       </span>
+                      <span className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700">
+                        {bookingTypeLabel}
+                      </span>
+                      {displayCapacity ? (
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700">
+                          <Users className="h-3.5 w-3.5 text-slate-400" />
+                          {displayCapacity} seats
+                        </span>
+                      ) : null}
                     </div>
                   </div>
                 </div>
+
+                <div className="space-y-4">
+                  <section className="rounded-[24px] border border-slate-200 bg-white p-4">
+                    <h3 className="text-base font-semibold text-slate-950">Booking window</h3>
+                    <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                      <div className="rounded-2xl bg-slate-50 p-3">
+                        <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">
+                          Start
+                        </p>
+                        <p className="mt-1 text-sm font-semibold text-slate-900">
+                          {bookingSummary?.displayStart || 'Pending'}
+                        </p>
+                      </div>
+                      <div className="rounded-2xl bg-slate-50 p-3">
+                        <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">
+                          End
+                        </p>
+                        <p className="mt-1 text-sm font-semibold text-slate-900">
+                          {bookingSummary?.displayEnd || 'Pending'}
+                        </p>
+                      </div>
+                    </div>
+                    <p className="mt-3 text-sm text-slate-500">
+                      {bookingSummary?.summaryLabel || 'Booking window selected'}
+                    </p>
+                  </section>
+
+                  <section className="rounded-[24px] border border-slate-200 bg-white p-4">
+                    <h3 className="text-base font-semibold text-slate-950">Resource details</h3>
+                    <div className="mt-4 space-y-3">
+                      <DetailRow label="Resource" value={resourcePreview?.name || 'Resource'} />
+                      <DetailRow label="Type" value={categoryLabel} />
+                      <DetailRow label="Booking type" value={bookingTypeLabel} />
+                      <DetailRow label="Resources" value={resourceCount} />
+                      {displayCapacity ? <DetailRow label="Seats" value={displayCapacity} /> : null}
+                    </div>
+                  </section>
+
+                  <section className="rounded-[24px] border border-slate-200 bg-white p-4">
+                    <h3 className="text-base font-semibold text-slate-950">Pricing breakdown</h3>
+                    <div className="mt-4 space-y-3">
+                      {resourceLine ? (
+                        <div className="rounded-2xl bg-slate-50 p-3 text-sm">
+                          <div className="flex items-start justify-between gap-3">
+                            <div>
+                              <p className="font-semibold text-slate-900">{resourceLine.name}</p>
+                              <p className="mt-1 text-xs text-slate-500">
+                                {resourceLine.detail || `${resourceLine.quantity} x ${bookingTypeLabel}`}
+                              </p>
+                            </div>
+                            <p className="font-semibold text-slate-950">
+                              Rs. {formatMoney(resourceLine.lineTotal)}
+                            </p>
+                          </div>
+                        </div>
+                      ) : null}
+                      <DetailRow label="Subtotal" value={`Rs. ${formatMoney(subtotal)}`} />
+                      <DetailRow label="GST / tax" value={`Rs. ${formatMoney(gstAmount)}`} />
+                      {discount > 0 ? (
+                        <DetailRow label="Discount" value={`-Rs. ${formatMoney(discount)}`} />
+                      ) : null}
+                      <div className="border-t border-slate-200 pt-3">
+                        <DetailRow label="Total amount" value={`Rs. ${formatMoney(total)}`} strong />
+                      </div>
+                    </div>
+                  </section>
+                </div>
               </div>
 
-              <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-1">
-                <button
-                  type="button"
-                  onClick={onReserve}
-                  disabled={removing || reserving}
-                  className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-slate-900 px-4 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {reserving ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <CalendarDays className="h-4 w-4" />
-                  )}
-                  Reserve Now
-                </button>
+              <section className="mt-5 rounded-[24px] border border-slate-200 bg-white p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h3 className="text-base font-semibold text-slate-950">Selected shop add-ons</h3>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-600 ring-1 ring-slate-200">
+                    <ShoppingBag className="h-3.5 w-3.5 text-orange-600" />
+                    {addons.length} item{addons.length === 1 ? '' : 's'}
+                  </span>
+                </div>
 
-                <button
-                  type="button"
-                  onClick={onRemove}
-                  disabled={removing || reserving}
-                  className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {removing ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Trash2 className="h-4 w-4" />
-                  )}
-                  Remove
-                </button>
-              </div>
+                {addons.length > 0 ? (
+                  <div className="mt-4 divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-100">
+                    {addons.map((addon) => (
+                      <div
+                        key={`${bundle.id || bundle._id}-${addon.id}`}
+                        className="grid gap-2 bg-white px-3 py-3 text-sm sm:grid-cols-[minmax(0,1fr)_110px_110px] sm:items-center"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-slate-900">{addon.name}</p>
+                          <p className="text-xs text-slate-500">
+                            Qty {Number(addon.quantity || 1)} x Rs. {formatMoney(addon.unitPrice || 0)}
+                          </p>
+                        </div>
+                        <div className="text-slate-500 sm:text-right">
+                          Rs. {formatMoney(addon.unitPrice || 0)} each
+                        </div>
+                        <div className="font-semibold text-slate-950 sm:text-right">
+                          Rs. {formatMoney(addon.lineTotal || 0)}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="mt-4 rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-500">
+                    No add-ons saved in this bundle.
+                  </div>
+                )}
+              </section>
+
+              {specialRequests ? (
+                <section className="mt-5 rounded-[24px] border border-slate-200 bg-white p-4">
+                  <h3 className="text-base font-semibold text-slate-950">Notes</h3>
+                  <p className="mt-2 text-sm leading-6 text-slate-600">{specialRequests}</p>
+                </section>
+              ) : null}
             </div>
           </div>
         </div>
-      </div>
-    </article>
+      ) : null}
+    </>
   );
 }

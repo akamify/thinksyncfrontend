@@ -170,16 +170,13 @@ export const useWorkingDraftStore = create((set, get) => ({
   selectResource: ({ space, resource }) =>
     set((state) => {
       const nextResource = normalizeResource(resource, space);
-      const shouldReuseSourceBundle =
-        String(state.spaceId || '') === String(space?._id || nextResource?.meta?.spaceId || '') &&
-        String(state.resource?.id || '') === String(nextResource?.id || '');
 
       return {
         spaceId: String(space?._id || nextResource?.meta?.spaceId || ''),
         spaceSlug: space?.slug || nextResource?.meta?.spaceSlug || '',
         spaceName: space?.name || '',
         spaceType: space?.spaceType || nextResource?.meta?.spaceType || '',
-        sourceBundleId: shouldReuseSourceBundle ? state.sourceBundleId || '' : '',
+        sourceBundleId: '',
         checkoutDraftId: '',
         checkoutBookingId: '',
         resource: nextResource,

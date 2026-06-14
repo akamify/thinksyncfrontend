@@ -149,32 +149,47 @@ export function buildCartBundleDraftPayload({
   resource,
   additionalResources = [],
   addons = [],
+  selection = null,
   specialRequests = "",
 } = {}) {
   if (!selectedSpace?._id || !resource?.id) return null;
 
-  const selectedPlan = normalizePlan(resource?.selectedPlan || getPrimaryPlanForPricing(resource?.pricing));
-  const bundleResources = [resource, ...(Array.isArray(additionalResources) ? additionalResources : [])]
-    .filter((item) => item?.id)
-    .filter(
-      (item, index, array) =>
-        array.findIndex((entry) => String(entry?.id || "") === String(item?.id || "")) === index,
-    );
+  const firstChargeLinePlan = Array.isArray(selection?.chargeLines)
+    ? selection.chargeLines.find((line) => line?.planType)?.planType
+    : "";
+  const selectedPlan = normalizePlan(
+    selection?.bookingType === "mixed"
+      ? firstChargeLinePlan || resource?.selectedPlan || getPrimaryPlanForPricing(resource?.pricing)
+      : selection?.bookingType || resource?.selectedPlan || getPrimaryPlanForPricing(resource?.pricing),
+  );
   const primaryPricing = normalizePricing(resource?.pricing, 0);
   const resourcePrice = Number(primaryPricing?.[selectedPlan] || 0);
-  const resourceLineItems = bundleResources.map((item) => {
-    const itemPricing = normalizePricing(item?.pricing, 0);
-    return {
-      id: `${item.id}-${selectedPlan}`,
-      refId: item.id,
-      source: "resource",
-      name: item.name || "Resource",
-      type: item.type || selectedPlan,
-      qty: 1,
-      unit: Number(itemPricing?.[selectedPlan] || 0),
-      detail: `${selectedPlan.charAt(0).toUpperCase()}${selectedPlan.slice(1)} rate`,
-    };
-  });
+  const chargeLines =
+    Array.isArray(selection?.chargeLines) && selection.chargeLines.length > 0
+      ? selection.chargeLines.map((line) => ({
+          planType: normalizePlan(line?.planType || selectedPlan),
+          units: Math.max(1, Number(line?.units || 1)),
+          label: line?.label || getPlanQuantityLabel(normalizePlan(line?.planType || selectedPlan), Number(line?.units || 1)),
+          dateKeys: Array.isArray(line?.dateKeys) ? line.dateKeys.filter(Boolean) : [],
+        }))
+      : [
+          {
+            planType: selectedPlan,
+            units: 1,
+            label: getPlanQuantityLabel(selectedPlan, 1),
+            dateKeys: [],
+          },
+        ];
+  const resourceLineItems = chargeLines.map((line, index) => ({
+    id: `${resource.id}-${line.planType}-${index}`,
+    refId: resource.id,
+    source: "resource",
+    name: resource.name || "Resource",
+    type: line.planType,
+    qty: Math.max(1, Number(line.units || 1)),
+    unit: Number(primaryPricing?.[normalizePlan(line.planType)] || 0),
+    detail: line.label || `${selectedPlan.charAt(0).toUpperCase()}${selectedPlan.slice(1)} rate`,
+  }));
   const addonLineItems = addons
     .filter((addon) => String(addon?.type || "").toLowerCase() === "shop")
     .map((addon) => ({
@@ -203,18 +218,36 @@ export function buildCartBundleDraftPayload({
       bookingType: selectedPlan,
       durationCount: 1,
       timezone: "Asia/Kolkata",
-      startDateTime: null,
-      endDateTime: null,
-      selectedDateKeys: [],
-      selectedSlots: [],
-      bookingSegments: [],
-      chargeLines: [
-        {
-          planType: selectedPlan,
-          units: 1,
-          label: getPlanQuantityLabel(selectedPlan, 1),
-        },
-      ],
+      startDateTime: selection?.startDateTime || null,
+      endDateTime: selection?.endDateTime || null,
+      selectedDateKeys: Array.isArray(selection?.selectedDateKeys) ? selection.selectedDateKeys : [],
+      selectedSlots: Array.isArray(selection?.selectedSlots)
+        ? selection.selectedSlots.map((slot) => ({
+            id: slot?.id || `${slot?.start || ""}-${slot?.end || ""}`,
+            label: slot?.label || "",
+            start: slot?.start ? new Date(slot.start).toISOString() : null,
+            end: slot?.end ? new Date(slot.end).toISOString() : null,
+          }))
+        : [],
+      bookingSegments: Array.isArray(selection?.bookingSegments)
+        ? selection.bookingSegments.map((segment) => ({
+            ...segment,
+            startDateTime: segment?.startDateTime
+              ? new Date(segment.startDateTime).toISOString()
+              : segment?.start
+                ? new Date(segment.start).toISOString()
+                : null,
+            endDateTime: segment?.endDateTime
+              ? new Date(segment.endDateTime).toISOString()
+              : segment?.end
+                ? new Date(segment.end).toISOString()
+                : null,
+          }))
+        : [],
+      chargeLines,
+      selectedTimeRangeLabel: selection?.selectedTimeRangeLabel || "",
+      selectedDateRangeLabel: selection?.selectedDateRangeLabel || "",
+      summaryLabel: selection?.summaryLabel || "",
       planId: null,
       purchaseIntent: "BOOKING",
       primaryItem: {
@@ -228,16 +261,15 @@ export function buildCartBundleDraftPayload({
         pricing: primaryPricing,
       },
     },
-    resources: bundleResources.map((item) => {
-      const itemPricing = normalizePricing(item?.pricing, 0);
-      return {
-        resourceId: item.id,
-        name: item.name || "Resource",
-        type: item.type || "",
+    resources: [
+      {
+        resourceId: resource.id,
+        name: resource.name || "Resource",
+        type: resource.type || "",
         quantity: 1,
-        unitPriceSnapshot: Number(itemPricing?.[selectedPlan] || 0),
-      };
-    }),
+        unitPriceSnapshot: resourcePrice,
+      },
+    ],
     addons: addons
       .filter((addon) => String(addon?.type || "").toLowerCase() === "shop")
       .map((addon) => ({

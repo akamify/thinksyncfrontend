@@ -52,8 +52,6 @@ function ResourceDetailsModal({
   open,
   onClose,
   onBookNow,
-  onAddToBundle,
-  isAddedToBundle,
   formatCurrency,
   getPricing,
 }) {
@@ -239,22 +237,13 @@ function ResourceDetailsModal({
                     </div>
                   ) : null}
 
-                  <div className="flex flex-col gap-2 border-t border-slate-200 pt-2 sm:flex-row">
+                  <div className="border-t border-slate-200 pt-2">
                     <button
                       type="button"
                       onClick={() => onBookNow?.(resource)}
-                      className="inline-flex h-11 flex-1 items-center justify-center whitespace-nowrap rounded-full bg-slate-900 px-4 text-sm font-semibold text-white transition hover:bg-slate-800"
+                      className="inline-flex h-11 w-full items-center justify-center whitespace-nowrap rounded-full bg-slate-900 px-4 text-sm font-semibold text-white transition hover:bg-slate-800"
                     >
                       Book Now
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => onAddToBundle?.(resource)}
-                      disabled={isAddedToBundle}
-                      className="inline-flex h-11 flex-1 items-center justify-center whitespace-nowrap rounded-full border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
-                    >
-                      {isAddedToBundle ? 'Added to Bundle' : 'Add to Cart'}
                     </button>
                   </div>
                 </div>
@@ -276,9 +265,7 @@ const formatCurrency = (value) => `Rs. ${Number(value || 0).toLocaleString('en-I
 
 export default function Resources({ space: propSpace = null }) {
   const workingDraftResource = useWorkingDraftStore((s) => s.resource);
-  const workingDraftAdditionalResources = useWorkingDraftStore((s) => s.additionalResources);
   const selectResource = useWorkingDraftStore((s) => s.selectResource);
-  const addResourceToBundle = useWorkingDraftStore((s) => s.addResourceToBundle);
   const space = propSpace || null;
 
   const cardRefs = useRef(new Map());
@@ -332,10 +319,6 @@ export default function Resources({ space: propSpace = null }) {
   }, [activeTypeFilter, resources]);
 
   const activeSelectionId = workingDraftResource?.id || null;
-  const additionalResourceIds = useMemo(
-    () => new Set((Array.isArray(workingDraftAdditionalResources) ? workingDraftAdditionalResources : []).map((item) => String(item?.id || ''))),
-    [workingDraftAdditionalResources]
-  );
 
   useEffect(() => {
     setLoadedImages({});
@@ -464,13 +447,6 @@ export default function Resources({ space: propSpace = null }) {
     [selectResource, space]
   );
 
-  const handleAddResourceToBundle = useCallback(
-    (resource) => {
-      addResourceToBundle({ space, resource });
-    },
-    [addResourceToBundle, space]
-  );
-
   const decoratedResources = useMemo(() => {
     return filteredResources.map((resource) => {
       const { amount, planKey } = getPrimaryPricingMeta(resource);
@@ -560,7 +536,6 @@ export default function Resources({ space: propSpace = null }) {
                 const imageUrl = resource?.images?.[0]?.url || '';
                 const isFocused = activeResourceId === resource._id;
                 const isSelected = activeSelectionId === resource._id;
-                const isAddedToBundle = additionalResourceIds.has(String(resource._id || resource.id || ''));
                 const isLoaded = !!loadedImages[resource._id];
                 const isErrored = !!erroredImages[resource._id];
                 const hasImage = Boolean(imageUrl);
@@ -674,30 +649,16 @@ export default function Resources({ space: propSpace = null }) {
                     </div>
 
                     <div className="mt-auto border-t border-slate-100 px-4 py-3">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center">
                         <button
                           type="button"
                           onClick={(event) => {
                             event.stopPropagation();
                             handleSelectResource(resource);
                           }}
-                          className="inline-flex h-10 min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-full bg-slate-900 px-3 text-sm font-semibold text-white transition hover:bg-slate-800"
+                          className="inline-flex h-10 w-full min-w-0 items-center justify-center whitespace-nowrap rounded-full bg-slate-900 px-3 text-sm font-semibold text-white transition hover:bg-slate-800"
                         >
                           <span className="truncate">Book Now</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            handleAddResourceToBundle(resource);
-                          }}
-                          disabled={isSelected || isAddedToBundle}
-                          className="inline-flex h-10 min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-full border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
-                        >
-                          <span className="truncate">
-                            {isSelected || isAddedToBundle ? 'Added' : 'Add to Cart'}
-                          </span>
                         </button>
                       </div>
                     </div>
@@ -721,13 +682,6 @@ export default function Resources({ space: propSpace = null }) {
           handleSelectResource(resource);
           setDetailResource(null);
         }}
-        onAddToBundle={(resource) => {
-          handleAddResourceToBundle(resource);
-        }}
-        isAddedToBundle={
-          activeSelectionId === String(detailResource?._id || detailResource?.id || '') ||
-          additionalResourceIds.has(String(detailResource?._id || detailResource?.id || ''))
-        }
         formatCurrency={formatCurrency}
         getPricing={getPricing}
       />

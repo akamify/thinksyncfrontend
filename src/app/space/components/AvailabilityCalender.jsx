@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays, Clock3, ChevronLeft, ChevronRight } from 'lucide-react';
 
 import SlotCell from './calender/SlotCell';
@@ -42,6 +42,25 @@ const isContinuousDates = (dates = []) => {
   return true;
 };
 
+const RANGE_PICKER_BLOCKED_STATUSES = new Set(['closed', 'locked', 'past', 'full', 'partial']);
+
+function getRangePickerTitle(meta, disabledByDateBoundary = false) {
+  if (disabledByDateBoundary) return 'Outside the allowed booking window';
+  if (meta?.status === 'partial') {
+    return 'This is a partially available day. Please use Time Slot booking for this date.';
+  }
+  if (meta?.status === 'locked') return 'Outside the allowed booking window';
+  if (meta?.status === 'closed') return 'Closed for this day';
+  if (meta?.status === 'past') return 'Past date';
+  if (meta?.status === 'full') return 'Fully booked';
+  return '';
+}
+
+function getMonthKey(date) {
+  if (!date) return '';
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+}
+
 export default function AvailabilityCalendar({
   spaceId,
   bookingTarget = null,
@@ -53,21 +72,18 @@ export default function AvailabilityCalendar({
   onSelectionChange,
   className = '',
 }) {
-  const fromInputRef = useRef(null);
-  const toInputRef = useRef(null);
-
   const {
     loading,
     error,
     activeTab,
     setActiveTab,
     isPlanPurchaseMode,
-    planPurchaseType,
     planSelectionLocked,
     planInputMinDate,
     planInputMaxDate,
     currentMonth,
     selectedDate,
+    datePickerMonths,
     monthCells,
     weekDates,
     hourlyAvailability,
@@ -80,6 +96,9 @@ export default function AvailabilityCalendar({
     canNext,
     rangeStart,
     rangeEnd,
+    rangeSelectionMonthKey,
+    dateRangeWindowStart,
+    dateRangeWindowEnd,
     handleToday,
     handlePrev,
     handleNext,
@@ -88,6 +107,7 @@ export default function AvailabilityCalendar({
     handleRangeDayClick,
     handleRangeStartInput,
     handleRangeEndInput,
+    handleBookForMonth,
   } = useAvailability({
     spaceId,
     bookingTarget,
@@ -101,7 +121,9 @@ export default function AvailabilityCalendar({
 
   const rangeLabel = useMemo(() => {
     if (!weekDates?.length) return '';
-    return `${formatLongDate(weekDates[0])} - ${formatLongDate(weekDates[6])}`;
+    return `${formatLongDate(weekDates[0])} - ${formatLongDate(
+      weekDates[weekDates.length - 1]
+    )}`;
   }, [weekDates]);
 
   const monthLabel = useMemo(() => formatMonthYear(currentMonth), [currentMonth]);
@@ -109,10 +131,36 @@ export default function AvailabilityCalendar({
     () => (isPlanPurchaseMode ? ['Date Range'] : VIEW_TYPES),
     [isPlanPurchaseMode]
   );
-  const datePickerMin = planInputMinDate || new Date();
-  const datePickerMax = planInputMaxDate || maxBookableDate;
-  const isSingleDatePlan = isPlanPurchaseMode && ['daily', 'hourly'].includes(planPurchaseType);
+  const datePickerMin = isPlanPurchaseMode
+    ? planInputMinDate || new Date()
+    : dateRangeWindowStart || new Date();
+  const datePickerMax = isPlanPurchaseMode
+    ? planInputMaxDate || maxBookableDate
+    : dateRangeWindowEnd || maxBookableDate;
   const toPickerLocked = isPlanPurchaseMode || planSelectionLocked;
+  const [openRangePicker, setOpenRangePicker] = useState(null);
+  const rangePickerRef = useRef(null);
+
+  useEffect(() => {
+    if (!openRangePicker) return undefined;
+
+    const handlePointerDown = (event) => {
+      if (rangePickerRef.current?.contains(event.target)) return;
+      setOpenRangePicker(null);
+    };
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') setOpenRangePicker(null);
+    };
+
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [openRangePicker]);
 
   const selectedDateKey = useMemo(() => toDateKey(selectedDate), [selectedDate]);
 
@@ -129,6 +177,36 @@ export default function AvailabilityCalendar({
     return new Set((selectedRangeDates || []).map((date) => toDateKey(date)));
   }, [selectedRangeDates]);
 
+  const pickerMonthBadges = useMemo(() => {
+    const map = new Map();
+    datePickerMonths.forEach((month, index) => {
+      map.set(getMonthKey(month.month), index === 0 ? 'Current Month' : 'Next Month');
+    });
+    return map;
+  }, [datePickerMonths]);
+
+  const activeMonthBadge =
+    pickerMonthBadges.get(getMonthKey(currentMonth)) ||
+    (rangeSelectionMonthKey ? 'Selected Month' : '');
+
+  const pickerRangeStartTime = rangeStart?.getTime?.() || null;
+  const pickerRangeEndTime = rangeEnd?.getTime?.() || null;
+  const pickerMinTime = datePickerMin?.getTime?.() || 0;
+  const pickerMaxTime = datePickerMax?.getTime?.() || Number.MAX_SAFE_INTEGER;
+  const toPickerMinTime = (rangeStart || datePickerMin)?.getTime?.() || pickerMinTime;
+
+  const selectRangePickerDate = (field, day) => {
+    const value = toInputDateValue(day);
+    if (field === 'from') handleRangeStartInput(value);
+    else handleRangeEndInput(value);
+    setOpenRangePicker(null);
+  };
+
+  const getPickerButtonLabel = (field) => {
+    if (field === 'from') return rangeStart ? formatLongDate(rangeStart) : 'Select start date';
+    return rangeEnd ? formatLongDate(rangeEnd) : 'Select end date';
+  };
+
   const isContinuousRange = useMemo(
     () => isContinuousDates(selectedRangeDates),
     [selectedRangeDates]
@@ -138,22 +216,6 @@ export default function AvailabilityCalendar({
     () => Boolean(isDayClosed?.(selectedDate)),
     [isDayClosed, selectedDate]
   );
-
-  const openFromPicker = useCallback(() => {
-    if (planSelectionLocked) return;
-    const el = fromInputRef.current;
-    if (!el) return;
-    if (typeof el.showPicker === 'function') el.showPicker();
-    else el.click();
-  }, [planSelectionLocked]);
-
-  const openToPicker = useCallback(() => {
-    if (isPlanPurchaseMode) return;
-    const el = toInputRef.current;
-    if (!el) return;
-    if (typeof el.showPicker === 'function') el.showPicker();
-    else el.click();
-  }, [isPlanPurchaseMode]);
 
   const weekDayConfigs = useMemo(() => {
     return weekDates.map((date) => {
@@ -179,7 +241,7 @@ export default function AvailabilityCalendar({
         title: isClosed
           ? 'Closed for this day'
           : isLocked
-            ? 'Outside the 1-month booking window'
+            ? 'Outside the hourly booking window'
             : '',
       };
     });
@@ -215,14 +277,28 @@ export default function AvailabilityCalendar({
         bookedQuantity: 0,
         remaining: 0,
       };
+      const monthContextLocked =
+        activeTab === 'Date Range' &&
+        Boolean(rangeSelectionMonthKey) &&
+        getMonthKey(day) !== rangeSelectionMonthKey;
 
       return {
         key,
         day,
-        meta,
+        meta: monthContextLocked ? { ...meta, status: 'locked' } : meta,
+        title:
+          monthContextLocked
+            ? 'Finish or clear the selected month before choosing another month.'
+            : activeTab === 'Date Range' && meta.status === 'partial'
+            ? 'This is a partially available day. Please use Time Slot booking for this date.'
+            : meta.status === 'locked'
+              ? 'Outside the allowed booking window'
+              : meta.status === 'closed'
+                ? 'Closed for this day'
+                : '',
       };
     });
-  }, [dayStatusMap, monthCells]);
+  }, [activeTab, dayStatusMap, monthCells, rangeSelectionMonthKey]);
 
   const monthCellClickHandlers = useMemo(() => {
     const map = new Map();
@@ -356,69 +432,187 @@ export default function AvailabilityCalendar({
 
       {activeTab === 'Date Range' ? (
         <div className="mt-4 rounded-[20px] border border-slate-200 bg-slate-50/60 p-3 sm:p-4">
-          <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white px-3 py-3">
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] uppercase tracking-[0.2em] text-slate-500">From</span>
+          <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-2">
+              {activeMonthBadge ? (
+                <span className="rounded-full border border-orange-100 bg-orange-50 px-3 py-1.5 text-xs font-semibold text-orange-700">
+                  {activeMonthBadge}
+                </span>
+              ) : null}
+              <span className="text-xs font-medium text-slate-500">
+                {rangeSelectionMonthKey
+                  ? 'This booking is locked to one calendar month.'
+                  : 'Choose dates from the current month or the next month.'}
+              </span>
+            </div>
+
+            {!isPlanPurchaseMode ? (
               <button
                 type="button"
-                onClick={openFromPicker}
+                onClick={handleBookForMonth}
+                className="inline-flex h-10 items-center justify-center rounded-full border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-800 transition hover:border-orange-200 hover:bg-orange-50 hover:text-orange-700"
+              >
+                Book for a Month
+              </button>
+            ) : null}
+          </div>
+
+          <div
+            ref={rangePickerRef}
+            className="relative flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white px-3 py-3"
+          >
+            <div className="min-w-[220px] flex-1">
+              <label className="block text-[11px] uppercase tracking-[0.2em] text-slate-500">
+                From
+              </label>
+              <button
+                type="button"
+                onClick={() =>
+                  !planSelectionLocked &&
+                  setOpenRangePicker((current) => (current === 'from' ? null : 'from'))
+                }
                 disabled={planSelectionLocked}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-orange-500 transition hover:bg-slate-50"
-                aria-label="Open from date picker"
+                className={cx(
+                  'mt-2 flex w-full items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-left text-sm font-semibold text-slate-800 transition hover:border-orange-200 hover:bg-orange-50/50',
+                  planSelectionLocked && 'cursor-not-allowed opacity-60 hover:border-slate-200'
+                )}
+                aria-expanded={openRangePicker === 'from'}
               >
-                <CalendarDays className="h-4 w-4" />
+                <CalendarDays className="h-4 w-4 text-orange-500" />
+                <span>{getPickerButtonLabel('from')}</span>
               </button>
-              <span className="text-sm font-medium text-slate-700">
-                {rangeStart ? formatLongDate(rangeStart) : 'Select date'}
-              </span>
             </div>
 
-            <div className="h-5 w-px bg-slate-200" />
-
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] uppercase tracking-[0.2em] text-slate-500">To</span>
+            <div className="min-w-[220px] flex-1">
+              <label className="block text-[11px] uppercase tracking-[0.2em] text-slate-500">
+                To
+              </label>
               <button
                 type="button"
-                onClick={openToPicker}
+                onClick={() =>
+                  !toPickerLocked &&
+                  setOpenRangePicker((current) => (current === 'to' ? null : 'to'))
+                }
                 disabled={toPickerLocked}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-orange-500 transition hover:bg-slate-50"
-                aria-label="Open to date picker"
+                className={cx(
+                  'mt-2 flex w-full items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-left text-sm font-semibold text-slate-800 transition hover:border-orange-200 hover:bg-orange-50/50',
+                  toPickerLocked && 'cursor-not-allowed opacity-60 hover:border-slate-200'
+                )}
+                aria-expanded={openRangePicker === 'to'}
               >
-                <CalendarDays className="h-4 w-4" />
+                <CalendarDays className="h-4 w-4 text-orange-500" />
+                <span>{getPickerButtonLabel('to')}</span>
               </button>
-              <span className="text-sm font-medium text-slate-700">
-                {isSingleDatePlan && rangeStart
-                  ? formatLongDate(rangeStart)
-                  : rangeEnd
-                    ? formatLongDate(rangeEnd)
-                    : 'Select date'}
-              </span>
             </div>
 
-            <input
-              ref={fromInputRef}
-              type="date"
-              value={toInputDateValue(rangeStart)}
-              min={toInputDateValue(datePickerMin)}
-              max={toInputDateValue(datePickerMax)}
-              onChange={(e) => handleRangeStartInput(e.target.value)}
-              disabled={planSelectionLocked}
-              className="sr-only"
-              tabIndex={-1}
-              aria-hidden="true"
-            />
-            <input
-              ref={toInputRef}
-              type="date"
-              value={toInputDateValue(rangeEnd)}
-              min={toInputDateValue(rangeStart || datePickerMin)}
-              max={toInputDateValue(datePickerMax)}
-              onChange={(e) => handleRangeEndInput(e.target.value)}
-              disabled={toPickerLocked}
-              className="sr-only"
-              tabIndex={-1}
-              aria-hidden="true"
-            />
+            {openRangePicker ? (
+              <div className="absolute left-0 right-0 top-[calc(100%+12px)] z-30 rounded-[24px] border border-slate-200 bg-white p-4 shadow-2xl shadow-slate-900/12">
+                <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-orange-600">
+                      {openRangePicker === 'from' ? 'Choose start date' : 'Choose end date'}
+                    </p>
+                    <p className="mt-1 text-sm text-slate-500">
+                      Available booking window: {formatLongDate(datePickerMin)} -{' '}
+                      {formatLongDate(datePickerMax)}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setOpenRangePicker(null)}
+                    className="self-start rounded-full border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 sm:self-auto"
+                  >
+                    Close
+                  </button>
+                </div>
+
+                <div className="grid gap-4 lg:grid-cols-2">
+                  {datePickerMonths.map((month) => (
+                    <div key={month.key} className="rounded-[20px] border border-slate-100 p-3">
+                      <div className="mb-3 flex items-center justify-between gap-2">
+                        <div className="text-sm font-semibold text-slate-900">
+                          {formatMonthYear(month.month)}
+                        </div>
+                        <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+                          {pickerMonthBadges.get(getMonthKey(month.month))}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+                        {WEEKDAYS.map((day) => (
+                          <div key={`${month.key}-${day}`} className="py-1">
+                            {day}
+                          </div>
+                        ))}
+                      </div>
+                      <div className="mt-1 grid grid-cols-7 gap-1">
+                        {month.cells.map((cell) => {
+                          const dayTime = cell.day.getTime();
+                          const monthContextDisabled =
+                            activeTab === 'Date Range' &&
+                            Boolean(rangeSelectionMonthKey) &&
+                            getMonthKey(cell.day) !== rangeSelectionMonthKey;
+                          const dateBoundaryDisabled =
+                            dayTime < (openRangePicker === 'to' ? toPickerMinTime : pickerMinTime) ||
+                            dayTime > pickerMaxTime;
+                          const statusDisabled = RANGE_PICKER_BLOCKED_STATUSES.has(
+                            cell.meta?.status
+                          );
+                          const disabled =
+                            !cell.isCurrentMonth ||
+                            monthContextDisabled ||
+                            dateBoundaryDisabled ||
+                            statusDisabled ||
+                            (openRangePicker === 'from' && planSelectionLocked) ||
+                            (openRangePicker === 'to' && toPickerLocked);
+                          const selected = selectedDateKeySet.has(cell.key);
+                          const isStart = pickerRangeStartTime === dayTime;
+                          const isEnd = pickerRangeEndTime === dayTime;
+                          const inSelectedRange =
+                            pickerRangeStartTime &&
+                            pickerRangeEndTime &&
+                            dayTime > pickerRangeStartTime &&
+                            dayTime < pickerRangeEndTime;
+
+                          return (
+                            <button
+                              key={`${month.key}-${cell.key}`}
+                              type="button"
+                              disabled={disabled}
+                              title={
+                                monthContextDisabled
+                                  ? 'Finish or clear the selected month before choosing another month.'
+                                  : getRangePickerTitle(cell.meta, dateBoundaryDisabled)
+                              }
+                              onClick={() => selectRangePickerDate(openRangePicker, cell.day)}
+                              className={cx(
+                                'grid h-9 place-items-center rounded-xl text-sm font-semibold transition',
+                                selected || isStart || isEnd
+                                  ? 'bg-slate-950 text-white shadow-sm'
+                                  : inSelectedRange
+                                    ? 'bg-orange-50 text-orange-700'
+                                    : 'bg-white text-slate-800 hover:bg-slate-50',
+                                !cell.isCurrentMonth && 'opacity-0',
+                                disabled &&
+                                  cell.isCurrentMonth &&
+                                  'cursor-not-allowed bg-slate-50 text-slate-300 hover:bg-slate-50',
+                                monthContextDisabled &&
+                                  cell.isCurrentMonth &&
+                                  'opacity-45 ring-1 ring-slate-100',
+                                cell.meta?.status === 'partial' &&
+                                  cell.isCurrentMonth &&
+                                  "after:mt-5 after:block after:h-1 after:w-4 after:rounded-full after:bg-slate-300 after:content-['']"
+                              )}
+                            >
+                              {cell.day.getDate()}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
           </div>
 
           <div className="mt-4 grid grid-cols-7 gap-1.5 text-center text-[11px] font-medium text-slate-500 sm:gap-2">
@@ -443,6 +637,8 @@ export default function AvailabilityCalendar({
                   rangeStart={rangeStart}
                   rangeEnd={rangeEnd}
                   meta={item.meta}
+                  title={item.title}
+                  disablePartial={activeTab === 'Date Range'}
                   onClick={onClick}
                   readOnly={planSelectionLocked}
                 />
