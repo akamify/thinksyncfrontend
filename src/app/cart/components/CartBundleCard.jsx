@@ -114,7 +114,7 @@ export default function CartBundleCard({
             )}
           </div>
 
-          <div className="min-w-0 px-4 py-3.5 pr-12">
+          <div className="min-w-0 px-4 py-3.5 pr-24">
             <div className="flex min-w-0 items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="truncate text-[10px] font-semibold uppercase tracking-[0.18em] text-orange-600">
@@ -172,22 +172,22 @@ export default function CartBundleCard({
                   {addons.length} add-on{addons.length === 1 ? '' : 's'}
                 </span>
               </div>
-
-              <button
-                type="button"
-                onClick={onRemove}
-                disabled={removing}
-                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-rose-100 bg-rose-50 px-3 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {removing ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Trash2 className="h-3.5 w-3.5" />
-                )}
-                Delete
-              </button>
             </div>
           </div>
+
+          <button
+            type="button"
+            onClick={onRemove}
+            disabled={removing}
+            className="absolute right-14 top-3 inline-flex h-9 w-9 items-center justify-center rounded-full border border-rose-100 bg-white text-rose-600 shadow-sm transition hover:border-rose-200 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50"
+            aria-label="Delete cart item"
+          >
+            {removing ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Trash2 className="h-4 w-4" />
+            )}
+          </button>
 
           <button
             type="button"

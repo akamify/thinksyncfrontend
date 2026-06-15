@@ -71,6 +71,22 @@ function buildCombinedTotals(bundles = []) {
   );
 }
 
+function sortBundlesForCheckout(bundles = []) {
+  return [...bundles].sort((left, right) => {
+    const leftStart = left?.selection?.startDateTime
+      ? new Date(left.selection.startDateTime).getTime()
+      : Number.MAX_SAFE_INTEGER;
+    const rightStart = right?.selection?.startDateTime
+      ? new Date(right.selection.startDateTime).getTime()
+      : Number.MAX_SAFE_INTEGER;
+    if (leftStart !== rightStart) return leftStart - rightStart;
+
+    const leftCreated = left?.createdAt ? new Date(left.createdAt).getTime() : 0;
+    const rightCreated = right?.createdAt ? new Date(right.createdAt).getTime() : 0;
+    return leftCreated - rightCreated;
+  });
+}
+
 export default function CartPage() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
@@ -110,7 +126,9 @@ export default function CartPage() {
     return Array.isArray(cartSummaryQuery.data) ? cartSummaryQuery.data : bundles;
   }, [bundles, cartSummaryQuery.data]);
 
+  const checkoutBundles = useMemo(() => sortBundlesForCheckout(summaryBundles), [summaryBundles]);
   const combinedTotals = useMemo(() => buildCombinedTotals(summaryBundles), [summaryBundles]);
+  const checkoutBundleCount = Number(bundleCount || summaryBundles.length || bundles.length || 0);
 
   const visibleSlugs = useMemo(
     () =>
@@ -161,7 +179,7 @@ export default function CartPage() {
   );
 
   const handleProceedToCheckout = useCallback(async () => {
-    if (summaryBundles.length === 0) {
+    if (checkoutBundleCount === 0) {
       setCheckoutError('No saved booking bundle is ready for checkout.');
       return;
     }
@@ -169,11 +187,16 @@ export default function CartPage() {
     try {
       setProceeding(true);
       setCheckoutError('');
-      router.push('/checkout?from=cart');
+      const nextDraftId = getBundleId(checkoutBundles[0]);
+      if (!nextDraftId) {
+        setCheckoutError('No saved booking bundle is ready for checkout.');
+        return;
+      }
+      router.push(`/checkout/${nextDraftId}`);
     } finally {
       setProceeding(false);
     }
-  }, [router, summaryBundles.length]);
+  }, [checkoutBundleCount, checkoutBundles, router]);
 
   const handlePageChange = useCallback(
     (nextPage) => {
@@ -322,7 +345,7 @@ export default function CartPage() {
                     Ready for checkout
                   </h2>
                   <p className="mt-2 text-sm leading-6 text-slate-500">
-                    Review saved bundles, confirm totals, and continue with the next checkout step.
+                    Confirm saved totals and continue directly to the marketplace checkout.
                   </p>
 
                   <div className="mt-4 space-y-3 rounded-[20px] border border-slate-200 bg-slate-50 p-4">
@@ -363,7 +386,7 @@ export default function CartPage() {
                   <button
                     type="button"
                     onClick={handleProceedToCheckout}
-                    disabled={proceeding || summaryBundles.length === 0}
+                    disabled={proceeding || checkoutBundleCount === 0}
                     className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-slate-900 px-5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {proceeding ? (
