@@ -4,7 +4,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation';
 import { CalendarDays, ChevronDown, Loader2, ShoppingCart, Trash2 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { createBookingDraft } from '../../../lib/api';
+import { createBookingDraft, getAccessToken } from '../../../lib/api';
+import { addGuestCartBundle } from '../../../lib/guestCart';
 import { CART_BUNDLES_QUERY_KEY } from '../../../hooks/useCartBundles';
 import { useSpaceStore } from '../../../store/useSpaceStore';
 import { useWorkingDraftStore } from '../../../store/useWorkingDraftStore';
@@ -325,6 +326,12 @@ export default function BookingCard({
 
       if (!payload) {
         throw new Error('Unable to prepare this bundle.');
+      }
+
+      if (!getAccessToken()) {
+        const guestBundle = addGuestCartBundle(payload);
+        await queryClient.invalidateQueries({ queryKey: CART_BUNDLES_QUERY_KEY });
+        return guestBundle?.id || null;
       }
 
       const created = await createBookingDraft(payload);

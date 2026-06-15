@@ -9,6 +9,7 @@ import Icon from "@/components/ui/AppIcon";
 import MobileMenu from "./MobileMenu";
 import { useAuth } from "@/context/AuthContext";
 import { fetchSpaces, getCities } from "@/lib/api";
+import { getGuestCartCount, subscribeGuestCart } from "@/lib/guestCart";
 import { useCartBundles } from "@/hooks/useCartBundles";
 import { buildSpaceDetailHref } from "@/utils/breadcrumbs";
 import {
@@ -267,6 +268,7 @@ const Header = () => {
   const [isAccountOpen, setIsAccountOpen] = useState(false);
   const [isSolutionsOpen, setIsSolutionsOpen] = useState(false);
   const [selectedCity, setSelectedCity] = useState("bangalore");
+  const [guestCartCount, setGuestCartCount] = useState(0);
   const [marketplacePreference, setMarketplacePreference] = useState({
     mainTab: "long_term",
     subTab: "coworking",
@@ -285,6 +287,7 @@ const Header = () => {
   const isLoggedIn = Boolean(role || user);
   const hasWorkspaceEntry = Boolean(isEmployee && workspaceHome);
   const { bundleCount } = useCartBundles({ enabled: isLoggedIn });
+  const cartBadgeCount = isLoggedIn ? bundleCount : guestCartCount;
 
   const navigationItems = [
     { label: "Home", href: "/", icon: "HomeIcon" },
@@ -414,6 +417,13 @@ const Header = () => {
       clearSolutionsCloseTimer();
     };
   }, [clearCloseTimer, clearSolutionsCloseTimer]);
+
+  useEffect(() => {
+    setGuestCartCount(getGuestCartCount());
+    return subscribeGuestCart((bundles) => {
+      setGuestCartCount(Array.isArray(bundles) ? bundles.length : 0);
+    });
+  }, []);
 
   const getAccountLabel = () => (!isLoggedIn ? "Login" : "Dashboard");
 
@@ -726,9 +736,9 @@ const Header = () => {
                 aria-label="Open cart"
               >
                 <Icon name="ShoppingBagIcon" size={18} />
-                {bundleCount > 0 ? (
+                {cartBadgeCount > 0 ? (
                   <span className="absolute -right-1 -top-1 inline-flex min-h-[20px] min-w-[20px] items-center justify-center rounded-full bg-orange-500 px-1.5 text-[11px] font-bold text-white">
-                    {bundleCount > 99 ? "99+" : bundleCount}
+                    {cartBadgeCount > 99 ? "99+" : cartBadgeCount}
                   </span>
                 ) : null}
               </button>
@@ -740,9 +750,9 @@ const Header = () => {
                 aria-label="Open cart"
               >
                 <Icon name="ShoppingBagIcon" size={22} />
-                {bundleCount > 0 ? (
+                {cartBadgeCount > 0 ? (
                   <span className="absolute -right-1 -top-1 inline-flex min-h-[18px] min-w-[18px] items-center justify-center rounded-full bg-orange-500 px-1 text-[10px] font-bold text-white">
-                    {bundleCount > 99 ? "99+" : bundleCount}
+                    {cartBadgeCount > 99 ? "99+" : cartBadgeCount}
                   </span>
                 ) : null}
               </button>

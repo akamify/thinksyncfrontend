@@ -1622,6 +1622,47 @@ export function useAvailability({
     if (activeTab === 'Time Slots') {
       if (selectedHourlyBlocks.length === 0) return emptySelection;
 
+      const selectedSlotKeySet = new Set(
+        selectedHourlyBlocks.map((slot) => `${slot.start.toISOString()}|${slot.end.toISOString()}`)
+      );
+      const allBookableDaySlotsSelected =
+        selectedDayStatus?.isFullDayBookable &&
+        hourlyAvailability.length > 0 &&
+        selectedHourlyBlocks.length === hourlyAvailability.length &&
+        hourlyAvailability.every(
+          (slot) =>
+            slot?.available &&
+            !slot?.isPast &&
+            selectedSlotKeySet.has(`${slot.start.toISOString()}|${slot.end.toISOString()}`)
+        );
+
+      if (allBookableDaySlotsSelected) {
+        const bookingSegments = buildDailySegments([selectedDate]);
+        const dateKey = toDateKey(selectedDate);
+
+        return {
+          bookingType: 'daily',
+          chargeLines: [
+            {
+              planType: 'daily',
+              units: 1,
+              dateKeys: [dateKey],
+              label: `1 full day selected • ${formatLongDate(selectedDate)}`,
+            },
+          ],
+          bookingSegments,
+          startDateTime: bookingSegments[0]?.startDateTime || null,
+          endDateTime: bookingSegments[bookingSegments.length - 1]?.endDateTime || null,
+          displayStart: formatDateTime(bookingSegments[0]?.startDateTime),
+          displayEnd: formatDateTime(bookingSegments[bookingSegments.length - 1]?.endDateTime),
+          canBook: bookingSegments.length > 0,
+          summaryLabel: `Daily pricing applied automatically • ${formatLongDate(selectedDate)}`,
+          hasGaps: false,
+          hasPartialDays: false,
+          selectedDateCount: 1,
+        };
+      }
+
       const bookingType = 'hourly';
       const chargeLines = [
         {
@@ -1677,7 +1718,9 @@ export function useAvailability({
     getDayMeta,
     isPlanPurchaseMode,
     planPurchaseType,
+    hourlyAvailability,
     selectedDate,
+    selectedDayStatus?.isFullDayBookable,
     selectedHourlyBlocks,
     selectedRangeDates,
     today,
@@ -1686,6 +1729,8 @@ export function useAvailability({
   const durationCount =
     isPlanPurchaseMode || activeTab === 'Date Range'
       ? selectedRangeDates.length
+      : selectionComputation.bookingType === 'daily'
+        ? 1
       : selectedHourlyBlocks.length;
 
   const canPrev = useMemo(() => {
