@@ -146,13 +146,6 @@ function buildCombinedCheckoutPayload(bundles = []) {
   }
 
   const bookingTypes = Array.from(new Set(safeBundles.map(getBundleBookingType).filter(Boolean)));
-  if (bookingTypes.length !== 1) {
-    return {
-      error:
-        'Please checkout one pricing mode at a time. Keep hourly, daily, weekly, and monthly bundles separate.',
-    };
-  }
-
   const missingWindow = safeBundles.find(
     (bundle) => !bundle?.selection?.startDateTime || !bundle?.selection?.endDateTime
   );
@@ -164,7 +157,7 @@ function buildCombinedCheckoutPayload(bundles = []) {
   }
 
   const firstBundle = safeBundles[0];
-  const bookingType = bookingTypes[0] || 'hourly';
+  const bookingType = bookingTypes.length > 1 ? 'mixed' : bookingTypes[0] || 'hourly';
   const startDateTime = new Date(
     Math.min(
       ...safeBundles.map((bundle) =>
@@ -180,39 +173,60 @@ function buildCombinedCheckoutPayload(bundles = []) {
 
   const lineItems = safeBundles.flatMap((bundle, bundleIndex) => {
     const bundleId = getBundleId(bundle) || `bundle-${bundleIndex}`;
+    const bundleBookingType = getBundleBookingType(bundle);
     return (bundle?.pricingSummary?.lineItems || []).map((line, lineIndex) => ({
       ...line,
       id: `${bundleId}-${line?.id || lineIndex}`,
       bundleId,
+      bookingType: line?.bookingType || line?.planType || bundleBookingType,
+      planType: line?.planType || line?.bookingType || bundleBookingType,
       detail: line?.detail || bundle?.selection?.summaryLabel || 'Saved cart bundle',
     }));
   });
 
-  const resources = safeBundles.flatMap((bundle) =>
+  const resources = safeBundles.flatMap((bundle) => {
+    const bundleBookingType = getBundleBookingType(bundle);
+    return (
     (Array.isArray(bundle?.resources) ? bundle.resources : []).map((resource) => ({
       resourceId: resource.resourceId,
       name: resource.name,
       type: resource.type,
       quantity: Number(resource.quantity || 1),
       unitPriceSnapshot: Number(resource.unitPriceSnapshot || 0),
+      bookingType: resource.bookingType || bundleBookingType,
+      bundleId: getBundleId(bundle),
     }))
   );
+  });
 
-  const addons = safeBundles.flatMap((bundle) =>
+  const addons = safeBundles.flatMap((bundle) => {
+    const bundleBookingType = getBundleBookingType(bundle);
+    return (
     (Array.isArray(bundle?.addons) ? bundle.addons : []).map((addon) => ({
       addonId: addon.addonId,
       name: addon.name,
       type: addon.type,
       quantity: Number(addon.quantity || 1),
       unitPriceSnapshot: Number(addon.unitPriceSnapshot || 0),
+      bookingType: addon.bookingType || bundleBookingType,
+      bundleId: getBundleId(bundle),
     }))
   );
+  });
 
   const selectedSlots = safeBundles.flatMap((bundle) =>
     Array.isArray(bundle?.selection?.selectedSlots) ? bundle.selection.selectedSlots : []
   );
   const bookingSegments = safeBundles.flatMap((bundle) =>
-    Array.isArray(bundle?.selection?.bookingSegments) ? bundle.selection.bookingSegments : []
+    Array.isArray(bundle?.selection?.bookingSegments)
+      ? bundle.selection.bookingSegments.map((segment) => ({
+          ...segment,
+          bundleId: getBundleId(bundle),
+          resourceId: segment?.resourceId || getBundlePrimaryResourceId(bundle),
+          bookingType: segment?.bookingType || segment?.planType || getBundleBookingType(bundle),
+          planType: segment?.planType || segment?.bookingType || getBundleBookingType(bundle),
+        }))
+      : []
   );
   const selectedDateKeys = Array.from(
     new Set(
@@ -224,7 +238,14 @@ function buildCombinedCheckoutPayload(bundles = []) {
     )
   );
   const chargeLines = safeBundles.flatMap((bundle) =>
-    Array.isArray(bundle?.selection?.chargeLines) ? bundle.selection.chargeLines : []
+    Array.isArray(bundle?.selection?.chargeLines)
+      ? bundle.selection.chargeLines.map((line) => ({
+          ...line,
+          bundleId: getBundleId(bundle),
+          bookingType: line?.bookingType || line?.planType || getBundleBookingType(bundle),
+          planType: line?.planType || line?.bookingType || getBundleBookingType(bundle),
+        }))
+      : []
   );
   const totals = buildCombinedTotals(safeBundles);
   const primaryResource = resources[0] || null;

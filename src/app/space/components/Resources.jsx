@@ -7,6 +7,7 @@ import { Eye, ImageOff, Users, X } from 'lucide-react';
 import { useWorkingDraftStore } from '../../../store/useWorkingDraftStore';
 
 const RESOURCE_FOCUS_EVENT = 'space:focus-resource';
+const AVAILABILITY_SECTION_ID = 'availability-section';
 
 function ImageSkeleton() {
   return (
@@ -443,6 +444,15 @@ export default function Resources({ space: propSpace = null }) {
           detail: { source: 'resource', resourceId: resource?._id || resource?.id || null },
         })
       );
+      window.setTimeout(() => {
+        const availabilitySection = document.getElementById(AVAILABILITY_SECTION_ID);
+        if (!availabilitySection) return;
+
+        availabilitySection.scrollIntoView({
+          behavior: 'smooth',
+          block: 'start',
+        });
+      }, 120);
     },
     [selectResource, space]
   );

@@ -157,12 +157,19 @@ export default function CheckoutUI({
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    {lineItems.map((it) => {
+                    {lineItems.map((it, index) => {
                       const itemTotal = Number(it.unit || 0) * Number(it.qty || 1);
+                      const itemKey = [
+                        it.bundleId || 'bundle',
+                        it.id || it.refId || it.name || 'item',
+                        it.bookingType || it.planType || it.type || 'type',
+                        it.detail || 'detail',
+                        index,
+                      ].join('-');
 
                       return (
                         <div
-                          key={it.id}
+                          key={itemKey}
                           className="rounded-3xl border border-slate-100 bg-gradient-to-r from-white to-slate-50 px-4 py-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md sm:px-5"
                         >
                           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -183,9 +190,9 @@ export default function CheckoutUI({
                               </div>
                               {Array.isArray(it.inclusions) && it.inclusions.length ? (
                                 <div className="mt-3 flex flex-wrap gap-2">
-                                  {it.inclusions.slice(0, 6).map((item) => (
+                                  {it.inclusions.slice(0, 6).map((item, inclusionIndex) => (
                                     <span
-                                      key={item}
+                                      key={`${item}-${inclusionIndex}`}
                                       className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-100"
                                     >
                                       {item}

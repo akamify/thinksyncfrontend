@@ -27,7 +27,7 @@ const MARKETPLACE_ROUTES = {
   meetingRooms: (city) => `/${city}/flexi/coworking-space-in-${city}`,
   eventSpaces: (city) => `/${city}/event-space/event-space-in-${city}`,
   coworking: (city) => `/${city}/dedicated/coworking-space-in-${city}`,
-  privateOffice: (city) => `/${city}/office-commercial/private-office-in-${city}`,
+  privateOffice: (city) => `/${city}/office-commercial/privat                                    e-office-in-${city}`,
   managedOffice: (city) => `/${city}/managed-office/managed-office-in-${city}`,
   virtualOffice: (city) => `/${city}/virtual-office/virtual-office-in-${city}`,
 };

@@ -3,23 +3,32 @@
 import { useEffect, useState } from "react";
 import { MessageSquareQuote, X } from "lucide-react";
 
-import { getMyPendingReviews } from "@/lib/api";
+import { dismissPendingReviewPrompt, getMyPendingReviews } from "@/lib/api";
 import WorkspaceReviewForm from "@/components/WorkspaceReviewForm";
 
 const SKIPPED_KEY = "thinksync_skipped_review_prompts";
+const LOCAL_SNOOZE_DAYS = 7;
 
 function getSkippedIds() {
   try {
-    return JSON.parse(sessionStorage.getItem(SKIPPED_KEY) || "[]");
+    const stored = JSON.parse(localStorage.getItem(SKIPPED_KEY) || "{}");
+    const now = Date.now();
+    return Object.entries(stored)
+      .filter(([, expiresAt]) => Number(expiresAt || 0) > now)
+      .map(([bookingId]) => bookingId);
   } catch {
     return [];
   }
 }
 
 function rememberSkippedId(bookingId) {
-  const ids = new Set(getSkippedIds());
-  ids.add(String(bookingId));
-  sessionStorage.setItem(SKIPPED_KEY, JSON.stringify([...ids]));
+  try {
+    const stored = JSON.parse(localStorage.getItem(SKIPPED_KEY) || "{}");
+    stored[String(bookingId)] = Date.now() + LOCAL_SNOOZE_DAYS * 24 * 60 * 60 * 1000;
+    localStorage.setItem(SKIPPED_KEY, JSON.stringify(stored));
+  } catch {
+    // Local storage is only a fallback; the server-side snooze is the source of truth.
+  }
 }
 
 export default function PendingReviewPrompt() {
@@ -48,9 +57,15 @@ export default function PendingReviewPrompt() {
 
   if (!prompt) return null;
 
-  const close = () => {
+  const close = async () => {
+    const bookingId = prompt.bookingId;
     rememberSkippedId(prompt.bookingId);
     setPrompt(null);
+    try {
+      await dismissPendingReviewPrompt(bookingId, { snoozeDays: LOCAL_SNOOZE_DAYS });
+    } catch {
+      // Keep the local snooze so the prompt does not reopen immediately on transient failures.
+    }
   };
 
   return (
@@ -80,7 +95,10 @@ export default function PendingReviewPrompt() {
           <WorkspaceReviewForm
             bookingId={prompt.bookingId}
             workspaceName={prompt.workspaceName}
-            onSubmitted={() => setPrompt(null)}
+            onSubmitted={() => {
+              rememberSkippedId(prompt.bookingId);
+              setPrompt(null);
+            }}
             onSkip={close}
           />
         </div>

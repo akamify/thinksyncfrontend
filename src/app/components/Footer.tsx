@@ -3,12 +3,85 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { usePathname } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import Icon from '@/components/ui/AppIcon';
 
+const MARKETPLACE_SELECTED_CITY_KEY = 'marketplaceSelectedCity';
+const ADMIN_DOCS_URL = 'https://admin.thinksyncspace.com/docs';
+const ADMIN_LOGIN_URL = 'https://admin.thinksyncspace.com/login';
+
+const ADMIN_SPACE_URL = 'https://admin.thinksyncspace.com/admin/spaces';
+
+const NON_CITY_SEGMENTS = new Set([
+  'about',
+  'blogs',
+  'compare',
+  'consultants',
+  'cookies',
+  'custom-plan',
+  'dashboard',
+  'docs',
+  'interior-design',
+  'list-space',
+  'login',
+  'pages',
+  'privacy',
+  'real-estate',
+  'refunds',
+  'schedule-visit',
+  'spaces',
+  'support',
+  'terms',
+]);
+
+type FooterLink = {
+  label: string;
+  href: string;
+  external?: boolean;
+};
+
+function normalizeCitySlug(city = '') {
+  return String(city || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+function getCityFromPathname(pathname = '') {
+  const [firstSegment] = pathname.split('/').filter(Boolean);
+  const normalized = normalizeCitySlug(firstSegment);
+  if (!normalized || NON_CITY_SEGMENTS.has(normalized)) return '';
+  return normalized;
+}
+
+function getMarketplaceRoute(
+  citySlug: string,
+  type: 'short_term' | 'long_term' | 'private_office' | 'virtual_office'
+) {
+  const city = normalizeCitySlug(citySlug) || 'mumbai';
+
+  if (type === 'long_term') {
+    return `/${city}/dedicated/coworking-space-in-${city}`;
+  }
+
+  if (type === 'private_office') {
+    return `/${city}/office-commercial/private-office-in-${city}`;
+  }
+
+  if (type === 'virtual_office') {
+    return `/${city}/virtual-office/virtual-office-in-${city}`;
+  }
+
+  return `/${city}/flexi/coworking-space-in-${city}`;
+}
+
 const Footer = () => {
+  const pathname = usePathname();
   const [currentYear, setCurrentYear] = useState<number>(2026);
   const [isVisible, setIsVisible] = useState(false);
+  const [selectedCitySlug, setSelectedCitySlug] = useState<string>('mumbai');
 
   useEffect(() => {
     setCurrentYear(new Date().getFullYear());
@@ -20,32 +93,68 @@ const Footer = () => {
     return () => window.removeEventListener('scroll', toggleVisibility);
   }, []);
 
+  useEffect(() => {
+    const applySelectedCity = () => {
+      const storedCity =
+        typeof window !== 'undefined'
+          ? window.localStorage.getItem(MARKETPLACE_SELECTED_CITY_KEY)
+          : null;
+
+      if (storedCity) {
+        try {
+          const parsed = JSON.parse(storedCity);
+          const nextSlug = normalizeCitySlug(parsed?.slug || parsed?.label);
+          if (nextSlug) {
+            setSelectedCitySlug(nextSlug);
+            return;
+          }
+        } catch {}
+      }
+
+      const cityFromPath = getCityFromPathname(pathname || '');
+      if (cityFromPath) {
+        setSelectedCitySlug(cityFromPath);
+      }
+    };
+
+    applySelectedCity();
+
+    const syncSelectedCity = () => applySelectedCity();
+    window.addEventListener('marketplace-selected-city', syncSelectedCity);
+
+    return () => {
+      window.removeEventListener('marketplace-selected-city', syncSelectedCity);
+    };
+  }, [pathname]);
+
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const footerLinks = {
+  const footerLinks: Record<string, FooterLink[]> = {
     company: [
-      { label: 'Browse Spaces', href: '/spaces' },
-      { label: 'Consultants', href: '/consultants' },
-      { label: 'Blog', href: '/blogs' },
-      { label: 'Docs', href: '/docs' },
+      { label: 'Book on Demand', href: getMarketplaceRoute(selectedCitySlug, 'short_term') },
+      { label: 'Long Term Leasing', href: getMarketplaceRoute(selectedCitySlug, 'long_term') },
+      { label: 'Private Office', href: getMarketplaceRoute(selectedCitySlug, 'private_office') },
+      { label: 'Virtual Office', href: getMarketplaceRoute(selectedCitySlug, 'virtual_office') },
     ],
-    resources: [
-      { label: 'Support Tickets', href: '/support' },
-      { label: 'Compare Spaces', href: '/compare' },
-      { label: 'Saved Spaces', href: '/dashboard/saved-spaces' },
-      { label: 'Schedule Visit', href: '/schedule-visit' },
-    ],
+
     legal: [
       { label: 'Privacy Policy', href: '/privacy' },
       { label: 'Terms of Service', href: '/terms' },
       { label: 'Cookie Policy', href: '/cookies' },
+      { label: 'Refund Policy', href: '/refunds' },
+    ],
+    access: [
+      { label: 'Admin Login', href: ADMIN_LOGIN_URL, external: true },
+      { label: 'Consultant Login', href: ADMIN_LOGIN_URL, external: true },
+      { label: 'Company Login', href: ADMIN_LOGIN_URL, external: true },
+       { label: 'List Your Space', href: ADMIN_SPACE_URL, external: true },
     ],
     contact: [
       { label: 'Support', href: '/support' },
-      { label: 'Marketplace Docs', href: '/docs' },
-      { label: 'List Your Space', href: '/list-space' },
+      { label: 'Marketplace Docs', href: ADMIN_DOCS_URL, external: true },
+     
     ],
   };
 
@@ -63,7 +172,6 @@ const Footer = () => {
 
       <div className="mx-auto max-w-8xl px-6 pt-16 pb-8">
         <div className="grid gap-12 lg:grid-cols-6 lg:gap-8">
-          
           {/* Brand Identity Section */}
           <div className="col-span-full lg:col-span-2">
             <Link href="/" className="inline-block transition-transform hover:scale-95">
@@ -76,10 +184,10 @@ const Footer = () => {
               />
             </Link>
             <p className="mt-6 max-w-xs text-sm leading-relaxed text-slate-500 dark:text-slate-400">
-              Redefining the Indian workspace. Access premium co-working hubs, 
-              private cabins, and meeting rooms with a single click.
+              Redefining the Indian workspace. Access premium co-working hubs, private cabins, and
+              meeting rooms with a single click.
             </p>
-            
+
             {/* Social Glass Icons */}
             <div className="mt-8 flex gap-3">
               {socialLinks.map((social) => (
@@ -105,13 +213,25 @@ const Footer = () => {
                 <ul className="mt-6 space-y-4">
                   {links.map((link) => (
                     <li key={link.label}>
-                      <Link
-                        href={link.href}
-                        className="group relative inline-block text-sm text-slate-500 transition-colors hover:text-primary dark:text-slate-400 dark:hover:text-white"
-                      >
-                        {link.label}
-                        <span className="absolute -bottom-1 left-0 h-px w-0 bg-primary transition-all duration-300 group-hover:w-full" />
-                      </Link>
+                      {link.external ? (
+                        <a
+                          href={link.href}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="group relative inline-block text-sm text-slate-500 transition-colors hover:text-primary dark:text-slate-400 dark:hover:text-white"
+                        >
+                          {link.label}
+                          <span className="absolute -bottom-1 left-0 h-px w-0 bg-primary transition-all duration-300 group-hover:w-full" />
+                        </a>
+                      ) : (
+                        <Link
+                          href={link.href}
+                          className="group relative inline-block text-sm text-slate-500 transition-colors hover:text-primary dark:text-slate-400 dark:hover:text-white"
+                        >
+                          {link.label}
+                          <span className="absolute -bottom-1 left-0 h-px w-0 bg-primary transition-all duration-300 group-hover:w-full" />
+                        </Link>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -125,7 +245,8 @@ const Footer = () => {
           <div className="flex flex-col items-center justify-between gap-6 md:flex-row">
             <div className="flex flex-col items-center gap-2 md:items-start">
               <p className="text-xs font-medium text-slate-500 dark:text-slate-500">
-                (c) {currentYear} PARTNERSPLACE VENTURES PRIVATE LIMITED. Built for the modern professional.
+                (c) {currentYear} PARTNERSPLACE VENTURES PRIVATE LIMITED. Built for the modern
+                professional.
               </p>
               <div className="flex gap-4">
                 <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-400">

@@ -67,6 +67,7 @@ const TAB_HELPER_TEXT = {
 };
 
 const MARKETPLACE_SEARCH_PREF_KEY = "marketplaceSearchPreference";
+const MARKETPLACE_SELECTED_CITY_KEY = "marketplaceSelectedCity";
 
 function formatCityLabel(city = "") {
   if (!city) return "";
@@ -425,6 +426,23 @@ export default function HeroSection({ city = "", cityLabel }) {
       new CustomEvent("marketplace-search-preference", { detail: preference })
     );
   }, [activeMainTab, activeSubTab]);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !selectedCitySlug) return;
+
+    const selectedCity = {
+      slug: selectedCitySlug,
+      label: selectedCityLabel || formatCityLabel(selectedCitySlug),
+    };
+
+    window.localStorage.setItem(
+      MARKETPLACE_SELECTED_CITY_KEY,
+      JSON.stringify(selectedCity)
+    );
+    window.dispatchEvent(
+      new CustomEvent("marketplace-selected-city", { detail: selectedCity })
+    );
+  }, [selectedCityLabel, selectedCitySlug]);
 
   const handleCitySelect = (item) => {
     setSelectedCitySlug(item.slug);

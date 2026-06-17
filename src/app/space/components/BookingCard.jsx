@@ -4,8 +4,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation';
 import { CalendarDays, ChevronDown, Loader2, ShoppingCart, Trash2 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { createBookingDraft, getAccessToken } from '../../../lib/api';
-import { addGuestCartBundle } from '../../../lib/guestCart';
+import { createBookingDraft, getAccessToken, listBookingDrafts } from '../../../lib/api';
+import { addGuestCartBundle, readGuestCartBundles } from '../../../lib/guestCart';
 import { CART_BUNDLES_QUERY_KEY } from '../../../hooks/useCartBundles';
 import { useSpaceStore } from '../../../store/useSpaceStore';
 import { useWorkingDraftStore } from '../../../store/useWorkingDraftStore';
@@ -30,6 +30,30 @@ function humanize(value) {
   return String(value || '')
     .replace(/[_-]+/g, ' ')
     .replace(/\b\w/g, (char) => char.toUpperCase());
+}
+
+function toIsoSignature(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '' : date.toISOString();
+}
+
+function getPrimaryResourceIdFromBundle(bundle = {}) {
+  const primary = bundle?.selection?.primaryItem || {};
+  if (String(primary?.source || '').toLowerCase() === 'resource' && primary?.id) {
+    return String(primary.id);
+  }
+  return String(bundle?.resources?.[0]?.resourceId || '');
+}
+
+function getBundleSignature(bundle = {}) {
+  return JSON.stringify({
+    spaceId: String(bundle?.space?.spaceId || ''),
+    resourceId: getPrimaryResourceIdFromBundle(bundle),
+    bookingType: String(bundle?.selection?.bookingType || '').toLowerCase(),
+    startDateTime: toIsoSignature(bundle?.selection?.startDateTime),
+    endDateTime: toIsoSignature(bundle?.selection?.endDateTime),
+  });
 }
 
 export default function BookingCard({
@@ -328,11 +352,29 @@ export default function BookingCard({
         throw new Error('Unable to prepare this bundle.');
       }
 
+      const nextSignature = getBundleSignature(payload);
+
       if (!getAccessToken()) {
+        const existingGuestBundle = readGuestCartBundles().find(
+          (bundle) => getBundleSignature(bundle) === nextSignature
+        );
         const guestBundle = addGuestCartBundle(payload);
         await queryClient.invalidateQueries({ queryKey: CART_BUNDLES_QUERY_KEY });
+        if (existingGuestBundle) {
+          setSuccessMessage('This booking is already in your cart. We refreshed the existing bundle.');
+        }
         return guestBundle?.id || null;
       }
+
+      const existingCart = await listBookingDrafts({
+        status: 'active',
+        draftStage: 'cart',
+        page: 1,
+        limit: 100,
+      });
+      const existingBundle = (existingCart?.data?.drafts || []).find(
+        (bundle) => getBundleSignature(bundle) === nextSignature
+      );
 
       const created = await createBookingDraft(payload);
       if (!created?.success) {
@@ -343,6 +385,9 @@ export default function BookingCard({
       useWorkingDraftStore.setState({ sourceBundleId: '' });
 
       await queryClient.invalidateQueries({ queryKey: CART_BUNDLES_QUERY_KEY });
+      if (existingBundle) {
+        setSuccessMessage('This booking is already in your cart. We refreshed the existing bundle.');
+      }
       return nextDraftId || null;
     } catch (error) {
       setErrorMessage(error?.message || 'Failed to save this bundle.');
@@ -355,7 +400,7 @@ export default function BookingCard({
   const handleAddToCart = async () => {
     const draftId = await persistBundle('cart');
     if (!draftId) return;
-    setSuccessMessage('Bundle saved to cart.');
+    setSuccessMessage((current) => current || 'Bundle saved to cart.');
   };
 
   const handleReserveNow = async () => {

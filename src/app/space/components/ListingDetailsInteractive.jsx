@@ -30,6 +30,7 @@ import MarketplaceFaq from '../../components/MarketplaceFaq';
 import AboutSection from './AboutSection';
 import Breadcrumb from '../../../components/common/Breadcrumb';
 import ListingHeroHeader from './ListingHeroHeader';
+import ListingDetailsSkeleton from './ListingDetailsSkeleton';
 
 function getUIVisibility(space, { isWorkspaceEmployeeFlow = false } = {}) {
   const variant = getSpaceVariant(space);
@@ -70,7 +71,7 @@ function getFaqListingMode(space, variant) {
 }
 
 export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
-  const { data, isLoading } = useQuery({
+  const { data, isError, isLoading } = useQuery({
     queryKey: ['space', slug],
     queryFn: () => fetchSpaceDetails(slug),
     enabled: !!slug,
@@ -79,7 +80,6 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
   });
 
   const setSelectedSpace = useSpaceStore((state) => state.setSelectedSpace);
-  const selectedSpace = useSpaceStore((state) => state.selectedSpace);
   const clearIfDifferentSpace = useWorkingDraftStore((state) => state.clearIfDifferentSpace);
   const selectedResource = useWorkingDraftStore((state) => state.resource);
   const selectedAddons = useWorkingDraftStore((state) => state.addons);
@@ -103,7 +103,7 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
     }
   }, [data, setSelectedSpace]);
 
-  const space = data || (selectedSpace?.slug === slug ? selectedSpace : null) || null;
+  const space = data || null;
   const spaceType = space?.spaceType || null;
   const variant = useMemo(() => getSpaceVariant(space || { spaceType }), [space, spaceType]);
   const isInternalWorkspaceFlow =
@@ -147,8 +147,9 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
     [fromRoute, slug, space?.name]
   );
 
-  if (isLoading && !space) return <p className="p-6">Loading...</p>;
-  if (!space) return <p className="p-6">Space not found</p>;
+  if (!slug) return <p className="p-6">Space not found</p>;
+  if (isLoading || (!data && !isError)) return <ListingDetailsSkeleton />;
+  if (isError || !space) return <p className="p-6">Space not found</p>;
 
   const faqCityLabel = getSpaceCityLabel(space);
   const faqListingMode = getFaqListingMode(space, variant);

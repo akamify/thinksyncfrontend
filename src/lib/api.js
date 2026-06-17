@@ -629,6 +629,11 @@ export const getMyPendingReviews = async () => {
   return res.data;
 };
 
+export const dismissPendingReviewPrompt = async (bookingId, payload = {}) => {
+  const res = await api.post(`/reviews/me/pending/${bookingId}/dismiss`, payload);
+  return res.data;
+};
+
 export const submitWorkspaceReview = async ({ bookingId, rating, comment = '' }) => {
   const res = await api.post('/reviews', {
     bookingId,
