@@ -25,6 +25,13 @@ function normalizeGuestBundle(payload = {}) {
     _id: id,
     status: payload.status || 'active',
     draftStage: payload.draftStage || 'cart',
+    cartLifecycle: payload.cartLifecycle || {
+      state: 'ACTIVE',
+      reason: '',
+      message: '',
+      checkedAt: now,
+      updatedAt: now,
+    },
     createdAt: payload.createdAt || now,
     updatedAt: now,
     isGuestCartBundle: true,

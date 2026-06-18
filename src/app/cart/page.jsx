@@ -115,6 +115,26 @@ function getBundleDuplicateSignature(bundle) {
   });
 }
 
+function getCartLifecycle(bundle) {
+  const state = String(bundle?.cartLifecycle?.state || 'ACTIVE').toUpperCase();
+  const normalizedState = ['ACTIVE', 'UNAVAILABLE', 'EXPIRED', 'REMOVED', 'CHECKOUT_COMPLETED'].includes(
+    state
+  )
+    ? state
+    : 'ACTIVE';
+  return {
+    state: normalizedState,
+    reason: bundle?.cartLifecycle?.reason || '',
+    message: bundle?.cartLifecycle?.message || '',
+  };
+}
+
+function isBundleCheckoutReady(bundle) {
+  if (!bundle) return false;
+  if (getCartLifecycle(bundle).state !== 'ACTIVE') return false;
+  return Boolean(bundle?.selection?.startDateTime && bundle?.selection?.endDateTime);
+}
+
 function dedupeCartBundles(bundles = []) {
   const seen = new Set();
   return (Array.isArray(bundles) ? bundles : []).filter((bundle) => {
@@ -135,6 +155,16 @@ function buildCombinedCheckoutPayload(bundles = []) {
   const safeBundles = Array.isArray(bundles) ? bundles.filter(Boolean) : [];
   if (safeBundles.length === 0) {
     return { error: 'No saved booking bundle is ready for checkout.' };
+  }
+
+  const invalidBundle = safeBundles.find((bundle) => !isBundleCheckoutReady(bundle));
+  if (invalidBundle) {
+    const lifecycle = getCartLifecycle(invalidBundle);
+    return {
+      error:
+        lifecycle.message ||
+        'One or more saved bundles need review before checkout. Please fix or remove them.',
+    };
   }
 
   const spaceIds = Array.from(new Set(safeBundles.map(getBundleSpaceId).filter(Boolean)));
@@ -287,6 +317,7 @@ function buildCombinedCheckoutPayload(bundles = []) {
         summaryLabel: `${safeBundles.length} cart bundle${safeBundles.length === 1 ? '' : 's'}`,
         planId: null,
         purchaseIntent: 'BOOKING',
+        sourceCartDraftIds: safeBundles.map(getBundleId).filter(Boolean),
         primaryItem: primaryResource
           ? {
               id: primaryResource.resourceId,
@@ -392,9 +423,17 @@ function CartPageContent() {
     [bundles, guestBundles, user?._id]
   );
 
-  const checkoutBundles = useMemo(() => sortBundlesForCheckout(summaryBundles), [summaryBundles]);
-  const combinedTotals = useMemo(() => buildCombinedTotals(summaryBundles), [summaryBundles]);
-  const checkoutBundleCount = Number(
+  const invalidBundles = useMemo(
+    () => summaryBundles.filter((bundle) => !isBundleCheckoutReady(bundle)),
+    [summaryBundles]
+  );
+  const activeCheckoutBundles = useMemo(
+    () => sortBundlesForCheckout(summaryBundles.filter(isBundleCheckoutReady)),
+    [summaryBundles]
+  );
+  const checkoutBundles = activeCheckoutBundles;
+  const combinedTotals = useMemo(() => buildCombinedTotals(activeCheckoutBundles), [activeCheckoutBundles]);
+  const savedBundleCount = Number(
     summaryBundles.length ||
       visibleBundles.length ||
       (user?._id ? bundleCount : guestBundles.length) ||
@@ -478,8 +517,8 @@ function CartPageContent() {
   );
 
   const handleProceedToCheckout = useCallback(async () => {
-    if (checkoutBundleCount === 0) {
-      setCheckoutError('No saved booking bundle is ready for checkout.');
+    if (activeCheckoutBundles.length === 0) {
+      setCheckoutError('No active booking bundles are ready for checkout.');
       return;
     }
 
@@ -493,7 +532,14 @@ function CartPageContent() {
       setCheckoutError('');
       await syncGuestCartToServer();
       const latestBundles = sortBundlesForCheckout(dedupeCartBundles(await fetchAllCartBundles()));
-      const { payload, error } = buildCombinedCheckoutPayload(latestBundles);
+      const latestActiveBundles = latestBundles.filter(isBundleCheckoutReady);
+      if (latestActiveBundles.length === 0) {
+        setCheckoutError(
+          'No active booking bundles are ready for checkout. Please remove expired items or choose a fresh time.'
+        );
+        return;
+      }
+      const { payload, error } = buildCombinedCheckoutPayload(latestActiveBundles);
 
       if (error || !payload) {
         setCheckoutError(error || 'No saved booking bundle is ready for checkout.');
@@ -511,7 +557,7 @@ function CartPageContent() {
     } finally {
       setProceeding(false);
     }
-  }, [checkoutBundleCount, checkoutBundles, router, syncGuestCartToServer, user?._id]);
+  }, [activeCheckoutBundles.length, checkoutBundles, router, syncGuestCartToServer, user?._id]);
 
   useEffect(() => {
     if (authLoading || !user?._id || guestSyncing) return;
@@ -619,7 +665,7 @@ function CartPageContent() {
 
             <div className="inline-flex items-center gap-2 self-start rounded-full border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm font-semibold text-slate-700 sm:self-auto">
               <ShoppingBag className="h-4 w-4 text-orange-600" />
-              {checkoutBundleCount} bundle{checkoutBundleCount === 1 ? '' : 's'}
+              {savedBundleCount} bundle{savedBundleCount === 1 ? '' : 's'}
             </div>
           </div>
         </section>
@@ -729,10 +775,20 @@ function CartPageContent() {
                     Confirm saved totals and continue directly to the marketplace checkout.
                   </p>
 
+                  {invalidBundles.length > 0 ? (
+                    <div className="mt-4 rounded-[18px] border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium leading-5 text-amber-800">
+                      {invalidBundles.length} saved bundle
+                      {invalidBundles.length === 1 ? '' : 's'} need review and are not included
+                      in checkout totals.
+                    </div>
+                  ) : null}
+
                   <div className="mt-4 space-y-3 rounded-[20px] border border-slate-200 bg-slate-50 p-4">
                     <div className="flex items-center justify-between gap-3 text-sm">
-                      <span className="text-slate-600">Bundles</span>
-                      <span className="font-semibold text-slate-900">{summaryBundles.length}</span>
+                      <span className="text-slate-600">Active bundles</span>
+                      <span className="font-semibold text-slate-900">
+                        {activeCheckoutBundles.length}
+                      </span>
                     </div>
                     <div className="flex items-center justify-between gap-3 text-sm">
                       <span className="text-slate-600">Subtotal</span>
@@ -767,7 +823,11 @@ function CartPageContent() {
                   <button
                     type="button"
                     onClick={handleProceedToCheckout}
-                    disabled={proceeding || guestSyncing || checkoutBundleCount === 0}
+                    disabled={
+                      proceeding ||
+                      guestSyncing ||
+                      activeCheckoutBundles.length === 0
+                    }
                     className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-slate-900 px-5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {proceeding || guestSyncing ? (
@@ -784,7 +844,7 @@ function CartPageContent() {
             <CartPaginationControls
               page={pagination?.page || 1}
               totalPages={pagination?.totalPages || 1}
-              total={pagination?.total || checkoutBundleCount}
+              total={pagination?.total || savedBundleCount}
               limit={pagination?.limit || CART_PAGE_SIZE}
               onPageChange={handlePageChange}
             />

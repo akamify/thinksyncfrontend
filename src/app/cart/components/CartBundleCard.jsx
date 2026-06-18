@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import {
+  AlertTriangle,
   CalendarDays,
   Eye,
   Layers3,
@@ -38,6 +39,34 @@ function ImageFallback() {
       </div>
     </div>
   );
+}
+
+function getLifecycleBadge(bundle) {
+  const state = String(bundle?.cartLifecycle?.state || 'ACTIVE').toUpperCase();
+  if (state === 'UNAVAILABLE') {
+    return {
+      label: 'Needs review',
+      className: 'border-amber-200 bg-amber-50 text-amber-800',
+      message:
+        bundle?.cartLifecycle?.message ||
+        'This saved bundle is no longer available. Choose a new time or remove it.',
+    };
+  }
+  if (state === 'EXPIRED') {
+    return {
+      label: 'Expired',
+      className: 'border-slate-200 bg-slate-100 text-slate-700',
+      message: bundle?.cartLifecycle?.message || 'This saved bundle expired.',
+    };
+  }
+  if (state === 'CHECKOUT_COMPLETED') {
+    return {
+      label: 'Completed',
+      className: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+      message: bundle?.cartLifecycle?.message || '',
+    };
+  }
+  return null;
 }
 
 function DetailRow({ label, value, strong = false }) {
@@ -94,6 +123,7 @@ export default function CartBundleCard({
     bundle?.notes ||
     bundle?.selection?.notes ||
     '';
+  const lifecycleBadge = getLifecycleBadge(bundle);
 
   return (
     <>
@@ -136,6 +166,14 @@ export default function CartBundleCard({
             </div>
 
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              {lifecycleBadge ? (
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${lifecycleBadge.className}`}
+                >
+                  <AlertTriangle className="h-3 w-3" />
+                  {lifecycleBadge.label}
+                </span>
+              ) : null}
               <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700">
                 {categoryLabel}
               </span>
@@ -162,6 +200,13 @@ export default function CartBundleCard({
                 {bookingSummary?.displayEnd ? ` - ${bookingSummary.displayEnd}` : ''}
               </p>
             </div>
+
+            {lifecycleBadge?.message ? (
+              <div className="mt-2 flex items-start gap-2 rounded-[16px] border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium leading-5 text-amber-800">
+                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span>{lifecycleBadge.message}</span>
+              </div>
+            ) : null}
 
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
               <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-slate-500">
@@ -275,6 +320,11 @@ export default function CartBundleCard({
                 <div className="space-y-4">
                   <section className="rounded-[24px] border border-slate-200 bg-white p-4">
                     <h3 className="text-base font-semibold text-slate-950">Booking window</h3>
+                    {lifecycleBadge?.message ? (
+                      <div className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800">
+                        {lifecycleBadge.message}
+                      </div>
+                    ) : null}
                     <div className="mt-4 grid gap-3 sm:grid-cols-2">
                       <div className="rounded-2xl bg-slate-50 p-3">
                         <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">
