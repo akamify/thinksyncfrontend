@@ -56,6 +56,31 @@ function getBundleSignature(bundle = {}) {
   });
 }
 
+function hasStartedHourlyBookingWindow(selection = {}, referenceDate = new Date()) {
+  if (!selection?.canBook) return false;
+  if (normalizePlan(selection?.bookingType) !== 'hourly') return false;
+
+  const starts = [];
+  if (Array.isArray(selection?.selectedSlots)) {
+    selection.selectedSlots.forEach((slot) => {
+      if (slot?.start) starts.push(slot.start);
+    });
+  }
+  if (Array.isArray(selection?.bookingSegments)) {
+    selection.bookingSegments.forEach((segment) => {
+      if (segment?.startDateTime || segment?.start) {
+        starts.push(segment.startDateTime || segment.start);
+      }
+    });
+  }
+  if (selection?.startDateTime) starts.push(selection.startDateTime);
+
+  return starts.some((value) => {
+    const start = new Date(value);
+    return Number.isFinite(start.getTime()) && start.getTime() <= referenceDate.getTime();
+  });
+}
+
 export default function BookingCard({
   space: propSpace = null,
   spaceName: propSpaceName = '',
@@ -329,6 +354,12 @@ export default function BookingCard({
       return null;
     }
 
+    if (hasStartedHourlyBookingWindow(availabilitySelection)) {
+      setErrorMessage('This hourly slot has already started. Please choose a future time slot.');
+      setSuccessMessage('');
+      return null;
+    }
+
     try {
       setPendingAction(action);
       setErrorMessage('');
@@ -406,6 +437,12 @@ export default function BookingCard({
   const handleReserveNow = async () => {
     if (!space || !resource || !availabilitySelection?.canBook) {
       setErrorMessage('Select date, duration, or time slot before continuing to checkout.');
+      setSuccessMessage('');
+      return;
+    }
+
+    if (hasStartedHourlyBookingWindow(availabilitySelection)) {
+      setErrorMessage('This hourly slot has already started. Please choose a future time slot.');
       setSuccessMessage('');
       return;
     }

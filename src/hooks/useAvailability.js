@@ -223,6 +223,13 @@ function mergeContiguousSlots(slots = []) {
   return segments;
 }
 
+function hasSlotStarted(slot, referenceDate = new Date()) {
+  if (!slot?.start) return false;
+  const start = new Date(slot.start);
+  if (Number.isNaN(start.getTime())) return false;
+  return isSameDay(start, referenceDate) && start.getTime() <= referenceDate.getTime();
+}
+
 function buildDateKeysBetween(startDate, endDate) {
   const start = startOfDay(startDate);
   const end = startOfDay(endDate);
@@ -996,7 +1003,7 @@ export function useAvailability({
 
       const slots = buildHourlySlots(normalizedDay, startHour, endHour).map((slot) => {
         const slotBookings = getBookingsForSlot(slot, dayBookings);
-        const isPast = isSameDay(slot.start, now) ? slot.end.getTime() <= now.getTime() : false;
+        const isPast = hasSlotStarted(slot, now);
         const isBooked = slotBookings.length > 0;
 
         return {
@@ -1931,7 +1938,7 @@ export function useAvailability({
       if (isPlanPurchaseMode) return;
       if (!isDateInHourlyWindow(selectedDate)) return;
       const slot = hourlyAvailability[index];
-      if (!slot || !slot.available || slot.isPast) return;
+      if (!slot || !slot.available || slot.isPast || hasSlotStarted(slot)) return;
       setUserAdjustedSelection(true);
       setError('');
 
@@ -1960,7 +1967,7 @@ export function useAvailability({
 
           for (let cursor = start; cursor <= end; cursor += 1) {
             const availability = hourlyAvailability[cursor];
-            if (!availability || !availability.available || availability.isPast) {
+            if (!availability || !availability.available || availability.isPast || hasSlotStarted(availability)) {
               const merged = [...previous, index]
                 .filter((value, valueIndex, array) => array.indexOf(value) === valueIndex)
                 .sort((a, b) => a - b);
