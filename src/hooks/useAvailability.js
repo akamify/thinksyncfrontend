@@ -23,8 +23,6 @@ import {
   normalizePlan,
 } from '../utils/booking';
 
-const DEBUG_AVAIL = false;
-
 function normalizeBookings(bookings = []) {
   const getStatus = (booking) => String(booking?.status || 'confirmed').toLowerCase();
 
@@ -1295,14 +1293,6 @@ export function useAvailability({
       });
     });
   }, [activeTab, getDayMeta, now, visibleBookingsByDate]);
-
-  useEffect(() => {
-    if (!DEBUG_AVAIL) return;
-    console.log('[AVAIL] bookingTarget:', resolvedBookingTarget);
-    console.log('[AVAIL] allBookings:', allBookings.length);
-    console.log('[AVAIL] activeBookings:', activeBookings.length);
-    console.log('[AVAIL] visibleBookings:', visibleBookings.length);
-  }, [activeBookings.length, allBookings.length, resolvedBookingTarget, visibleBookings.length]);
 
   const monthCells = useMemo(() => buildMonthGrid(currentMonth), [currentMonth]);
   const datePickerMonths = useMemo(() => {

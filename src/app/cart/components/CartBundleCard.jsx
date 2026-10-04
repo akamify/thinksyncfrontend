@@ -90,6 +90,7 @@ export default function CartBundleCard({
   bundle,
   removing,
   onRemove,
+  onRecover,
   resourcePreview,
 }) {
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -123,7 +124,9 @@ export default function CartBundleCard({
     bundle?.notes ||
     bundle?.selection?.notes ||
     '';
+  const lifecycleState = String(bundle?.cartLifecycle?.state || 'ACTIVE').toUpperCase();
   const lifecycleBadge = getLifecycleBadge(bundle);
+  const canRecoverExpiredBundle = lifecycleState === 'EXPIRED' && typeof onRecover === 'function';
 
   return (
     <>
@@ -202,9 +205,20 @@ export default function CartBundleCard({
             </div>
 
             {lifecycleBadge?.message ? (
-              <div className="mt-2 flex items-start gap-2 rounded-[16px] border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium leading-5 text-amber-800">
-                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                <span>{lifecycleBadge.message}</span>
+              <div className="mt-2 rounded-[16px] border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium leading-5 text-amber-800">
+                <div className="flex items-start gap-2">
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <span>{lifecycleBadge.message}</span>
+                </div>
+                {canRecoverExpiredBundle ? (
+                  <button
+                    type="button"
+                    onClick={onRecover}
+                    className="mt-2 inline-flex h-8 items-center justify-center rounded-full border border-amber-300 bg-white px-3 text-[11px] font-semibold text-amber-800 transition hover:bg-amber-100"
+                  >
+                    Choose other time slot
+                  </button>
+                ) : null}
               </div>
             ) : null}
 

@@ -4,7 +4,13 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation';
 import { CalendarDays, ChevronDown, Loader2, ShoppingCart, Trash2 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { createBookingDraft, getAccessToken, listBookingDrafts } from '../../../lib/api';
+import {
+  createBookingDraft,
+  createInternalWorkspaceBooking,
+  getAccessToken,
+  listBookingDrafts,
+  updateBookingDraft,
+} from '../../../lib/api';
 import { addGuestCartBundle, readGuestCartBundles } from '../../../lib/guestCart';
 import { CART_BUNDLES_QUERY_KEY } from '../../../hooks/useCartBundles';
 import { useSpaceStore } from '../../../store/useSpaceStore';
@@ -21,6 +27,7 @@ import {
   normalizePricing,
 } from '../../../utils/booking';
 import ShopAddonQuantityControl from './ShopAddonQuantityControl';
+import { useAuth } from '../../../context/AuthContext';
 
 function formatMoney(value) {
   return Number(Math.round(Number(value || 0))).toLocaleString('en-IN');
@@ -40,10 +47,22 @@ function toIsoSignature(value) {
 
 function getPrimaryResourceIdFromBundle(bundle = {}) {
   const primary = bundle?.selection?.primaryItem || {};
-  if (String(primary?.source || '').toLowerCase() === 'resource' && primary?.id) {
-    return String(primary.id);
+  const primarySource = String(primary?.source || '').toLowerCase();
+  if ((primarySource === 'resource' || primarySource === 'addon') && primary?.id) {
+    return `${primarySource}:${String(primary.id)}`;
   }
-  return String(bundle?.resources?.[0]?.resourceId || '');
+
+  const resourceId = bundle?.resources?.[0]?.resourceId;
+  if (resourceId) {
+    return `resource:${String(resourceId)}`;
+  }
+
+  const addonId = bundle?.addons?.[0]?.addonId;
+  if (addonId) {
+    return `addon:${String(addonId)}`;
+  }
+
+  return '';
 }
 
 function getBundleSignature(bundle = {}) {
@@ -88,6 +107,7 @@ export default function BookingCard({
 }) {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const auth = useAuth() || {};
   const selectedSpace = useSpaceStore((state) => state.selectedSpace);
   const setSelectedSpace = useSpaceStore((state) => state.setSelectedSpace);
   const setBaseItem = useSpaceStore((state) => state.setBaseItem);
@@ -103,12 +123,14 @@ export default function BookingCard({
   const additionalResources = useWorkingDraftStore((state) => state.additionalResources);
   const addons = useWorkingDraftStore((state) => state.addons);
   const availabilitySelection = useWorkingDraftStore((state) => state.availabilitySelection);
+  const sourceBundleId = useWorkingDraftStore((state) => state.sourceBundleId);
   const setSelectedPlan = useWorkingDraftStore((state) => state.setSelectedPlan);
   const addShopAddon = useWorkingDraftStore((state) => state.addShopAddon);
   const setShopAddonQuantity = useWorkingDraftStore((state) => state.setShopAddonQuantity);
   const removeAddon = useWorkingDraftStore((state) => state.removeAddon);
   const removeAdditionalResource = useWorkingDraftStore((state) => state.removeAdditionalResource);
   const clearDraft = useWorkingDraftStore((state) => state.clearDraft);
+
 
   const [pendingAction, setPendingAction] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
@@ -121,10 +143,80 @@ export default function BookingCard({
   const space = propSpace || selectedSpace || null;
   const normalizedAddons = Array.isArray(addons) ? addons : [];
   const normalizedAdditionalResources = Array.isArray(additionalResources) ? additionalResources : [];
+  const accountType = auth.accountType || null;
+  const hasInternalWorkspaceAccess =
+    Boolean(space?.workspaceAccess?.hasInternalWorkspaceAccess) ||
+    Boolean(auth?.workspaceAccess?.hasInternalWorkspaceAccess);
+  const isEmployeeInternalWorkspaceFlow =
+    accountType === 'employee' && hasInternalWorkspaceAccess;
+  const handleShopAddonIncrease = useCallback(
+    (addon) => {
+      addShopAddon(addon, {
+        allowWithoutResource: isEmployeeInternalWorkspaceFlow && !resource,
+      });
+    },
+    [addShopAddon, isEmployeeInternalWorkspaceFlow, resource]
+  );
+  const zeroPricing = useMemo(
+    () => ({
+      hourly: 0,
+      daily: 0,
+      weekly: 0,
+      monthly: 0,
+      show: {
+        hourly: false,
+        daily: false,
+        weekly: false,
+        monthly: false,
+      },
+    }),
+    []
+  );
+
+  const prepareResourceForEmployeeFlow = useCallback(
+    (item) => {
+      if (!item || !isEmployeeInternalWorkspaceFlow) return item;
+      return {
+        ...item,
+        pricing: zeroPricing,
+        unitPrice: 0,
+        meta: {
+          ...(item?.meta || {}),
+          pricing: zeroPricing,
+          prices: zeroPricing,
+          internalBookingOnly: true,
+        },
+      };
+    },
+    [isEmployeeInternalWorkspaceFlow, zeroPricing]
+  );
+
+  const preparedResource = useMemo(
+    () => prepareResourceForEmployeeFlow(resource),
+    [prepareResourceForEmployeeFlow, resource]
+  );
+  const preparedAdditionalResources = useMemo(
+    () => normalizedAdditionalResources.map((item) => prepareResourceForEmployeeFlow(item)),
+    [normalizedAdditionalResources, prepareResourceForEmployeeFlow]
+  );
+  const selectedPaidAddons = useMemo(
+    () =>
+      normalizedAddons.filter(
+        (addon) =>
+          String(addon?.type || '').toLowerCase() === 'shop' &&
+          Number(addon?.price || addon?.unitPrice || 0) > 0
+      ),
+    [normalizedAddons]
+  );
+  const hasPaidAddonsSelected = selectedPaidAddons.length > 0;
+  const isEmployeeAddonOnlyFlow =
+    isEmployeeInternalWorkspaceFlow && !preparedResource?.id && normalizedAddons.length > 0;
+  const firstSelectedAddon = normalizedAddons[0] || null;
+  const employeeAddonOnlyReady = isEmployeeAddonOnlyFlow && Boolean(availabilitySelection?.canBook);
 
   const resourcePricing = useMemo(
-    () => normalizePricing(resource?.pricing, 0),
-    [resource?.pricing]
+    () => normalizePricing(preparedResource?.pricing, 0),
+    [preparedResource?.pricing]
   );
 
   const selectedPlan = useMemo(() => {
@@ -145,12 +237,12 @@ export default function BookingCard({
   }, [availabilitySelection?.bookingType, availabilitySelection?.chargeLines, selectedPlan]);
 
   const availablePlanKeys = useMemo(() => {
-    if (!resource?.pricing) return [];
+    if (!preparedResource?.pricing) return [];
     return ['hourly', 'daily', 'weekly', 'monthly'].filter(
       (key) =>
-        Number(resource.pricing?.[key] || 0) > 0 && resource.pricing?.show?.[key] !== false
+        Number(preparedResource.pricing?.[key] || 0) > 0 && preparedResource.pricing?.show?.[key] !== false
     );
-  }, [resource?.pricing]);
+  }, [preparedResource?.pricing]);
 
   const appliedPlanKey = useMemo(() => {
     const autoPlan = normalizePlan(availabilitySelection?.autoSwitchedPlan || '');
@@ -180,9 +272,9 @@ export default function BookingCard({
   const pricingModeLocked = useMemo(() => {
     return Boolean(
       resource &&
-        availabilitySelection?.canBook &&
-        availabilitySelection?.bookingType &&
-        normalizePlan(availabilitySelection.bookingType) !== 'mixed'
+      availabilitySelection?.canBook &&
+      availabilitySelection?.bookingType &&
+      normalizePlan(availabilitySelection.bookingType) !== 'mixed'
     );
   }, [availabilitySelection?.bookingType, availabilitySelection?.canBook, resource]);
 
@@ -216,19 +308,19 @@ export default function BookingCard({
       }
 
       const qty = Math.max(1, Number(item?.qty || 1));
-      const itemPricing = getItemPricing(item);
+      const itemPricing = getItemPricing(prepareResourceForEmployeeFlow(item));
       const chargeLines =
         availabilitySelection?.canBook &&
-        Array.isArray(availabilitySelection?.chargeLines) &&
-        availabilitySelection.chargeLines.length > 0
+          Array.isArray(availabilitySelection?.chargeLines) &&
+          availabilitySelection.chargeLines.length > 0
           ? availabilitySelection.chargeLines
           : [
-              {
-                planType: selectedPlan,
-                units: 1,
-                label: `${humanize(selectedPlan)} rate`,
-              },
-            ];
+            {
+              planType: selectedPlan,
+              units: 1,
+              label: `${humanize(selectedPlan)} rate`,
+            },
+          ];
 
       return buildChargeBreakdown(
         itemPricing,
@@ -304,7 +396,105 @@ export default function BookingCard({
   }, [selectedItems]);
 
   const bundleItemCount = normalizedAdditionalResources.length + normalizedAddons.length;
+  const shouldShowBundleToggle = (resource || isEmployeeAddonOnlyFlow) && bundleItemCount > 0;
+  const showMonetaryTotals = Number(pricingTotals.total || 0) > 0;
+  const showIncludedPricing = isEmployeeInternalWorkspaceFlow && !showMonetaryTotals;
   const saving = pendingAction !== '';
+
+  const buildEmployeeAddonOnlyDraftPayload = useCallback(
+    (draftStage = 'cart') => {
+      if (!space?._id || !normalizedAddons.length || !availabilitySelection?.canBook) return null;
+
+      const startDateTime = availabilitySelection?.startDateTime;
+      const endDateTime = availabilitySelection?.endDateTime;
+      const firstAddon = normalizedAddons[0];
+      const lineItems = normalizedAddons.map((addon, index) => ({
+        id: String(addon.id || index) + '-addon',
+        refId: addon.id,
+        source: 'addon',
+        name: addon.title || addon.name || 'Add-on',
+        type: addon.type || 'shop',
+        qty: Math.max(1, Number(addon.qty || addon.quantity || 1)),
+        unit: Number(addon.price || addon.unitPrice || 0),
+        detail: 'Employee add-on order',
+      }));
+      const subtotal = Math.round(
+        lineItems.reduce((sum, item) => sum + Number(item.unit || 0) * Number(item.qty || 1), 0)
+      );
+      const gstAmount = Math.round(subtotal * 0.18);
+      const totalAmount = Math.round(subtotal + gstAmount);
+
+      return {
+        draftStage,
+        sourceRoute:
+          typeof window !== 'undefined'
+            ? String(window.location.pathname || '') + String(window.location.search || '')
+            : '',
+        space: {
+          spaceId: space._id,
+          slug: space.slug || '',
+          name: space.name || space.spaceType || 'Workspace',
+          spaceType: space.spaceType || 'workspace',
+        },
+        selection: {
+          mode: 'addon_only',
+          bookingType: normalizePlan(availabilitySelection?.bookingType || 'daily'),
+          durationCount: Number(availabilitySelection?.durationCount || 1) || 1,
+          timezone: 'Asia/Kolkata',
+          startDateTime,
+          endDateTime,
+          selectedDateKeys: Array.isArray(availabilitySelection?.selectedDateKeys)
+            ? availabilitySelection.selectedDateKeys
+            : [],
+          selectedSlots: Array.isArray(availabilitySelection?.selectedSlots)
+            ? availabilitySelection.selectedSlots
+            : [],
+          bookingSegments: Array.isArray(availabilitySelection?.bookingSegments)
+            ? availabilitySelection.bookingSegments
+            : [],
+          chargeLines: Array.isArray(availabilitySelection?.chargeLines)
+            ? availabilitySelection.chargeLines
+            : [],
+          selectedTimeRangeLabel: availabilitySelection?.selectedTimeRangeLabel || '',
+          selectedDateRangeLabel: availabilitySelection?.selectedDateRangeLabel || '',
+          summaryLabel: availabilitySelection?.summaryLabel || 'Employee add-on order',
+          planId: availabilitySelection?.planId || null,
+          purchaseIntent: 'BOOKING',
+          primaryItem: {
+            id: firstAddon.id,
+            source: 'addon',
+            name: firstAddon.title || firstAddon.name || 'Add-on',
+            type: firstAddon.type || 'shop',
+            qty: Math.max(1, Number(firstAddon.qty || firstAddon.quantity || 1)),
+            unitPrice: Number(firstAddon.price || firstAddon.unitPrice || 0),
+          },
+        },
+        resources: [],
+        addons: normalizedAddons.map((addon) => ({
+          addonId: addon.id,
+          name: addon.title || addon.name || 'Add-on',
+          type: addon.type || 'shop',
+          quantity: Math.max(1, Number(addon.qty || addon.quantity || 1)),
+          unitPriceSnapshot: Number(addon.price || addon.unitPrice || 0),
+        })),
+        pricingSummary: {
+          basePrice: subtotal,
+          gstPercentage: 18,
+          gstAmount,
+          discount: 0,
+          totalAmount,
+          couponCode: '',
+          lineItems,
+          currency: 'INR',
+        },
+        specialRequests: '',
+        checkout: {
+          paymentMethod: 'upi',
+        },
+      };
+    },
+    [availabilitySelection, normalizedAddons, space]
+  );
 
   useEffect(() => {
     if (!bundleItemsOpen) return undefined;
@@ -342,19 +532,19 @@ export default function BookingCard({
   }, [resource?.id]);
 
   const persistBundle = async (action = 'cart') => {
-    if (!space?._id || !resource?.id) {
+    if (!space?._id || (!resource?.id && !isEmployeeAddonOnlyFlow)) {
       setErrorMessage('');
       setSuccessMessage('');
       return null;
     }
 
-    if (action === 'cart' && !availabilitySelection?.canBook) {
+    if (!availabilitySelection?.canBook) {
       setErrorMessage('Select date, duration, or time slot before adding this bundle to cart.');
       setSuccessMessage('');
       return null;
     }
 
-    if (hasStartedHourlyBookingWindow(availabilitySelection)) {
+    if (!isEmployeeAddonOnlyFlow && hasStartedHourlyBookingWindow(availabilitySelection)) {
       setErrorMessage('This hourly slot has already started. Please choose a future time slot.');
       setSuccessMessage('');
       return null;
@@ -365,25 +555,46 @@ export default function BookingCard({
       setErrorMessage('');
       setSuccessMessage('');
 
-      const payload = buildCartBundleDraftPayload({
-        selectedSpace: space,
-        resource: {
-          ...resource,
-          selectedPlan,
-        },
-        additionalResources: normalizedAdditionalResources.map((item) => ({
-          ...item,
-          selectedPlan,
-        })),
-        addons: normalizedAddons,
-        selection: availabilitySelection,
-      });
+      const payload = isEmployeeAddonOnlyFlow
+        ? buildEmployeeAddonOnlyDraftPayload('cart')
+        : buildCartBundleDraftPayload({
+          selectedSpace: space,
+          resource: {
+            ...preparedResource,
+            selectedPlan,
+          },
+          additionalResources: preparedAdditionalResources.map((item) => ({
+            ...item,
+            selectedPlan,
+          })),
+          addons: normalizedAddons,
+          selection: availabilitySelection,
+        });
 
       if (!payload) {
         throw new Error('Unable to prepare this bundle.');
       }
 
       const nextSignature = getBundleSignature(payload);
+
+      if (sourceBundleId) {
+        try {
+          const updated = await updateBookingDraft(sourceBundleId, payload);
+          if (!updated?.success) {
+            throw new Error(updated?.error || 'Failed to update this cart bundle.');
+          }
+
+          await queryClient.invalidateQueries({ queryKey: CART_BUNDLES_QUERY_KEY });
+          setSuccessMessage('Cart bundle updated.');
+          return updated?.data?.draft?.id || updated?.data?.draft?._id || sourceBundleId;
+        } catch (updateError) {
+          if (Number(updateError?.response?.status || 0) !== 404) {
+            throw updateError;
+          }
+
+          useWorkingDraftStore.setState({ sourceBundleId: '' });
+        }
+      }
 
       if (!getAccessToken()) {
         const existingGuestBundle = readGuestCartBundles().find(
@@ -434,14 +645,69 @@ export default function BookingCard({
     setSuccessMessage((current) => current || 'Bundle saved to cart.');
   };
 
+  const buildInternalWorkspaceReservationPayload = useCallback(() => {
+    if (!space || !preparedResource || !availabilitySelection?.canBook) return null;
+
+    const bookingType =
+      availabilitySelection?.bookingType === 'mixed'
+        ? normalizePlan(
+          availabilitySelection?.chargeLines?.find((line) => line?.planType)?.planType ||
+          selectedPlan ||
+          'daily'
+        )
+        : normalizePlan(availabilitySelection?.bookingType || selectedPlan || 'daily');
+
+    return {
+      space: space._id,
+      spaceType: space.spaceType || 'resource',
+      bookingType,
+      resources: [preparedResource, ...preparedAdditionalResources].map((item) => ({
+        resourceId: item.id,
+        name: item.name || 'Resource',
+        type: item.type || '',
+        quantity: 1,
+        unitPrice: 0,
+      })),
+      bookingDuration: {
+        startDate: availabilitySelection?.startDateTime || null,
+        endDate: availabilitySelection?.endDateTime || null,
+        totalDays: Number(availabilitySelection?.durationCount || 0) || 0,
+        totalHours:
+          Number(
+            availabilitySelection?.bookingSegments?.reduce(
+              (sum, segment) => sum + Number(segment?.hours || segment?.durationHours || 0),
+              0
+            )
+          ) || 0,
+      },
+      startDateTime: availabilitySelection?.startDateTime || null,
+      endDateTime: availabilitySelection?.endDateTime || null,
+      timezone: 'Asia/Kolkata',
+      priceBreakdown: {
+        basePrice: 0,
+        gstPercentage: 18,
+        gstAmount: 0,
+        discount: 0,
+        totalAmount: 0,
+      },
+      totalAmount: 0,
+    };
+  }, [
+    availabilitySelection,
+    preparedAdditionalResources,
+    preparedResource,
+    selectedPlan,
+    space,
+  ]);
+
   const handleReserveNow = async () => {
-    if (!space || !resource || !availabilitySelection?.canBook) {
-      setErrorMessage('Select date, duration, or time slot before continuing to checkout.');
+    if (!space || (!resource && !isEmployeeAddonOnlyFlow) || !availabilitySelection?.canBook) {
+      setErrorMessage('Select date, duration, time slot, or employee add-ons before continuing.');
       setSuccessMessage('');
       return;
     }
 
-    if (hasStartedHourlyBookingWindow(availabilitySelection)) {
+    if (!isEmployeeAddonOnlyFlow && hasStartedHourlyBookingWindow(availabilitySelection)) {
       setErrorMessage('This hourly slot has already started. Please choose a future time slot.');
       setSuccessMessage('');
       return;
@@ -452,13 +718,48 @@ export default function BookingCard({
       setErrorMessage('');
       setSuccessMessage('');
 
+      if (isEmployeeAddonOnlyFlow) {
+        const addonOnlyPayload = buildEmployeeAddonOnlyDraftPayload('checkout');
+        const checkoutDraft = await createBookingDraft(addonOnlyPayload);
+        const draftId = checkoutDraft?.data?.draft?.id || checkoutDraft?.data?.draft?._id || '';
+
+        if (!checkoutDraft?.success || !draftId) {
+          throw new Error(checkoutDraft?.error || 'Unable to prepare checkout for these add-ons.');
+        }
+
+        router.push('/checkout/' + draftId);
+        return;
+      }
+
+      if (isEmployeeInternalWorkspaceFlow && !hasPaidAddonsSelected) {
+        const reservationPayload = buildInternalWorkspaceReservationPayload();
+
+        if (!reservationPayload) {
+          throw new Error('Reservation could not be prepared for this resource.');
+        }
+
+        const created = await createInternalWorkspaceBooking(reservationPayload);
+        if (!created?.success) {
+          throw new Error(created?.error || 'Unable to complete this reservation.');
+        }
+
+        clearDraft();
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ['space', space?.slug] }),
+          queryClient.invalidateQueries({ queryKey: CART_BUNDLES_QUERY_KEY }),
+        ]);
+        setSuccessMessage('Reservation confirmed successfully.');
+        router.refresh();
+        return;
+      }
+
       const restored = buildLegacyCheckoutStateFromWorkingDraft({
         selectedSpace: space,
         resource: {
-          ...resource,
+          ...preparedResource,
           selectedPlan,
         },
-        additionalResources: normalizedAdditionalResources.map((item) => ({
+        additionalResources: preparedAdditionalResources.map((item) => ({
           ...item,
           selectedPlan,
         })),
@@ -504,16 +805,29 @@ export default function BookingCard({
     setSelectedPlan(planKey);
   };
 
-  const headerTitle =
-    resource?.name || (propSpaceName || space?.name ? 'Select a resource' : 'Booking');
-  const headerSubtitle = resource?.type ? humanize(resource.type) : '';
-  const bookingModeLabel = availabilitySelection?.bookingType
-    ? availabilitySelection.bookingType === 'mixed'
-      ? 'Mixed pricing'
-      : `${humanize(availabilitySelection.bookingType)} pricing`
-    : resource
-      ? `${humanize(selectedPlan)} pricing`
-      : 'Bundle builder';
+  const headerTitle = isEmployeeAddonOnlyFlow
+    ? firstSelectedAddon?.title || firstSelectedAddon?.name || 'Selected add-ons'
+    : resource?.name || (propSpaceName || space?.name ? 'Select a resource' : 'Booking');
+  const headerSubtitle = isEmployeeAddonOnlyFlow
+    ? normalizedAddons.length > 1
+      ? `${normalizedAddons.length} add-ons selected`
+      : 'Employee add-on booking'
+    : resource?.type
+      ? humanize(resource.type)
+      : '';
+  const bookingModeLabel = isEmployeeAddonOnlyFlow
+    ? availabilitySelection?.canBook
+      ? 'Add-on scheduling ready'
+      : 'Choose availability'
+    : availabilitySelection?.bookingType
+      ? availabilitySelection.bookingType === 'mixed'
+        ? 'Mixed pricing'
+        : `${humanize(availabilitySelection.bookingType)} pricing`
+      : resource
+        ? isEmployeeInternalWorkspaceFlow
+          ? 'Internal resource booking'
+          : `${humanize(selectedPlan)} pricing`
+        : 'Bundle builder';
 
   return (
     <div
@@ -533,7 +847,7 @@ export default function BookingCard({
             </p>
           </div>
 
-          {resource && bundleItemCount > 0 ? (
+          {shouldShowBundleToggle ? (
             <button
               ref={bundleButtonRef}
               type="button"
@@ -552,19 +866,37 @@ export default function BookingCard({
         </div>
 
         {!resource ? (
-          <div className="mt-4 rounded-[20px] border border-dashed border-slate-200 bg-white px-4 py-6" />
+          isEmployeeAddonOnlyFlow ? (
+            <div className="mt-4 rounded-[20px] border border-dashed border-orange-200 bg-white px-4 py-5 text-sm text-slate-600">
+              <p className="font-semibold text-slate-900">Selected add-ons ready for scheduling</p>
+              <p className="mt-1">Pick an availability slot below to continue with this employee booking.</p>
+            </div>
+          ) : (
+            <div className="mt-4 rounded-[20px] border border-dashed border-slate-200 bg-white px-4 py-6" />
+          )
         ) : (
           <>
             <div className="mt-4 flex items-end gap-2">
-              <span className="text-3xl font-bold tracking-tight text-slate-900">
-                Rs. {formatMoney(currentPlanPrice)}
-              </span>
-              <span className="pb-1 text-sm font-semibold text-slate-500">
-                / {getPlanUnitLabel(effectivePlanKey)}
-              </span>
+              {isEmployeeInternalWorkspaceFlow ? (
+                <>
+                  <span className="rounded-full bg-emerald-100 px-3 py-1.5 text-sm font-semibold text-emerald-700">
+                    Included
+                  </span>
+                  <span className="pb-0.5 text-sm font-medium text-slate-500">No resource charge</span>
+                </>
+              ) : (
+                <>
+                  <span className="text-3xl font-bold tracking-tight text-slate-900">
+                    Rs. {formatMoney(currentPlanPrice)}
+                  </span>
+                  <span className="pb-1 text-sm font-semibold text-slate-500">
+                    / {getPlanUnitLabel(effectivePlanKey)}
+                  </span>
+                </>
+              )}
             </div>
 
-            {availablePlanKeys.length > 1 ? (
+            {!isEmployeeInternalWorkspaceFlow && availablePlanKeys.length > 1 ? (
               <div className="mt-4 flex w-full rounded-2xl bg-white p-1 shadow-inner">
                 {availablePlanKeys.map((planKey) => {
                   const active = planKey === appliedPlanKey;
@@ -576,13 +908,12 @@ export default function BookingCard({
                       disabled={disabled}
                       onClick={() => handlePlanChange(planKey)}
                       aria-pressed={active}
-                      className={`flex-1 rounded-xl px-3 py-2 text-sm font-semibold transition ${
-                        active
+                      className={`flex-1 rounded-xl px-3 py-2 text-sm font-semibold transition ${active
                           ? 'bg-slate-900 text-white'
                           : disabled
                             ? 'cursor-not-allowed text-slate-300'
                             : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                      }`}
+                        }`}
                       title={
                         disabled
                           ? `${humanize(appliedPlanKey)} pricing is active for the current availability selection.`
@@ -599,7 +930,7 @@ export default function BookingCard({
         )}
       </div>
 
-      {resource && bundleItemsOpen ? (
+      {shouldShowBundleToggle && bundleItemsOpen ? (
         <div
           ref={bundlePopoverRef}
           className="absolute right-5 top-[92px] z-30 w-[min(360px,calc(100%-2.5rem))] rounded-[24px] border border-slate-200 bg-white p-3 shadow-[0_24px_80px_rgba(15,23,42,0.18)]"
@@ -696,7 +1027,7 @@ export default function BookingCard({
                         <ShopAddonQuantityControl
                           quantity={quantity}
                           onDecrease={() => setShopAddonQuantity(addon.id, quantity - 1)}
-                          onIncrease={() => addShopAddon(addon)}
+                          onIncrease={() => handleShopAddonIncrease(addon)}
                           disableIncrease={!canIncrease}
                           compact
                           className="border-slate-200 bg-white text-slate-800"
@@ -711,7 +1042,56 @@ export default function BookingCard({
         </div>
       ) : null}
 
-      {resource ? (
+      {isEmployeeAddonOnlyFlow && normalizedAddons.length > 0 ? (
+        <div className="mt-4 space-y-3 rounded-[22px] border border-orange-100 bg-orange-50/60 p-4">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-orange-700">
+                Selected add-ons
+              </p>
+              <p className="mt-1 text-sm text-slate-600">
+                Your add-ons are added. Choose an availability slot to continue.
+              </p>
+            </div>
+            <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-orange-700 shadow-sm">
+              {normalizedAddons.length} selected
+            </span>
+          </div>
+
+          <div className="space-y-2">
+            {normalizedAddons.map((addon) => {
+              const quantity = Math.max(1, Number(addon.qty || addon.quantity || 1));
+              const addonTotal = Math.round(Number(addon.price || addon.unitPrice || 0) * quantity);
+              return (
+                <div
+                  key={'selected-addon-' + addon.id}
+                  className="flex items-center justify-between gap-3 rounded-2xl bg-white px-3 py-3 shadow-sm"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-slate-900">
+                      {addon.title || addon.name}
+                    </p>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      Qty {quantity}
+                      {addonTotal > 0 ? ' • Rs. ' + formatMoney(addonTotal) : ' • Included'}
+                    </p>
+                  </div>
+
+                  <ShopAddonQuantityControl
+                    quantity={quantity}
+                    onDecrease={() => setShopAddonQuantity(addon.id, quantity - 1)}
+                    onIncrease={() => handleShopAddonIncrease(addon)}
+                    compact
+                    className="border-slate-200 bg-white text-slate-800"
+                  />
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+
+      {resource || isEmployeeAddonOnlyFlow ? (
         <div className="mt-4 rounded-[22px] border border-slate-200 bg-slate-50 p-4">
           <div className="flex items-center justify-between gap-4">
             <div className="min-w-0">
@@ -719,22 +1099,28 @@ export default function BookingCard({
                 Bundle total
               </p>
               <p className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
-                Rs. {formatMoney(pricingTotals.total)}
+                {showMonetaryTotals ? 'Rs. ' + formatMoney(pricingTotals.total) : 'Included'}
               </p>
               <p className="mt-1 text-xs text-slate-500">
-                Resource + selected shop add-ons
+                {isEmployeeAddonOnlyFlow
+                  ? showMonetaryTotals
+                    ? 'Selected employee add-ons'
+                    : 'No add-on charges selected yet'
+                  : showIncludedPricing
+                    ? 'No resource charge'
+                    : 'Resource + selected shop add-ons'}
               </p>
             </div>
 
             <div className="min-w-[132px] rounded-[20px] bg-white px-4 py-3 text-right shadow-sm">
               <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
-                Subtotal
+                {showMonetaryTotals ? 'Subtotal' : 'Pricing'}
               </p>
               <p className="mt-2 text-lg font-bold text-slate-900">
-                Rs. {formatMoney(pricingTotals.subtotal)}
+                {showMonetaryTotals ? 'Rs. ' + formatMoney(pricingTotals.subtotal) : 'Included'}
               </p>
               <p className="mt-1 text-xs text-slate-500">
-                GST Rs. {formatMoney(pricingTotals.gstAmount)}
+                {showMonetaryTotals ? 'GST Rs. ' + formatMoney(pricingTotals.gstAmount) : 'No resource charge'}
               </p>
             </div>
           </div>
@@ -757,7 +1143,7 @@ export default function BookingCard({
         <button
           type="button"
           onClick={handleReserveNow}
-          disabled={!resource || saving || !availabilitySelection?.canBook}
+          disabled={(!resource && !isEmployeeAddonOnlyFlow) || saving || !availabilitySelection?.canBook}
           className="inline-flex h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-full bg-gradient-to-r from-orange-500 to-orange-600 px-4 text-sm font-semibold text-white shadow-[0_10px_25px_rgba(249,115,22,0.22)] transition hover:from-orange-600 hover:to-orange-700 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {pendingAction === 'reserve' ? (
@@ -771,7 +1157,7 @@ export default function BookingCard({
         <button
           type="button"
           onClick={handleAddToCart}
-          disabled={!resource || saving}
+          disabled={(!resource && !isEmployeeAddonOnlyFlow) || saving || !availabilitySelection?.canBook}
           className="inline-flex h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-full border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-800 transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {pendingAction === 'cart' ? (
@@ -781,14 +1167,16 @@ export default function BookingCard({
           )}
           {pendingAction === 'cart'
             ? 'Saving bundle...'
-            : 'Add to Cart'}
+            : isEmployeeAddonOnlyFlow
+              ? 'Save Add-ons'
+              : 'Add to Cart'}
         </button>
 
         <div className="flex items-center justify-end gap-2 sm:col-span-2">
           <button
             type="button"
             onClick={handleClearDraft}
-            disabled={!resource}
+            disabled={!resource && normalizedAddons.length === 0}
             className="inline-flex h-10 items-center justify-center rounded-full px-3 text-sm font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
           >
             Clear Booking

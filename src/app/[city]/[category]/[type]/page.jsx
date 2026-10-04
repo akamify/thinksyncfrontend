@@ -34,9 +34,7 @@ import {
   getSpaceVariant,
   humanizeLabel,
   isPhysicalVisitEligible,
-  matchesWorkspaceFilters,
   slugifyText,
-  sortWorkspaceResults,
 } from '@/utils/workspaceExperience';
 
 const LISTINGS_PER_PAGE = 8;
@@ -218,6 +216,11 @@ export default function ListingPage({ params }) {
   const { city, category, type } = resolvedParams || {};
   const routeQuery = searchParams.get('q') || '';
   const parsedPage = Number.parseInt(searchParams.get('page') || '1', 10);
+  const nearMeActive = searchParams.get('near_me') === '1';
+  const nearLat = Number.parseFloat(searchParams.get('lat') || '');
+  const nearLng = Number.parseFloat(searchParams.get('lng') || '');
+  const nearRadius = Number.parseInt(searchParams.get('radius') || '20000', 10);
+  const explicitSort = searchParams.get('sort') || '';
   const currentPage = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
   const searchParamsString = searchParams.toString();
 
@@ -231,9 +234,9 @@ export default function ListingPage({ params }) {
       listingMode: routeListingMode,
       featuredOnly: false,
       search: routeQuery,
-      sort: 'popularity',
+      sort: nearMeActive ? 'distance' : explicitSort || 'popularity',
     }),
-    [city, routeSpaceType, routeListingMode, routeQuery]
+    [city, explicitSort, nearMeActive, routeSpaceType, routeListingMode, routeQuery]
   );
 
   const [filters, setFilters] = useState(defaults);
@@ -319,17 +322,20 @@ export default function ListingPage({ params }) {
 
   const backendFilters = useMemo(
     () => ({
-      city: filters.city === 'all' ? undefined : filters.city,
+      city: nearMeActive ? undefined : filters.city === 'all' ? undefined : filters.city,
       spaceType: filters.spaceType === 'all' ? undefined : filters.spaceType,
       longTerm: filters.listingMode === 'long-term',
       shortTerm: filters.listingMode === 'short-term',
       featuredOnly: filters.featuredOnly,
       sort: filters.sort,
       search: filters.search,
+      lat: nearMeActive && Number.isFinite(nearLat) && Number.isFinite(nearLng) ? nearLat : undefined,
+      lng: nearMeActive && Number.isFinite(nearLat) && Number.isFinite(nearLng) ? nearLng : undefined,
+      radius: nearMeActive ? nearRadius : undefined,
       page: currentPage,
       limit: LISTINGS_PER_PAGE,
     }),
-    [currentPage, filters]
+    [currentPage, filters, nearLat, nearLng, nearMeActive, nearRadius]
   );
 
   const {
@@ -357,13 +363,10 @@ export default function ListingPage({ params }) {
     staleTime: 1000 * 30,
   });
 
-  const displaySpaces = useMemo(() => {
-    const spaces = Array.isArray(listingData?.spaces) ? listingData.spaces : [];
-    return sortWorkspaceResults(
-      spaces.filter((space) => matchesWorkspaceFilters(space, filters)),
-      filters.sort
-    );
-  }, [listingData, filters]);
+  const displaySpaces = useMemo(
+    () => (Array.isArray(listingData?.spaces) ? listingData.spaces : []),
+    [listingData],
+  );
 
   const paginationMeta = listingData?.meta || {};
   const totalResults = Math.max(0, Number(paginationMeta.total || 0));

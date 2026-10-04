@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Icon from "@/components/ui/AppIcon";
 import { useAuth } from "@/context/AuthContext";
+import { navigateToLoginWithIntent } from "@/lib/auth";
 
 const MobileMenu = ({ isOpen, onClose, navigationItems, currentPath, solutionGroups }) => {
   const router = useRouter();
@@ -36,6 +37,11 @@ const MobileMenu = ({ isOpen, onClose, navigationItems, currentPath, solutionGro
     logout?.();
     onClose?.();
     router.replace("/");
+  };
+
+  const handleLogin = () => {
+    onClose?.();
+    navigateToLoginWithIntent(router);
   };
 
   return (
@@ -117,9 +123,9 @@ const MobileMenu = ({ isOpen, onClose, navigationItems, currentPath, solutionGro
             <div className="grid gap-2 px-4">
               {!isLoggedIn && (
                 <>
-                  <Link href="/login" onClick={onClose} className="flex items-center gap-4 px-5 py-4 text-slate-600 dark:text-slate-400 font-semibold">
+                  <button onClick={handleLogin} className="flex items-center gap-4 px-5 py-4 text-slate-600 dark:text-slate-400 font-semibold text-left">
                     <Icon name="UserCircleIcon" size={22} /> Login
-                  </Link>
+                  </button>
                   <Link href="/signup" onClick={onClose} className="flex items-center gap-4 px-5 py-4 text-slate-600 dark:text-slate-400 font-semibold">
                     <Icon name="UserPlusIcon" size={22} /> Sign Up
                   </Link>

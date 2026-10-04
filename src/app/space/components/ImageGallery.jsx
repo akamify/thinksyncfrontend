@@ -830,7 +830,7 @@ function CoworkingImageGallery({ space }) {
   );
 }
 
-export default function ImageGallery({ space, variant }) {
+export default function ImageGallery({ space, variant, useCompactGallery = false }) {
   const premiumGalleryVariants = [
     'private_office',
     'managed_office',
@@ -839,6 +839,10 @@ export default function ImageGallery({ space, variant }) {
   ];
 
   const isPremiumGallery = premiumGalleryVariants.includes(variant);
+
+  if (useCompactGallery) {
+    return <CoworkingImageGallery space={space} />;
+  }
 
   if (isPremiumGallery) {
     return <PrivateOfficeImageGallery space={space} />;

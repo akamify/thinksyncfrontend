@@ -278,9 +278,10 @@ export const useWorkingDraftStore = create((set, get) => ({
       availabilitySelection: null,
     })),
 
-  addShopAddon: (addon) =>
+  addShopAddon: (addon, options = {}) =>
     set((state) => {
-      if (!state.resource) return state;
+      const allowWithoutResource = options?.allowWithoutResource === true;
+      if (!state.resource && !allowWithoutResource) return state;
       const normalized = normalizeAddon(addon);
       const stockLimit = normalized.stock;
       if (stockLimit === 0) return state;
@@ -358,9 +359,10 @@ export const useWorkingDraftStore = create((set, get) => ({
       };
     }),
 
-  toggleShopAddon: (addon) =>
+  toggleShopAddon: (addon, options = {}) =>
     set((state) => {
-      if (!state.resource) return state;
+      const allowWithoutResource = options?.allowWithoutResource === true;
+      if (!state.resource && !allowWithoutResource) return state;
       const normalized = normalizeAddon(addon);
       const exists = state.addons.some((item) => item.id === normalized.id);
       return {

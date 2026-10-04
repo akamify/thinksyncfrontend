@@ -5,6 +5,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   getAccessToken,
+  getKycConfigAndStatus,
   passwordLogin,
   sendOtp,
   setAccessToken,
@@ -13,8 +14,8 @@ import {
 import { useAuth } from "../../context/AuthContext";
 import {
   getAuthIntentDestination,
-  getAuthUserFromResponse,
   getPostLoginDestination,
+  getResolvedAuthData,
   isSafeRelativePath,
   isValidIdentifier,
   normalizeIdentifier,
@@ -82,30 +83,36 @@ function UserLoginContent() {
     );
   }, [auth?.customRoles, auth?.loading, auth?.role, auth?.status, router, searchParams]);
 
-  const finishLogin = (response) => {
+  const resolveAuthData = async (response) => {
+    try {
+      const kycStatus = await getKycConfigAndStatus();
+      return getResolvedAuthData(response, kycStatus);
+    } catch (err) {
+      if (![401, 403].includes(Number(err?.response?.status))) {
+        console.error("Could not hydrate login auth state:", err);
+      }
+      return getResolvedAuthData(response);
+    }
+  };
+
+  const finishLogin = async (response) => {
     const accessToken = response?.accessToken ?? response?.token;
-    const user = response?.user ?? response;
 
     if (!accessToken) {
       throw new Error("No access token received.");
     }
 
     setAccessToken(accessToken);
-    const authUser = getAuthUserFromResponse(user);
-    setAuthData({
-      role: authUser.role,
-      status: authUser.status || "verified",
-      customRoles: authUser.customRoles,
-      user: authUser.user,
-    });
+    const authData = await resolveAuthData(response?.user ?? response);
+    setAuthData(authData);
 
     const nextParam = searchParams?.get("next");
     const fallbackDestination = isSafeRelativePath(nextParam)
       ? nextParam
       : getPostLoginDestination({
-          role: authUser.role,
-          status: authUser.status || "verified",
-          customRoles: authUser.customRoles,
+          role: authData.role,
+          status: authData.status || "verified",
+          customRoles: authData.customRoles,
         });
 
     manualRedirectRef.current = true;
@@ -168,7 +175,7 @@ function UserLoginContent() {
           setTwoFactorChallenge(response.challengeToken || "");
           setMessage("Enter your authenticator code to finish login.");
         } else {
-          finishLogin(response);
+          await finishLogin(response);
         }
       }
     } catch (err) {
@@ -208,7 +215,7 @@ function UserLoginContent() {
         backupCode: backupCode || undefined,
         rememberDevice,
       });
-      finishLogin(response);
+      await finishLogin(response);
     } catch (err) {
       const serverMessage = err?.response?.data?.message || err?.message;
       setError(serverMessage || "Two-factor verification failed.");

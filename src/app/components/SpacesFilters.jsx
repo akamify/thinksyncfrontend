@@ -12,6 +12,7 @@ import {
 
 const SORT_OPTIONS = [
   { value: "popularity", label: "Popularity" },
+  { value: "distance", label: "Nearest" },
   { value: "newest", label: "Newest" },
   { value: "price_low", label: "Price: Low to High" },
   { value: "price_high", label: "Price: High to Low" },

@@ -496,6 +496,26 @@ function CartPageContent() {
     }
   }, [cartSummaryQuery, refetch]);
 
+  const handleRecoverBundle = useCallback(
+    (bundle) => {
+      const bundleId = getBundleId(bundle);
+      const slug = String(bundle?.space?.slug || '').trim();
+      const resourceId = String(getBundlePrimaryResourceId(bundle) || '').trim();
+
+      if (!bundleId || !slug) return;
+
+      const nextSearch = new URLSearchParams();
+      nextSearch.set('from', '/cart');
+      nextSearch.set('recoverBundle', bundleId);
+      if (resourceId) {
+        nextSearch.set('recoverResource', resourceId);
+      }
+
+      router.push(`/space/${slug}?${nextSearch.toString()}`);
+    },
+    [router]
+  );
+
   const handleRemoveBundle = useCallback(
     async (bundleId) => {
       if (!bundleId) return;
@@ -751,6 +771,7 @@ function CartPageContent() {
                       bundle={bundle}
                       removing={removingBundleId === bundleId}
                       onRemove={() => handleRemoveBundle(bundleId)}
+                      onRecover={() => handleRecoverBundle(bundle)}
                       resourcePreview={{
                         ...primaryResource,
                         addons: getBundleAddonSummary(bundle),

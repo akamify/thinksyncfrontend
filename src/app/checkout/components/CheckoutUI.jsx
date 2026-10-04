@@ -335,10 +335,6 @@ export default function CheckoutUI({
                     </button>
                   </div>
                 </div>
-
-                <div className="mt-5 rounded-2xl bg-slate-50 px-4 py-3 text-xs leading-6 text-slate-500">
-                  Tip: open the browser console to inspect booking payload and response logs.
-                </div>
               </section>
             </div>
           </div>

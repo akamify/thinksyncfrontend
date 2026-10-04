@@ -248,10 +248,28 @@ function getImage(booking) {
     )
     : null;
 
+  const addonWithImage = Array.isArray(booking?.addons)
+    ? booking.addons.find((addon) => {
+        const addonSource = addon?.addonId || addon?.itemId || addon;
+        return Boolean(addonSource?.images?.[0]?.url || addon?.image);
+      })
+    : null;
+
   const resourceImage = resourceWithImage?.resourceId?.images?.[0]?.url || null;
+  const addonImage =
+    addonWithImage?.addonId?.images?.[0]?.url ||
+    addonWithImage?.itemId?.images?.[0]?.url ||
+    addonWithImage?.images?.[0]?.url ||
+    addonWithImage?.image ||
+    null;
+  const hasBookedResource = Array.isArray(booking?.resources) && booking.resources.length > 0;
   const spaceImage = booking?.space?.media?.images?.[0]?.url || null;
 
-  return booking?.displayImage || resourceImage || spaceImage || FALLBACK_IMAGE;
+  if (!hasBookedResource && addonImage) {
+    return addonImage;
+  }
+
+  return booking?.displayImage || resourceImage || addonImage || spaceImage || FALLBACK_IMAGE;
 }
 
 function getPrimaryBookingLabel(booking) {

@@ -224,10 +224,20 @@ export function getLoginRouteForPath(returnTo = null) {
   return intentId ? `/login?intent=${encodeURIComponent(intentId)}` : "/login";
 }
 
-export function redirectToLoginWithIntent(router, returnTo = null) {
+export function navigateToLoginWithIntent(router, returnTo = null, { replace = false } = {}) {
   const nextPath = getLoginRouteForPath(returnTo);
-  router?.replace?.(nextPath);
+
+  if (replace) {
+    router?.replace?.(nextPath);
+  } else {
+    router?.push?.(nextPath);
+  }
+
   return nextPath;
+}
+
+export function redirectToLoginWithIntent(router, returnTo = null) {
+  return navigateToLoginWithIntent(router, returnTo, { replace: true });
 }
 
 export function isAbsoluteUrl(value) {
@@ -260,5 +270,29 @@ export function getAuthUserFromResponse(response) {
       phoneNumber: result?.phoneNumber || null,
       profileImage: result?.profileImage || null,
     },
+  };
+}
+
+export function getResolvedAuthData(response, kycStatus = null) {
+  const result = response?.user ?? response ?? {};
+  const authUser = getAuthUserFromResponse(result);
+
+  return {
+    role: kycStatus?.role || authUser.role,
+    accountType: kycStatus?.accountType || result?.accountType || null,
+    companyId: kycStatus?.companyId || result?.companyId || null,
+    company: kycStatus?.company || result?.company || null,
+    workspaceAccess: kycStatus?.workspaceAccess || result?.workspaceAccess || null,
+    workspaceHome: kycStatus?.workspaceHome || result?.workspaceHome || null,
+    whiteLabel: kycStatus?.whiteLabel || result?.whiteLabel || null,
+    branding: kycStatus?.branding || result?.branding || null,
+    isEmployee: kycStatus?.isEmployee === true || result?.isEmployee === true,
+    isCompanyAdmin:
+      kycStatus?.isCompanyAdmin === true || result?.isCompanyAdmin === true,
+    status: kycStatus?.status || authUser.status || result?.status || null,
+    customRoles: Array.isArray(kycStatus?.customRoles)
+      ? kycStatus.customRoles
+      : authUser.customRoles,
+    user: authUser.user,
   };
 }

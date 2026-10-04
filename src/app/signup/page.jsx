@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useRouter } from "next/navigation";
-import { passwordSignup, registerAdminOtp } from "../../lib/api";
+import { passwordSignup } from "../../lib/api";
 import useUserRedirectIfLoggedIn from "../../hooks/useAdminRedirect";
 import {
   getUsernameError,
@@ -82,9 +82,12 @@ function UserRegistrationFormContent() {
         confirmPassword,
       });
       setMessage("Verification code sent successfully.");
-      router.push(
-        `/user-verification?identifier=${encodeURIComponent(id)}&source=signup`,
-      );
+      const nextQuery = new URLSearchParams({
+        identifier: id,
+        source: "signup",
+        username: name,
+      });
+      router.push(`/user-verification?${nextQuery.toString()}`);
     } catch (err) {
       setError(
         err?.response?.data?.message ||

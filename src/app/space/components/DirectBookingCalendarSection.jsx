@@ -33,12 +33,14 @@ function isDayClosed(space, date) {
   return Boolean(dayConfig && !dayConfig.isOpen);
 }
 
-export default function DirectBookingCalendarSection({ space, resource }) {
+export default function DirectBookingCalendarSection({ space, resource = null, bookingTargetOverride = null }) {
   const availabilitySelection = useWorkingDraftStore((state) => state.availabilitySelection);
   const setAvailabilitySelection = useWorkingDraftStore((state) => state.setAvailabilitySelection);
 
   const bookingTarget = useMemo(() => {
-    if (!space?._id || !resource?.id) return null;
+    if (!space?._id) return null;
+    if (bookingTargetOverride?.id) return bookingTargetOverride;
+    if (!resource?.id) return null;
 
     return {
       id: resource.id,
@@ -48,6 +50,7 @@ export default function DirectBookingCalendarSection({ space, resource }) {
       spaceType: space?.spaceType || resource?.meta?.spaceType || null,
     };
   }, [
+    bookingTargetOverride,
     resource?.id,
     resource?.label,
     resource?.meta?.spaceType,
@@ -65,18 +68,18 @@ export default function DirectBookingCalendarSection({ space, resource }) {
   const handleIsDayClosed = useCallback((date) => isDayClosed(space, date), [space]);
 
   const scopedInitialSelection = useMemo(() => {
-    if (!availabilitySelection || !resource?.id) return null;
-    const selectionResourceId =
+    if (!availabilitySelection || !bookingTarget?.id) return null;
+    const selectionTargetId =
       availabilitySelection?.bookingTarget?.resourceId || availabilitySelection?.bookingTarget?.id;
 
-    return String(selectionResourceId || '') === String(resource.id || '')
+    return String(selectionTargetId || '') === String(bookingTarget.id || '')
       ? availabilitySelection
       : null;
-  }, [availabilitySelection, resource?.id]);
+  }, [availabilitySelection, bookingTarget?.id]);
 
   const calendarKey = useMemo(() => {
-    return `${String(space?._id || '')}:${String(resource?.id || '')}`;
-  }, [resource?.id, space?._id]);
+    return `${String(space?._id || '')}:${String(bookingTarget?.id || '')}`;
+  }, [bookingTarget?.id, space?._id]);
 
   if (!space?._id || !bookingTarget) return null;
 

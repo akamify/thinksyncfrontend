@@ -7,6 +7,7 @@ import { dismissPendingReviewPrompt, getMyPendingReviews } from "@/lib/api";
 import WorkspaceReviewForm from "@/components/WorkspaceReviewForm";
 
 const SKIPPED_KEY = "thinksync_skipped_review_prompts";
+const SESSION_SHOWN_KEY = "thinksync_review_prompt_session_shown";
 const LOCAL_SNOOZE_DAYS = 7;
 
 function getSkippedIds() {
@@ -21,6 +22,22 @@ function getSkippedIds() {
   }
 }
 
+function wasPromptShownThisSession() {
+  try {
+    return sessionStorage.getItem(SESSION_SHOWN_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function markPromptShownThisSession() {
+  try {
+    sessionStorage.setItem(SESSION_SHOWN_KEY, "1");
+  } catch {
+    // Session storage is only used to avoid repeated modal interruptions in one browsing session.
+  }
+}
+
 function rememberSkippedId(bookingId) {
   try {
     const stored = JSON.parse(localStorage.getItem(SKIPPED_KEY) || "{}");
@@ -31,10 +48,15 @@ function rememberSkippedId(bookingId) {
   }
 }
 
-export default function PendingReviewPrompt() {
+export default function PendingReviewPrompt({ enabled = true }) {
   const [prompt, setPrompt] = useState(null);
 
   useEffect(() => {
+    if (!enabled || wasPromptShownThisSession()) {
+      setPrompt(null);
+      return undefined;
+    }
+
     let active = true;
 
     getMyPendingReviews()
@@ -44,6 +66,9 @@ export default function PendingReviewPrompt() {
         const next = (result?.data || []).find(
           (item) => !skippedIds.has(String(item.bookingId)),
         );
+        if (next) {
+          markPromptShownThisSession();
+        }
         setPrompt(next || null);
       })
       .catch(() => {
@@ -53,7 +78,7 @@ export default function PendingReviewPrompt() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [enabled]);
 
   if (!prompt) return null;
 

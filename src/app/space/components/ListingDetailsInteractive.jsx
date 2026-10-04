@@ -1,10 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../../../context/AuthContext';
-import { fetchSpaceDetails } from '../../../lib/api';
+import { fetchSpaceDetails, getBookingDraft } from '../../../lib/api';
 import { useSpaceStore } from '../../../store/useSpaceStore';
 import { useWorkingDraftStore } from '../../../store/useWorkingDraftStore';
 import { buildContextualDetailBreadcrumbItems } from '../../../utils/breadcrumbs';
@@ -70,19 +70,22 @@ function getFaqListingMode(space, variant) {
   return '';
 }
 
-export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
+export default function ListingDetailsInteractive({ slug, fromRoute = '', recoverBundleId = '', recoverResourceId = '' }) {
   const { data, isError, isLoading } = useQuery({
     queryKey: ['space', slug],
     queryFn: () => fetchSpaceDetails(slug),
     enabled: !!slug,
-    staleTime: 1000 * 60 * 5,
-    refetchOnWindowFocus: false,
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
   });
 
   const setSelectedSpace = useSpaceStore((state) => state.setSelectedSpace);
   const clearIfDifferentSpace = useWorkingDraftStore((state) => state.clearIfDifferentSpace);
+  const hydrateFromBundle = useWorkingDraftStore((state) => state.hydrateFromBundle);
   const selectedResource = useWorkingDraftStore((state) => state.resource);
   const selectedAddons = useWorkingDraftStore((state) => state.addons);
+  const availabilitySelection = useWorkingDraftStore((state) => state.availabilitySelection);
   const addShopAddon = useWorkingDraftStore((state) => state.addShopAddon);
   const setShopAddonQuantity = useWorkingDraftStore((state) => state.setShopAddonQuantity);
 
@@ -96,6 +99,7 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
   const [tourBookingOpen, setTourBookingOpen] = useState(false);
   const [leadConsultant, setLeadConsultant] = useState(null);
   const [leadContext, setLeadContext] = useState(null);
+  const recoveryHydratedRef = useRef(false);
 
   useEffect(() => {
     if (data) {
@@ -103,13 +107,24 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
     }
   }, [data, setSelectedSpace]);
 
+  const recoveryDraftQuery = useQuery({
+    queryKey: ['booking-draft-recovery', recoverBundleId],
+    queryFn: () => getBookingDraft(recoverBundleId),
+    enabled: Boolean(recoverBundleId),
+    staleTime: 0,
+    refetchOnMount: 'always',
+  });
+
   const space = data || null;
   const spaceType = space?.spaceType || null;
   const variant = useMemo(() => getSpaceVariant(space || { spaceType }), [space, spaceType]);
+  const hasInternalWorkspaceAccess =
+    Boolean(space?.workspaceAccess?.hasInternalWorkspaceAccess) ||
+    Boolean(auth?.workspaceAccess?.hasInternalWorkspaceAccess);
   const isInternalWorkspaceFlow =
     isEmployee &&
-    Boolean(space?.workspaceAccess?.hasInternalWorkspaceAccess) &&
-    ['private_office', 'coworking_long_term'].includes(variant);
+    hasInternalWorkspaceAccess &&
+    ['private_office', 'coworking_long_term', 'managed_office'].includes(variant);
   const ui = useMemo(
     () => getUIVisibility(space, { isWorkspaceEmployeeFlow: isInternalWorkspaceFlow }),
     [isInternalWorkspaceFlow, space]
@@ -121,6 +136,52 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
       clearIfDifferentSpace(space._id);
     }
   }, [clearIfDifferentSpace, space?._id]);
+
+  useEffect(() => {
+    recoveryHydratedRef.current = false;
+  }, [recoverBundleId]);
+
+  useEffect(() => {
+    const recoveredDraft = recoveryDraftQuery?.data?.data?.draft || null;
+    if (!recoverBundleId || !space?._id || !recoveredDraft || recoveryHydratedRef.current) {
+      return;
+    }
+
+    if (String(recoveredDraft?.space?.spaceId || '') !== String(space._id || '')) {
+      return;
+    }
+
+    hydrateFromBundle({ bundle: recoveredDraft, space });
+    recoveryHydratedRef.current = true;
+
+    const focusQuery =
+      recoverResourceId ||
+      recoveredDraft?.resources?.[0]?.resourceId ||
+      recoveredDraft?.selection?.primaryItem?.id ||
+      '';
+
+    window.setTimeout(() => {
+      if (focusQuery) {
+        window.dispatchEvent(
+          new CustomEvent('space:focus-resource', {
+            detail: { query: String(focusQuery) },
+          })
+        );
+      }
+
+      const availabilitySection = document.getElementById('availability-section');
+      availabilitySection?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      });
+    }, 180);
+  }, [
+    hydrateFromBundle,
+    recoverBundleId,
+    recoverResourceId,
+    recoveryDraftQuery?.data,
+    space,
+  ]);
 
   const handleConsultantResolved = useCallback((consultant, context) => {
     setLeadConsultant(consultant || null);
@@ -154,6 +215,8 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
   const faqCityLabel = getSpaceCityLabel(space);
   const faqListingMode = getFaqListingMode(space, variant);
   const selectedAddonIds = selectedAddons.map((addon) => addon.id);
+  const hasEmployeeAddonOnlySelection =
+    isInternalWorkspaceFlow && !selectedResource && selectedAddons.length > 0;
   const selectedAddonQuantities = Object.fromEntries(
     selectedAddons.map((addon) => [String(addon.id), Number(addon.qty || 1)])
   );
@@ -161,7 +224,13 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
   const listingHeroContent = (
     <div className="space-y-0">
       <div className="-mx-2 overflow-hidden sm:mx-0 lg:hidden">
-        <ImageGallery space={space} spaceType={spaceType} role={role} variant={variant} />
+        <ImageGallery
+          space={space}
+          spaceType={spaceType}
+          role={role}
+          variant={variant}
+          useCompactGallery={isInternalWorkspaceFlow}
+        />
       </div>
 
       <div className="px-2 pt-3 lg:hidden">
@@ -177,7 +246,13 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
         <ListingHeroHeader space={space} />
 
         <div className="mt-3">
-          <ImageGallery space={space} spaceType={spaceType} role={role} variant={variant} />
+          <ImageGallery
+            space={space}
+            spaceType={spaceType}
+            role={role}
+            variant={variant}
+            useCompactGallery={isInternalWorkspaceFlow}
+          />
         </div>
       </div>
     </div>
@@ -229,12 +304,26 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
             </section>
           ) : null}
 
-          {ui.booking && selectedResource ? (
+          {ui.booking && (selectedResource || hasEmployeeAddonOnlySelection) ? (
             <section
               id="availability-section"
               className="rounded-[32px] border border-slate-200 bg-white p-4 shadow-sm sm:p-5"
             >
-              <DirectBookingCalendarSection space={space} resource={selectedResource} />
+              <DirectBookingCalendarSection
+                space={space}
+                resource={selectedResource}
+                bookingTargetOverride={
+                  hasEmployeeAddonOnlySelection
+                    ? {
+                        id: 'employee-addon-only',
+                        resourceId: 'employee-addon-only',
+                        mode: 'addon_only',
+                        name: 'Employee add-on order',
+                        spaceType: space?.spaceType || null,
+                      }
+                    : null
+                }
+              />
             </section>
           ) : null}
 
@@ -255,8 +344,16 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
                 role={role}
                 variant={variant}
                 onEnquire={openAddonEnquiry}
-                onShopAdd={addShopAddon}
-                onShopIncrease={(addon) => addShopAddon(addon)}
+                onShopAdd={(addon) =>
+                  addShopAddon(addon, {
+                    allowWithoutResource: isInternalWorkspaceFlow && !selectedResource,
+                  })
+                }
+                onShopIncrease={(addon) =>
+                  addShopAddon(addon, {
+                    allowWithoutResource: isInternalWorkspaceFlow && !selectedResource,
+                  })
+                }
                 onShopDecrease={(addon) =>
                   setShopAddonQuantity(
                     addon,
@@ -266,6 +363,9 @@ export default function ListingDetailsInteractive({ slug, fromRoute = '' }) {
                 selectedResource={selectedResource}
                 selectedAddonIds={selectedAddonIds}
                 selectedAddonQuantities={selectedAddonQuantities}
+                allowAddonWithoutResource={isInternalWorkspaceFlow}
+                hasActiveAddonOnlySelection={hasEmployeeAddonOnlySelection}
+                availabilityReady={Boolean(availabilitySelection?.canBook)}
               />
             </section>
           ) : null}

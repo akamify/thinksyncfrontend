@@ -1,38 +1,73 @@
-'use client';
+"use client";
 
-import { useState, useEffect } from 'react';
-import Link from 'next/link';
-import Image from 'next/image';
-import { usePathname } from 'next/navigation';
-import { motion, AnimatePresence } from 'framer-motion';
-import Icon from '@/components/ui/AppIcon';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import Link from "next/link";
+import Image from "next/image";
+import { usePathname } from "next/navigation";
+import {
+  AnimatePresence,
+  motion,
+  useReducedMotion,
+} from "framer-motion";
+import {
+  ArrowUp,
+  BadgeCheck,
+  BookOpen,
+  BriefcaseBusiness,
+  Building2,
+  ChevronRight,
+  CircleHelp,
+  ExternalLink,
+  Facebook,
+  FileText,
+  Globe2,
+  Instagram,
+  Linkedin,
+  LockKeyhole,
+  Mail,
+  MapPin,
+  ShieldCheck,
+  Sparkles,
+  Twitter,
+} from "lucide-react";
 
-const MARKETPLACE_SELECTED_CITY_KEY = 'marketplaceSelectedCity';
-const ADMIN_DOCS_URL = 'https://admin.thinksyncspace.com/docs';
-const ADMIN_LOGIN_URL = 'https://admin.thinksyncspace.com/login';
+const MARKETPLACE_SELECTED_CITY_KEY =
+  "marketplaceSelectedCity";
 
-const ADMIN_SPACE_URL = 'https://admin.thinksyncspace.com/admin/spaces';
+const ADMIN_DOCS_URL =
+  "https://admin.thinksyncspace.com/docs";
+
+const ADMIN_LOGIN_URL =
+  "https://admin.thinksyncspace.com/login";
+
+const ADMIN_SPACE_URL =
+  "https://admin.thinksyncspace.com/admin/spaces";
 
 const NON_CITY_SEGMENTS = new Set([
-  'about',
-  'blogs',
-  'compare',
-  'consultants',
-  'cookies',
-  'custom-plan',
-  'dashboard',
-  'docs',
-  'interior-design',
-  'list-space',
-  'login',
-  'pages',
-  'privacy',
-  'real-estate',
-  'refunds',
-  'schedule-visit',
-  'spaces',
-  'support',
-  'terms',
+  "about",
+  "blogs",
+  "compare",
+  "consultants",
+  "cookies",
+  "custom-plan",
+  "dashboard",
+  "docs",
+  "interior-design",
+  "list-space",
+  "login",
+  "pages",
+  "privacy",
+  "real-estate",
+  "refunds",
+  "schedule-visit",
+  "spaces",
+  "support",
+  "terms",
 ]);
 
 type FooterLink = {
@@ -41,250 +76,705 @@ type FooterLink = {
   external?: boolean;
 };
 
-function normalizeCitySlug(city = '') {
-  return String(city || '')
+type FooterGroup = {
+  title: string;
+  icon: React.ComponentType<{
+    className?: string;
+  }>;
+  links: FooterLink[];
+};
+
+function normalizeCitySlug(city = "") {
+  return String(city || "")
     .trim()
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
 }
 
-function getCityFromPathname(pathname = '') {
-  const [firstSegment] = pathname.split('/').filter(Boolean);
-  const normalized = normalizeCitySlug(firstSegment);
-  if (!normalized || NON_CITY_SEGMENTS.has(normalized)) return '';
+function formatCityLabel(city = "") {
+  return String(city || "")
+    .replace(/-/g, " ")
+    .split(" ")
+    .filter(Boolean)
+    .map(
+      (word) =>
+        word.charAt(0).toUpperCase() +
+        word.slice(1)
+    )
+    .join(" ");
+}
+
+function getCityFromPathname(pathname = "") {
+  const [firstSegment] = pathname
+    .split("/")
+    .filter(Boolean);
+
+  const normalized =
+    normalizeCitySlug(firstSegment);
+
+  if (
+    !normalized ||
+    NON_CITY_SEGMENTS.has(normalized)
+  ) {
+    return "";
+  }
+
   return normalized;
 }
 
 function getMarketplaceRoute(
   citySlug: string,
-  type: 'short_term' | 'long_term' | 'private_office' | 'virtual_office'
+  type:
+    | "short_term"
+    | "long_term"
+    | "private_office"
+    | "virtual_office"
 ) {
-  const city = normalizeCitySlug(citySlug) || 'mumbai';
+  const city =
+    normalizeCitySlug(citySlug) || "mumbai";
 
-  if (type === 'long_term') {
+  if (type === "long_term") {
     return `/${city}/dedicated/coworking-space-in-${city}`;
   }
 
-  if (type === 'private_office') {
+  if (type === "private_office") {
     return `/${city}/office-commercial/private-office-in-${city}`;
   }
 
-  if (type === 'virtual_office') {
+  if (type === "virtual_office") {
     return `/${city}/virtual-office/virtual-office-in-${city}`;
   }
 
   return `/${city}/flexi/coworking-space-in-${city}`;
 }
 
-const Footer = () => {
+function FooterLinkItem({
+  link,
+}: {
+  link: FooterLink;
+}) {
+  const className = [
+    "group inline-flex items-center gap-1.5",
+    "text-[13px] font-medium text-slate-500",
+    "transition-colors duration-300",
+    "hover:text-indigo-700",
+    "dark:text-slate-400",
+    "dark:hover:text-white",
+  ].join(" ");
+
+  const content = (
+    <>
+      <span>{link.label}</span>
+
+      {link.external ? (
+        <ExternalLink className="h-3 w-3 opacity-0 transition-all duration-300 group-hover:translate-x-0.5 group-hover:opacity-100" />
+      ) : (
+        <ChevronRight className="h-3 w-3 opacity-0 transition-all duration-300 group-hover:translate-x-0.5 group-hover:opacity-100" />
+      )}
+    </>
+  );
+
+  if (link.external) {
+    return (
+      <a
+        href={link.href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={className}
+      >
+        {content}
+      </a>
+    );
+  }
+
+  return (
+    <Link
+      href={link.href}
+      className={className}
+    >
+      {content}
+    </Link>
+  );
+}
+
+export default function Footer() {
   const pathname = usePathname();
-  const [currentYear, setCurrentYear] = useState<number>(2026);
-  const [isVisible, setIsVisible] = useState(false);
-  const [selectedCitySlug, setSelectedCitySlug] = useState<string>('mumbai');
+  const reduceMotion = useReducedMotion();
+
+  const [currentYear, setCurrentYear] =
+    useState(2026);
+
+  const [showBackToTop, setShowBackToTop] =
+    useState(false);
+
+  const [
+    selectedCitySlug,
+    setSelectedCitySlug,
+  ] = useState("mumbai");
 
   useEffect(() => {
     setCurrentYear(new Date().getFullYear());
-    const toggleVisibility = () => {
-      if (window.scrollY > 300) setIsVisible(true);
-      else setIsVisible(false);
+  }, []);
+
+  useEffect(() => {
+    let animationFrame = 0;
+
+    const updateVisibility = () => {
+      cancelAnimationFrame(animationFrame);
+
+      animationFrame = requestAnimationFrame(() => {
+        setShowBackToTop(window.scrollY > 500);
+      });
     };
-    window.addEventListener('scroll', toggleVisibility);
-    return () => window.removeEventListener('scroll', toggleVisibility);
+
+    updateVisibility();
+
+    window.addEventListener(
+      "scroll",
+      updateVisibility,
+      {
+        passive: true,
+      }
+    );
+
+    return () => {
+      cancelAnimationFrame(animationFrame);
+
+      window.removeEventListener(
+        "scroll",
+        updateVisibility
+      );
+    };
   }, []);
 
   useEffect(() => {
     const applySelectedCity = () => {
-      const storedCity =
-        typeof window !== 'undefined'
-          ? window.localStorage.getItem(MARKETPLACE_SELECTED_CITY_KEY)
-          : null;
+      const cityFromPath = getCityFromPathname(
+        pathname || ""
+      );
 
-      if (storedCity) {
-        try {
+      let cityFromStorage = "";
+
+      try {
+        const storedCity =
+          window.localStorage.getItem(
+            MARKETPLACE_SELECTED_CITY_KEY
+          );
+
+        if (storedCity) {
           const parsed = JSON.parse(storedCity);
-          const nextSlug = normalizeCitySlug(parsed?.slug || parsed?.label);
-          if (nextSlug) {
-            setSelectedCitySlug(nextSlug);
-            return;
-          }
-        } catch {}
+
+          cityFromStorage = normalizeCitySlug(
+            parsed?.slug || parsed?.label
+          );
+        }
+      } catch {
+        cityFromStorage = "";
       }
 
-      const cityFromPath = getCityFromPathname(pathname || '');
-      if (cityFromPath) {
-        setSelectedCitySlug(cityFromPath);
-      }
+      setSelectedCitySlug(
+        cityFromPath ||
+          cityFromStorage ||
+          "mumbai"
+      );
     };
 
     applySelectedCity();
 
-    const syncSelectedCity = () => applySelectedCity();
-    window.addEventListener('marketplace-selected-city', syncSelectedCity);
+    window.addEventListener(
+      "marketplace-selected-city",
+      applySelectedCity
+    );
+
+    window.addEventListener(
+      "storage",
+      applySelectedCity
+    );
 
     return () => {
-      window.removeEventListener('marketplace-selected-city', syncSelectedCity);
+      window.removeEventListener(
+        "marketplace-selected-city",
+        applySelectedCity
+      );
+
+      window.removeEventListener(
+        "storage",
+        applySelectedCity
+      );
     };
   }, [pathname]);
 
-  const scrollToTop = () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  const scrollToTop = useCallback(() => {
+    window.scrollTo({
+      top: 0,
+      behavior: reduceMotion
+        ? "auto"
+        : "smooth",
+    });
+  }, [reduceMotion]);
 
-  const footerLinks: Record<string, FooterLink[]> = {
-    company: [
-      { label: 'Book on Demand', href: getMarketplaceRoute(selectedCitySlug, 'short_term') },
-      { label: 'Long Term Leasing', href: getMarketplaceRoute(selectedCitySlug, 'long_term') },
-      { label: 'Private Office', href: getMarketplaceRoute(selectedCitySlug, 'private_office') },
-      { label: 'Virtual Office', href: getMarketplaceRoute(selectedCitySlug, 'virtual_office') },
-    ],
+  const cityLabel = useMemo(() => {
+    return formatCityLabel(selectedCitySlug);
+  }, [selectedCitySlug]);
 
-    legal: [
-      { label: 'Privacy Policy', href: '/privacy' },
-      { label: 'Terms of Service', href: '/terms' },
-      { label: 'Cookie Policy', href: '/cookies' },
-      { label: 'Refund Policy', href: '/refunds' },
+  const footerGroups = useMemo<
+    FooterGroup[]
+  >(
+    () => [
+      {
+        title: "Workspaces",
+        icon: Building2,
+        links: [
+          {
+            label: "Book on Demand",
+            href: getMarketplaceRoute(
+              selectedCitySlug,
+              "short_term"
+            ),
+          },
+          {
+            label: "Long Term Leasing",
+            href: getMarketplaceRoute(
+              selectedCitySlug,
+              "long_term"
+            ),
+          },
+          {
+            label: "Private Office",
+            href: getMarketplaceRoute(
+              selectedCitySlug,
+              "private_office"
+            ),
+          },
+          {
+            label: "Virtual Office",
+            href: getMarketplaceRoute(
+              selectedCitySlug,
+              "virtual_office"
+            ),
+          },
+        ],
+      },
+      {
+        title: "Legal",
+        icon: ShieldCheck,
+        links: [
+          {
+            label: "Privacy Policy",
+            href: "/privacy",
+          },
+          {
+            label: "Terms of Service",
+            href: "/terms",
+          },
+          {
+            label: "Cookie Policy",
+            href: "/cookies",
+          },
+          {
+            label: "Refund Policy",
+            href: "/refunds",
+          },
+        ],
+      },
+      {
+        title: "Access",
+        icon: LockKeyhole,
+        links: [
+          {
+            label: "Admin Login",
+            href: ADMIN_LOGIN_URL,
+            external: true,
+          },
+          {
+            label: "Consultant Login",
+            href: ADMIN_LOGIN_URL,
+            external: true,
+          },
+          {
+            label: "Company Login",
+            href: ADMIN_LOGIN_URL,
+            external: true,
+          },
+          {
+            label: "List Your Space",
+            href: ADMIN_SPACE_URL,
+            external: true,
+          },
+        ],
+      },
+      {
+        title: "Resources",
+        icon: BookOpen,
+        links: [
+          {
+            label: "Support",
+            href: "/support",
+          },
+          {
+            label: "Marketplace Docs",
+            href: ADMIN_DOCS_URL,
+            external: true,
+          },
+          {
+            label: "Workspace Blogs",
+            href: "/blogs",
+          },
+          {
+            label: "About ThinkSync",
+            href: "/about",
+          },
+        ],
+      },
     ],
-    access: [
-      { label: 'Admin Login', href: ADMIN_LOGIN_URL, external: true },
-      { label: 'Consultant Login', href: ADMIN_LOGIN_URL, external: true },
-      { label: 'Company Login', href: ADMIN_LOGIN_URL, external: true },
-       { label: 'List Your Space', href: ADMIN_SPACE_URL, external: true },
-    ],
-    contact: [
-      { label: 'Support', href: '/support' },
-      { label: 'Marketplace Docs', href: ADMIN_DOCS_URL, external: true },
-     
-    ],
-  };
+    [selectedCitySlug]
+  );
 
   const socialLinks = [
-    { name: 'LinkedIn', icon: 'BriefcaseIcon', href: '#' },
-    { name: 'Instagram', icon: 'PhotoIcon', href: '#' },
-    { name: 'Twitter', icon: 'ChatBubbleLeftIcon', href: '#' },
-    { name: 'Facebook', icon: 'ShareIcon', href: '#' },
+    {
+      name: "LinkedIn",
+      icon: Linkedin,
+      href: "#",
+    },
+    {
+      name: "Instagram",
+      icon: Instagram,
+      href: "#",
+    },
+    {
+      name: "Twitter",
+      icon: Twitter,
+      href: "#",
+    },
+    {
+      name: "Facebook",
+      icon: Facebook,
+      href: "#",
+    },
   ];
 
   return (
-    <footer className="relative border-t border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
-      {/* Decorative Radial Glow */}
-      <div className="absolute top-0 left-1/2 -z-10 h-px w-full max-w-4xl -translate-x-1/2 bg-gradient-to-r from-transparent via-primary/50 to-transparent" />
+    <footer
+      className={[
+        "relative isolate overflow-hidden",
+        "border-t border-slate-200",
+        "bg-white text-slate-900",
+        "dark:border-slate-800",
+        "dark:bg-slate-950 dark:text-white",
+      ].join(" ")}
+    >
+      <div className="pointer-events-none absolute -left-40 top-0 -z-10 h-96 w-96 rounded-full bg-indigo-100/60 blur-[120px] dark:bg-indigo-500/10" />
 
-      <div className="mx-auto max-w-8xl px-6 pt-16 pb-8">
-        <div className="grid gap-12 lg:grid-cols-6 lg:gap-8">
-          {/* Brand Identity Section */}
-          <div className="col-span-full lg:col-span-2">
-            <Link href="/" className="inline-block transition-transform hover:scale-95">
+      <div className="pointer-events-none absolute -right-40 bottom-0 -z-10 h-96 w-96 rounded-full bg-sky-100/60 blur-[120px] dark:bg-sky-500/10" />
+
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-indigo-400/60 to-transparent" />
+
+      <div className="mx-auto w-full max-w-[95rem] px-4 pb-7 pt-12 sm:px-6 sm:pt-14 lg:px-8 lg:pt-16">
+        <div className="grid gap-10 lg:grid-cols-[1.35fr_2.65fr] lg:gap-14">
+          {/* Brand section */}
+          <div>
+            <Link
+              href="/"
+              aria-label="ThinkSync home"
+              className="inline-flex"
+            >
               <Image
                 src="/thinkSyncLogo.png"
-                width={140}
-                height={40}
-                alt="ThinkSync Logo"
-                className="h-auto w-32 dark:brightness-200"
+                width={150}
+                height={44}
+                alt="ThinkSync"
+                priority={false}
+                className="h-auto w-[138px] object-contain dark:brightness-0 dark:invert"
               />
             </Link>
-            <p className="mt-6 max-w-xs text-sm leading-relaxed text-slate-500 dark:text-slate-400">
-              Redefining the Indian workspace. Access premium co-working hubs, private cabins, and
-              meeting rooms with a single click.
+
+            <p className="mt-5 max-w-sm text-sm leading-6 text-slate-500 dark:text-slate-400">
+              Discover flexible workspaces, private
+              offices, meeting rooms, and long-term
+              leasing solutions across India.
             </p>
 
-            {/* Social Glass Icons */}
-            <div className="mt-8 flex gap-3">
-              {socialLinks.map((social) => (
-                <a
-                  key={social.name}
-                  href={social.href}
-                  className="group relative flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-600 transition-all hover:bg-primary hover:text-white dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-primary dark:hover:text-white"
-                  aria-label={social.name}
-                >
-                  <Icon name={social.icon as any} size={18} />
-                </a>
-              ))}
+            <div className="mt-6 flex flex-wrap gap-2">
+              <span
+                className={[
+                  "inline-flex items-center gap-1.5",
+                  "rounded-full border border-emerald-100",
+                  "bg-emerald-50 px-3 py-1.5",
+                  "text-[10px] font-extrabold",
+                  "uppercase tracking-[0.1em]",
+                  "text-emerald-700",
+                  "dark:border-emerald-400/15",
+                  "dark:bg-emerald-400/10",
+                  "dark:text-emerald-300",
+                ].join(" ")}
+              >
+                <BadgeCheck className="h-3.5 w-3.5" />
+                Verified marketplace
+              </span>
+
+              <span
+                className={[
+                  "inline-flex items-center gap-1.5",
+                  "rounded-full border border-indigo-100",
+                  "bg-indigo-50 px-3 py-1.5",
+                  "text-[10px] font-extrabold",
+                  "uppercase tracking-[0.1em]",
+                  "text-indigo-700",
+                  "dark:border-indigo-400/15",
+                  "dark:bg-indigo-400/10",
+                  "dark:text-indigo-300",
+                ].join(" ")}
+              >
+                <MapPin className="h-3.5 w-3.5" />
+                {cityLabel || "India"}
+              </span>
+            </div>
+
+            <div className="mt-7 flex items-center gap-2">
+              {socialLinks.map((social) => {
+                const SocialIcon = social.icon;
+
+                return (
+                  <a
+                    key={social.name}
+                    href={social.href}
+                    aria-label={social.name}
+                    className={[
+                      "group inline-flex h-10 w-10",
+                      "items-center justify-center",
+                      "rounded-xl border border-slate-200",
+                      "bg-white text-slate-500",
+                      "shadow-[0_6px_18px_rgba(15,23,42,0.04)]",
+                      "transition-all duration-300",
+                      "hover:-translate-y-0.5",
+                      "hover:border-indigo-200",
+                      "hover:bg-indigo-600",
+                      "hover:text-white",
+                      "dark:border-slate-800",
+                      "dark:bg-slate-900",
+                      "dark:text-slate-400",
+                      "dark:hover:border-indigo-500",
+                      "dark:hover:bg-indigo-600",
+                      "dark:hover:text-white",
+                    ].join(" ")}
+                  >
+                    <SocialIcon className="h-[17px] w-[17px]" />
+                  </a>
+                );
+              })}
             </div>
           </div>
 
-          {/* Nav Links Grid */}
-          <div className="col-span-full grid grid-cols-2 gap-8 sm:grid-cols-4 lg:col-span-4">
-            {Object.entries(footerLinks).map(([category, links]) => (
-              <div key={category}>
-                <h3 className="text-xs font-black uppercase tracking-[0.2em] text-slate-900 dark:text-slate-200">
-                  {category}
-                </h3>
-                <ul className="mt-6 space-y-4">
-                  {links.map((link) => (
-                    <li key={link.label}>
-                      {link.external ? (
-                        <a
-                          href={link.href}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="group relative inline-block text-sm text-slate-500 transition-colors hover:text-primary dark:text-slate-400 dark:hover:text-white"
-                        >
-                          {link.label}
-                          <span className="absolute -bottom-1 left-0 h-px w-0 bg-primary transition-all duration-300 group-hover:w-full" />
-                        </a>
-                      ) : (
-                        <Link
-                          href={link.href}
-                          className="group relative inline-block text-sm text-slate-500 transition-colors hover:text-primary dark:text-slate-400 dark:hover:text-white"
-                        >
-                          {link.label}
-                          <span className="absolute -bottom-1 left-0 h-px w-0 bg-primary transition-all duration-300 group-hover:w-full" />
-                        </Link>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
+          {/* Links */}
+          <div className="grid grid-cols-2 gap-x-6 gap-y-9 sm:grid-cols-4">
+            {footerGroups.map((group) => {
+              const GroupIcon = group.icon;
+
+              return (
+                <div key={group.title}>
+                  <div className="flex items-center gap-2">
+                    <div
+                      className={[
+                        "flex h-8 w-8 items-center justify-center",
+                        "rounded-lg border border-indigo-100",
+                        "bg-indigo-50 text-indigo-600",
+                        "dark:border-indigo-400/15",
+                        "dark:bg-indigo-400/10",
+                        "dark:text-indigo-300",
+                      ].join(" ")}
+                    >
+                      <GroupIcon className="h-4 w-4" />
+                    </div>
+
+                    <h3 className="text-xs font-black uppercase tracking-[0.15em] text-slate-900 dark:text-slate-200">
+                      {group.title}
+                    </h3>
+                  </div>
+
+                  <ul className="mt-5 space-y-3">
+                    {group.links.map((link) => (
+                      <li key={link.label}>
+                        <FooterLinkItem
+                          link={link}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })}
           </div>
         </div>
 
-        {/* Bottom Utility Bar */}
-        <div className="mt-16 border-t border-slate-100 pt-8 dark:border-slate-900">
-          <div className="flex flex-col items-center justify-between gap-6 md:flex-row">
-            <div className="flex flex-col items-center gap-2 md:items-start">
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-500">
-                (c) {currentYear} PARTNERSPLACE VENTURES PRIVATE LIMITED. Built for the modern
-                professional.
-              </p>
-              <div className="flex gap-4">
-                <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-400">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                  All Systems Operational
-                </span>
-              </div>
+        {/* CTA strip */}
+        <div
+          className={[
+            "mt-11 flex flex-col gap-5 overflow-hidden",
+            "rounded-[24px] border border-slate-200",
+            "bg-gradient-to-r from-slate-950 via-slate-900 to-indigo-950",
+            "px-5 py-5 text-white",
+            "shadow-[0_18px_50px_rgba(15,23,42,0.13)]",
+            "sm:flex-row sm:items-center sm:justify-between",
+            "sm:px-6",
+            "dark:border-slate-800",
+          ].join(" ")}
+        >
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/10 text-indigo-200">
+              <Sparkles className="h-[18px] w-[18px]" />
             </div>
 
-            {/* Language/Country Selector Lookalike */}
-            <div className="flex items-center gap-6">
-              <div className="flex items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-300">
-                <Icon name="MapPinIcon" size={14} className="text-primary" />
-                <span>India</span>
+            <div>
+              <p className="text-sm font-extrabold">
+                Looking for the right workspace?
+              </p>
+
+              <p className="mt-1 text-xs leading-5 text-slate-400">
+                Explore flexible workspace options in{" "}
+                {cityLabel || "your preferred city"}.
+              </p>
+            </div>
+          </div>
+
+          <Link
+            href={getMarketplaceRoute(
+              selectedCitySlug,
+              "short_term"
+            )}
+            className={[
+              "group inline-flex min-h-[44px]",
+              "shrink-0 items-center justify-center",
+              "gap-2 rounded-xl bg-white px-4",
+              "text-xs font-extrabold text-slate-950",
+              "transition-all duration-300",
+              "hover:-translate-y-0.5",
+              "hover:bg-indigo-50",
+            ].join(" ")}
+          >
+            Explore workspaces
+
+            <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+          </Link>
+        </div>
+
+        {/* Bottom bar */}
+        <div className="mt-8 border-t border-slate-200/80 pt-6 dark:border-slate-800">
+          <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+            <div>
+              <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">
+                © {currentYear}{" "}
+                <span className="font-bold text-slate-800 dark:text-slate-200">
+                  PARTNERSPLACE VENTURES PRIVATE
+                  LIMITED
+                </span>
+                . All rights reserved.
+              </p>
+
+              <p className="mt-1 text-[11px] text-slate-400 dark:text-slate-500">
+                Developed by{" "}
+                <span className="font-semibold text-slate-600 dark:text-slate-300">
+                  Akamify
+                </span>
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div
+                className={[
+                  "inline-flex w-fit items-center gap-2",
+                  "rounded-full border border-emerald-100",
+                  "bg-emerald-50 px-3 py-1.5",
+                  "text-[10px] font-extrabold",
+                  "uppercase tracking-[0.1em]",
+                  "text-emerald-700",
+                  "dark:border-emerald-400/15",
+                  "dark:bg-emerald-400/10",
+                  "dark:text-emerald-300",
+                ].join(" ")}
+              >
+                <span className="relative flex h-1.5 w-1.5">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-70" />
+                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                </span>
+
+                All systems operational
               </div>
-              <div className="h-4 w-px bg-slate-200 dark:bg-slate-800" />
-              <p className="text-xs text-slate-400">English (US)</p>
+
+              <div
+                className={[
+                  "inline-flex w-fit items-center gap-2",
+                  "rounded-full border border-slate-200",
+                  "bg-slate-50 p-1",
+                  "dark:border-slate-800",
+                  "dark:bg-slate-900",
+                ].join(" ")}
+              >
+                <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                  <Globe2 className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-300" />
+                  India
+                </span>
+
+                <span className="h-4 w-px bg-slate-200 dark:bg-slate-700" />
+
+                <span className="rounded-full px-2.5 py-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                  English
+                </span>
+              </div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Back to Top Button */}
       <AnimatePresence>
-        {isVisible && (
+        {showBackToTop ? (
           <motion.button
-            initial={{ opacity: 0, scale: 0.8 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.8 }}
+            type="button"
+            initial={
+              reduceMotion
+                ? false
+                : {
+                    opacity: 0,
+                    y: 12,
+                    scale: 0.9,
+                  }
+            }
+            animate={{
+              opacity: 1,
+              y: 0,
+              scale: 1,
+            }}
+            exit={
+              reduceMotion
+                ? undefined
+                : {
+                    opacity: 0,
+                    y: 12,
+                    scale: 0.9,
+                  }
+            }
+            transition={{
+              duration: reduceMotion ? 0 : 0.2,
+            }}
             onClick={scrollToTop}
-            className="fixed bottom-8 right-8 z-50 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary text-white shadow-2xl shadow-primary/40 transition-transform hover:-translate-y-1 active:scale-90"
+            aria-label="Back to top"
+            className={[
+              "fixed bottom-5 right-5 z-50",
+              "inline-flex h-11 w-11 items-center",
+              "justify-center rounded-2xl",
+              "bg-slate-950 text-white",
+              "shadow-[0_16px_38px_rgba(15,23,42,0.3)]",
+              "transition-all duration-300",
+              "hover:-translate-y-1 hover:bg-indigo-600",
+              "focus:outline-none focus-visible:ring-4",
+              "focus-visible:ring-indigo-200",
+              "sm:bottom-7 sm:right-7",
+            ].join(" ")}
           >
-            <Icon name="ChevronUpIcon" size={24} />
+            <ArrowUp className="h-5 w-5" />
           </motion.button>
-        )}
+        ) : null}
       </AnimatePresence>
     </footer>
   );
-};
-
-export default Footer;
+}

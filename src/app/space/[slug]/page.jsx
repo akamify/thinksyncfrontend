@@ -15,12 +15,18 @@ export default async function ListingDetailsPage({ params, searchParams }) {
   const fromRoute = Array.isArray(resolvedSearchParams?.from)
     ? resolvedSearchParams.from[0]
     : resolvedSearchParams?.from || "";
+  const recoverBundleId = Array.isArray(resolvedSearchParams?.recoverBundle)
+    ? resolvedSearchParams.recoverBundle[0]
+    : resolvedSearchParams?.recoverBundle || "";
+  const recoverResourceId = Array.isArray(resolvedSearchParams?.recoverResource)
+    ? resolvedSearchParams.recoverResource[0]
+    : resolvedSearchParams?.recoverResource || "";
 
   return (
     <>
       <Header />
       <main className="min-h-screen bg-background">
-        <ListingDetailsInteractive slug={slug} fromRoute={fromRoute} />
+        <ListingDetailsInteractive slug={slug} fromRoute={fromRoute} recoverBundleId={recoverBundleId} recoverResourceId={recoverResourceId} />
       </main>
     </>
   );

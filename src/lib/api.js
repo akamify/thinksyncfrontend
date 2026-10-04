@@ -37,6 +37,15 @@ function buildSpaceParams(filters = {}) {
     params.sort = filters.sort;
   }
 
+  if (filters?.lat != null && filters?.lng != null) {
+    params.lat = filters.lat;
+    params.lng = filters.lng;
+  }
+
+  if (filters?.radius) {
+    params.radius = filters.radius;
+  }
+
   if (filters?.search) {
     params.search = filters.search;
   }
@@ -100,6 +109,14 @@ export const fetchSpaceDetails = async (slug) => {
   const { data } = await api.get(`/space/${slug}`);
 
   return data.data;
+};
+
+export const fetchSpaceSuggestions = async (input, limit = 8) => {
+  const { data } = await api.get('/property/suggest', {
+    params: { input, limit },
+  });
+
+  return Array.isArray(data?.predictions) ? data.predictions : [];
 };
 
 export const fetchAssignedConsultant = async (params = {}) => {
@@ -460,7 +477,7 @@ export const getOutlookConnectionStatus = async () => {
 };
 
 export const syncOutlookCalendar = async () => {
-  const res = await api.post('/calendar/outlook/sync');
+  const res = await api.post('/auth/calendar/outlook/sync');
   return res.data;
 };
 
@@ -492,8 +509,6 @@ export const verifyRazorpayPayment = async (payload) => {
 // get admin kyc status
 export const getKycConfigAndStatus = async () => {
   const res = await api.get('/kyc/admin/status');
-  console.log('res', res);
-
   return res.data;
 };
 
@@ -620,7 +635,7 @@ export const disconnectGoogleCalendar = async () => {
 };
 
 export const disconnectOutlookCalendar = async () => {
-  const res = await api.delete('/calendar/outlook/disconnect');
+  const res = await api.delete('/auth/calendar/outlook/disconnect');
   return res.data;
 };
 

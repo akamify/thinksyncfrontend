@@ -100,6 +100,41 @@ function getAddonImages(addon) {
     .filter(Boolean);
 }
 
+function getAddonDedupKey(addon) {
+  const title = String(addon?.title || addon?.name || '').trim().toLowerCase();
+  const type = String(addon?.type || '').trim().toLowerCase();
+  const category = String(addon?.category || '').trim().toLowerCase();
+  const currency = String(addon?.currency || 'INR').trim().toUpperCase();
+  const price = Number(addon?.price || addon?.unitPrice || 0);
+  const stock = addon?.stock === null || addon?.stock === undefined ? 'na' : Number(addon.stock || 0);
+  return [title, type, category, currency, price, stock].join('::');
+}
+
+function dedupeAddons(addons = []) {
+  const map = new Map();
+
+  normalizeArray(addons).forEach((addon) => {
+    const key = getAddonDedupKey(addon);
+    const current = map.get(key);
+
+    if (!current) {
+      map.set(key, addon);
+      return;
+    }
+
+    const currentImages = getAddonImages(current).length;
+    const nextImages = getAddonImages(addon).length;
+    const currentUpdated = new Date(current?.updatedAt || current?.createdAt || 0).getTime() || 0;
+    const nextUpdated = new Date(addon?.updatedAt || addon?.createdAt || 0).getTime() || 0;
+
+    if (nextImages > currentImages || (nextImages === currentImages && nextUpdated > currentUpdated)) {
+      map.set(key, addon);
+    }
+  });
+
+  return Array.from(map.values());
+}
+
 function formatPrice(value, currency = 'INR') {
   if (value === null || value === undefined || value === '') return 'Rs. 0';
   const symbol = currency === 'INR' ? 'Rs.' : currency;
@@ -471,6 +506,9 @@ export default function AddonsSection({
   selectedResource = null,
   selectedAddonIds = [],
   selectedAddonQuantities = {},
+  allowAddonWithoutResource = false,
+  hasActiveAddonOnlySelection = false,
+  availabilityReady = false,
 }) {
   const [mode, setMode] = useState('all');
   const [serviceCategory, setServiceCategory] = useState('all');
@@ -482,7 +520,7 @@ export default function AddonsSection({
 
   const addons = useMemo(() => {
     const list = Array.isArray(space?.addons) ? space.addons : [];
-    return list.filter((addon) => addon?.isActive !== false);
+    return dedupeAddons(list).filter((addon) => addon?.isActive !== false);
   }, [space?.addons]);
 
   const serviceItems = useMemo(
@@ -598,7 +636,7 @@ export default function AddonsSection({
     if (!addon) return;
 
     if (String(addon?.type || '').toLowerCase() === 'shop') {
-      if (!selectedResource) return;
+      if (!selectedResource && !allowAddonWithoutResource) return;
       if (typeof onShopAdd === 'function') {
         onShopAdd(addon);
       }
@@ -637,9 +675,15 @@ export default function AddonsSection({
           })}
         </div>
 
-        {!selectedResource ? (
+        {!selectedResource && !allowAddonWithoutResource ? (
           <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-medium text-slate-600">
             Select a resource first to add shop items to this bundle.
+          </div>
+        ) : null}
+
+        {allowAddonWithoutResource && hasActiveAddonOnlySelection && !availabilityReady ? (
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">
+            Add-ons selected. Choose an availability slot to continue with this employee booking.
           </div>
         ) : null}
 
@@ -724,7 +768,7 @@ export default function AddonsSection({
                     onPrimaryAction={handlePrimaryAction}
                     onIncrease={onShopIncrease}
                     onDecrease={onShopDecrease}
-                    disabled={!selectedResource}
+                    disabled={!selectedResource && !allowAddonWithoutResource}
                     selected={selectedAddonIdSet.has(String(addon._id || addon.id || ''))}
                     quantity={Number(
                       selectedQuantityMap[String(addon._id || addon.id || '')] || 0
@@ -753,7 +797,7 @@ export default function AddonsSection({
         selectedQuantity={Number(
           selectedQuantityMap[String(selectedAddon?._id || selectedAddon?.id || '')] || 0
         )}
-        disabled={!selectedResource}
+        disabled={!selectedResource && !allowAddonWithoutResource}
       />
     </>
   );

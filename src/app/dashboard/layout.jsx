@@ -421,7 +421,7 @@ export default function DashboardLayout({ children, user: initialUser = null }) 
           </aside>
         </div>
       )}
-      <PendingReviewPrompt />
+      <PendingReviewPrompt enabled={pathname === "/dashboard" || pathname === "/dashboard/bookings"} />
     </div>
   );
 }

@@ -1,14 +1,40 @@
 "use client";
 
-import { use, useState } from "react";
+import { use, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { CheckCircle2, MessageSquareQuote } from "lucide-react";
 
 import WorkspaceReviewForm from "@/components/WorkspaceReviewForm";
+import { useAuth } from "@/context/AuthContext";
+import { redirectToLoginWithIntent } from "@/lib/auth";
 
 export default function BookingReviewPage({ params }) {
   const { bookingId } = use(params);
+  const router = useRouter();
+  const { user, loading: authLoading } = useAuth();
   const [submitted, setSubmitted] = useState(false);
+
+  useEffect(() => {
+    if (authLoading) return;
+    if (!user?._id) {
+      redirectToLoginWithIntent(router, `/bookings/${bookingId}/review`);
+    }
+  }, [authLoading, bookingId, router, user?._id]);
+
+  if (authLoading || !user?._id) {
+    return (
+      <main className="min-h-screen bg-slate-50 px-4 py-12">
+        <div className="mx-auto max-w-xl rounded-[2rem] border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+          <div className="animate-pulse space-y-4">
+            <div className="h-6 w-40 rounded-full bg-slate-200" />
+            <div className="h-10 w-72 rounded-2xl bg-slate-200" />
+            <div className="h-24 rounded-3xl bg-slate-100" />
+          </div>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-12">

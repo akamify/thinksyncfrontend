@@ -2,12 +2,17 @@
 
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { verifyUserOtp, setAccessToken, sendOtp } from "../../lib/api";
+import {
+  getKycConfigAndStatus,
+  sendOtp,
+  setAccessToken,
+  verifyUserOtp,
+} from "../../lib/api";
 import { useAuth } from "../../context/AuthContext";
 import {
   getAuthIntentDestination,
-  getAuthUserFromResponse,
   getPostLoginDestination,
+  getResolvedAuthData,
   isSafeRelativePath,
   isValidOtp,
   normalizeIdentifier,
@@ -57,6 +62,7 @@ function UserVerifyOtpContent() {
 
   const [identifierFromUrl, setIdentifierFromUrl] = useState("");
   const [identifier, setIdentifier] = useState("");
+  const [username, setUsername] = useState("");
   const [source, setSource] = useState("login");
   const [intentId, setIntentId] = useState("");
   const [nextPath, setNextPath] = useState("");
@@ -72,6 +78,7 @@ function UserVerifyOtpContent() {
     const nextSource = searchParams?.get("source") || "login";
     const nextIntentId = searchParams?.get("intent") || "";
     const nextPathValue = searchParams?.get("next") || "";
+    const nextUsername = searchParams?.get("username") || "";
 
     if (!nextIdentifier) {
       router.replace(nextSource === "signup" ? "/signup" : "/login");
@@ -80,6 +87,7 @@ function UserVerifyOtpContent() {
 
     setIdentifierFromUrl(nextIdentifier);
     setIdentifier(nextIdentifier);
+    setUsername(nextUsername);
     setSource(nextSource);
     setIntentId(nextIntentId);
     setNextPath(isSafeRelativePath(nextPathValue) ? nextPathValue : "");
@@ -99,6 +107,18 @@ function UserVerifyOtpContent() {
     () => getIdentifierMeta(identifierFromUrl || identifier),
     [identifier, identifierFromUrl],
   );
+
+  const resolveAuthData = async (response) => {
+    try {
+      const kycStatus = await getKycConfigAndStatus();
+      return getResolvedAuthData(response, kycStatus);
+    } catch (err) {
+      if (![401, 403].includes(Number(err?.response?.status))) {
+        console.error("Could not hydrate verification auth state:", err);
+      }
+      return getResolvedAuthData(response);
+    }
+  };
 
   const handleVerify = async (e) => {
     e.preventDefault();
@@ -124,21 +144,15 @@ function UserVerifyOtpContent() {
       }
 
       setAccessToken(accessToken);
-      const authUser = getAuthUserFromResponse(user);
-
-      setAuthData({
-        role: authUser.role,
-        status: authUser.status || "verified",
-        customRoles: authUser.customRoles,
-        user: authUser.user,
-      });
+      const authData = await resolveAuthData(user);
+      setAuthData(authData);
 
       const fallbackDestination = nextPath
         ? nextPath
         : getPostLoginDestination({
-            role: authUser.role,
-            status: authUser.status || "verified",
-            customRoles: authUser.customRoles,
+            role: authData.role,
+            status: authData.status || "verified",
+            customRoles: authData.customRoles,
           });
 
       redirectTo(
@@ -173,7 +187,18 @@ function UserVerifyOtpContent() {
 
     setResendLoading(true);
     try {
-      await sendOtp({ identifier: cleanedIdentifier });
+      const otpPayload =
+        source === "signup"
+          ? {
+              identifier: cleanedIdentifier,
+              username: username || undefined,
+              intent: "signup",
+            }
+          : {
+              identifier: cleanedIdentifier,
+              intent: "login",
+            };
+      await sendOtp(otpPayload);
       setOtp("");
       setMessage(`A new OTP has been sent to your ${identifierMeta.deliveryLabel}.`);
       setResendCooldown(30);
